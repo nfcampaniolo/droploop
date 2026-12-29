@@ -39,7 +39,7 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
   Usa `Task.Run` con un `Analyzer` per ruolo (uno per l'IA, uno per i voti), continua sul thread principale con `await`.
 - `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
-- Un Riscatto si salva solo se il voto NON e' `Estimated`.
+- Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated`.
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
 - Gravita', Intruso e Turbo sono solo casuali: il giocatore non li sceglie (le mosse speciali restano nel Core, non usate dall'interfaccia).
-- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; `com.example.catena4` e' provvisorio.
+- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; l'identificativo dell'app e' `com.nfcampaniolo.droploop` (dopo la pubblicazione non si cambia).

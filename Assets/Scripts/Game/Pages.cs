@@ -352,7 +352,7 @@ namespace Catena4.Game
         {
             var c = Column(page, 1000f); var d = _app.Save.Data;
             Header(c, T("Redemption"));
-            Label(c, T("Your mistakes. Find the right move in 20 seconds."), 34, UiKit.Muted, X, 150f, W, 60f);
+            Label(c, T("Play your mistakes again, to the end."), 34, UiKit.Muted, X, 150f, W, 60f);
             string[] names = { T("To do"), T("Redeemed") };
             string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString() };
             for (int i = 0; i < 2; i++)

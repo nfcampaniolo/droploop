@@ -5,13 +5,14 @@ using Catena4.Core;
 
 namespace Catena4.Backend
 {
-    /// <summary>Una posizione in cui hai sbagliato una mossa normale: tornera' come problema personale nella sezione Riscatto.</summary>
+    /// <summary>Da rigiocare fino alla fine nella sezione Riscatto: un problema sbagliato, dall'inizio, o una partita, dalla posizione dell'errore.</summary>
     [Serializable]
     public class RiscattoEntry
     {
         public string g;    // 42 caratteri: colonne dal muro, 0 vuoto 1 tu 2 avversario 3 neutra
         public int gg;      // orientamento della gravita' (solo per disegnare)
         public string src;  // "inf" | "puz"
+        public int p;       // numero del problema (da 1); 0 = posizione di una partita, o salvataggio vecchio
     }
 
     [Serializable]
@@ -82,11 +83,11 @@ namespace Catena4.Backend
 
         // ---- Riscatti ----
         /// <summary>Aggiunge una posizione da riscattare (senza duplicati). Ritorna true se e' nuova.</summary>
-        public bool AddRiscatto(State before, string src)
+        public bool AddRiscatto(State before, string src, int puzzle = 0)
         {
             string g = before.GridString();
             foreach (var r in Data.riscatti) if (r.g == g && r.gg == before.G) return false;
-            Data.riscatti.Add(new RiscattoEntry { g = g, gg = before.G, src = src });
+            Data.riscatti.Add(new RiscattoEntry { g = g, gg = before.G, src = src, p = puzzle });
             if (Data.riscatti.Count > MaxRiscatti) Data.riscatti.RemoveAt(0);
             Save();
             return true;

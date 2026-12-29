@@ -25,7 +25,7 @@ Aperto e compilato con Unity 6000.3.31f1: test verdi nell'editor, build Android 
 - Gravita' e Intruso arrivano **solo a caso**: il giocatore non li sceglie. Il motore sa ancora gestire le mosse speciali del giocatore (testate), ma l'interfaccia non le usa.
 - Esito: vittoria = livello superato; patta = si rigioca il livello, senza punti; sconfitta o tempo scaduto = fine della serie: si riparte dal livello 1 con 0 punti. Niente energia ne' attese.
 - Restano solo due record, livello massimo e punteggio massimo: sono i due dati della classifica. Senza Firebase la classifica mostra solo i propri.
-- Riscatti: ogni 3 risolti +5 gemme, ogni 4 uno scudo.
+- Riscatti: si rigiocano fino alla fine (un problema dall'inizio, una partita dalla posizione dell'errore). Ogni 3 risolti +5 gemme, ogni 4 uno scudo.
 - Punti: 40 / 20 / 10 / 0 / -25 per voto di mossa (mai sotto zero in totale), base 100 x livello, 1 punto per secondo avanzato, tutto moltiplicato per la serie (1 + 0,25 x vittorie di fila, massimo 3).
 - **Catena**: ogni Migliore/Brillante allunga la catena, Buona la tiene, Imprecisione/Svista la spezzano. I punti positivi di una mossa valgono +10% per anello (massimo +100%). La Svista non e' mai moltiplicata.
 
@@ -65,7 +65,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
 2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (67 verdi: 65 del Core, 2 dei promemoria).
+3. Test: Window > General > Test Runner > EditMode > Run All (68 verdi: 66 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)

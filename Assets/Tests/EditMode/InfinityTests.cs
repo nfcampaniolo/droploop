@@ -416,6 +416,27 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void ARiscattoPlayedToTheEndKeepsItsOutcome()
+        {
+            var an = new Analyzer(); var rnd = new Random(5); int wins = 0, draws = 0;
+            for (int t = 0; t < 400 && (wins < 4 || draws < 4); t++)
+            {
+                var g = new MatchEngine(new LevelPlan { HumanFirst = true }, t);
+                while (!g.Over && g.Ply < 18) { int c = rnd.Next(7); if (g.S.H[c] < 6) g.Play(c, SpecialKind.None); }
+                if (g.Over) continue;
+                var m = MatchEngine.FromPosition(State.FromGrid(g.S.GridString(), 0), t, false);
+                int best = int.MinValue;
+                foreach (int v in an.Scores(m.Snapshot(), Piece.Hum, Progression.RateDepth, Progression.RateNodeBudget)) if (v != Solver.Illegal) best = Math.Max(best, v);
+                if (best < 0 || (best > 0 ? wins : draws) >= 4) continue;
+                while (!m.Over) m.Play(m.Turn == Piece.Hum ? BestCol(an, m) : MatchEngine.ChooseAiMove(an, m.Snapshot(), m.Plan, rnd), SpecialKind.None);
+                Assert.AreEqual(best > 0 ? MatchResult.Win : MatchResult.Draw, m.Result);
+                if (best > 0) wins++; else draws++;
+            }
+            Assert.AreEqual(4, wins); Assert.AreEqual(4, draws);
+            Assert.AreEqual(18 + 3 * 21, Progression.RiscattoSeconds(new State()));
+        }
+
+        [Test]
         public void ARiscattoPositionWithAnIntruderCanBeLoaded()
         {
             var s = State.FromMoves("3324455"); s.Drop(1, Piece.Neu);

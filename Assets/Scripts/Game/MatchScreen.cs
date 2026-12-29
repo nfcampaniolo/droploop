@@ -14,9 +14,10 @@ namespace Catena4.Game
         public MatchEngine Engine;
         public string Title, Goal;
         public double Seconds, Increment;
-        public bool StopOnError;        // Problemi: Imprecisione o Svista chiudono la partita
-        public bool SingleMove;         // Riscatti: una mossa e basta
+        public bool StopOnError;        // Problemi e Riscatti: Imprecisione o Svista chiudono la partita
         public string RiscattoSource;   // "inf" | "puz"; null = non salvare gli errori
+        public State RiscattoStart;     // Problemi: si salva l'inizio, per rigiocarlo tutto; null = la posizione dell'errore
+        public int RiscattoPuzzle;      // numero del problema (da 1)
         public MatchRecord Record;      // da riempire (Infinity)
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
@@ -250,12 +251,7 @@ namespace Catena4.Game
                     {
                         ShowTurn(Piece.Hum);
                         int col = await WaitHumanAsync(ct);
-                        if (col == Timeout) 
-                        {
-                            o.Result = MatchResult.Timeout;
-                            if (cfg.SingleMove) await ShowGoodAsync(e.Snapshot(), o, ct);
-                            break;
-                        }
+                        if (col == Timeout) { o.Result = MatchResult.Timeout; break; }
                         if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
 
                         var before = e.Snapshot();
@@ -264,22 +260,21 @@ namespace Catena4.Game
                         _left += cfg.Increment;
                         ShowClock(e.ClockSpeed); App.Clear(_badge);
                         var rate = _app.RateLane.Run(an => an.Rate(before, col, SpecialKind.None, Progression.RateDepth, Progression.RateNodeBudget));
-                        ai = e.Over || cfg.SingleMove ? null : StartAi(e.Ply);
+                        ai = e.Over ? null : StartAi(e.Ply);
 
                         await AnimateAsync(rep, 0, 1, () => rate.Status == TaskStatus.RanToCompletion && rate.Result.Cls == MoveClass.Brillante, ct);
                         var j = await Anim.Await(rate, ct);
                         ShowRating(j, o, rep.Steps[0]);
                         bool error = RatingUi.IsError(j.Cls);
                         if (error && !j.Estimated && cfg.RiscattoSource != null
-                            && _app.Save.AddRiscatto(before.S, cfg.RiscattoSource)) o.NewRiscatti++;
+                            && _app.Save.AddRiscatto(cfg.RiscattoStart ?? before.S, cfg.RiscattoSource, cfg.RiscattoPuzzle)) o.NewRiscatti++;
 
-                        if (error && (cfg.StopOnError || cfg.SingleMove))
+                        if (error && cfg.StopOnError)
                         {
                             await ShowGoodAsync(before, o, ct);
                             o.Result = MatchResult.Fail;
                             break;
                         }
-                        if (cfg.SingleMove) { o.Result = MatchResult.Win; break; }
                         await AnimateAsync(rep, 1, rep.Steps.Count, null, ct);
                     }
                     else

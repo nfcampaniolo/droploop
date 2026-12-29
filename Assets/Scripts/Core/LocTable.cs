@@ -101,7 +101,7 @@ namespace Catena4.Core
             new[] { "Days in a row", "Giorni di fila", "Días seguidos", "Dias seguidos", "連続日数" },
             new[] { "{0} days in a row", "{0} giorni di fila", "{0} días seguidos", "{0} dias seguidos", "{0}日連続" },
             new[] { "Gems", "Gemme", "Gemas", "Gemas", "ジェム" },
-            new[] { "Position saved to Redemption.", "Posizione salvata nel Riscatto.", "Posición guardada en Revancha.", "Posição salva na Revanche.", "この局面をリベンジに保存しました。" },
+            new[] { "Puzzle saved to Redemption.", "Problema salvato nel Riscatto.", "Problema guardado en Revancha.", "Problema salvo na Revanche.", "この問題をリベンジに保存しました。" },
             new[] { "Another puzzle", "Un altro problema", "Otro problema", "Outro problema", "別の問題" },
             new[] { "Next puzzle", "Prossimo problema", "Siguiente problema", "Próximo problema", "次の問題" },
             new[] { "All puzzles", "Elenco dei problemi", "Todos los problemas", "Todos os problemas", "問題一覧" },
@@ -114,8 +114,8 @@ namespace Catena4.Core
             new[] { "No, thanks", "No, grazie", "No, gracias", "Não, obrigado", "いいえ" },
 
             // Riscatto
-            new[] { "Find the right move", "Trova la mossa giusta", "Encuentra la jugada correcta", "Ache a jogada certa", "正しい手を見つけよう" },
-            new[] { "Your mistakes. Find the right move in 20 seconds.", "I tuoi errori. Trova la mossa giusta in 20 secondi.", "Tus errores. Encuentra la jugada correcta en 20 segundos.", "Seus erros. Ache a jogada certa em 20 segundos.", "自分のミス。20秒で正しい手を見つけよう。" },
+            new[] { "Win from here", "Vinci da qui", "Gana desde aquí", "Vença daqui", "ここから勝とう" },
+            new[] { "Play your mistakes again, to the end.", "Rigioca i tuoi errori, fino alla fine.", "Vuelve a jugar tus errores, hasta el final.", "Jogue seus erros de novo, até o fim.", "ミスした局面を最後まで打ち直そう。" },
             new[] { "To do", "Da fare", "Pendientes", "Pendentes", "未挑戦" },
             new[] { "Redeemed", "Riscattati", "Superados", "Superados", "克服" },
             new[] { "Start", "Inizia", "Empezar", "Começar", "はじめる" },

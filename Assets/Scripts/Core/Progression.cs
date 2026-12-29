@@ -86,6 +86,9 @@ namespace Catena4.Core
             return plan;
         }
 
+        /// <summary>Un errore di dropLoop da rigiocare fino alla fine: tempo secondo le mosse che restano, come per i problemi «tieni la patta».</summary>
+        public static int RiscattoSeconds(State start) { return 18 + 3 * (start.Empties() >> 1); }
+
         // ---- problemi ----
         public static int PuzzleSeconds(PuzzleEntry p)
         {

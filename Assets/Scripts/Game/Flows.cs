@@ -13,7 +13,6 @@ namespace Catena4.Game
     /// <summary>I flussi delle modalita': Infinity, Problemi (anche quello del giorno), Riscatti. Regole e premi vengono dal Core.</summary>
     public sealed class Flows
     {
-        const double RiscattoSeconds = 20.0;
         readonly App _app;
         readonly System.Random _seeds = new System.Random();
         public Flows(App app) { _app = app; }
@@ -155,7 +154,7 @@ namespace Catena4.Game
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
                     Engine = MatchEngine.FromPosition(start, _seeds.Next(), false), Seconds = seconds, StopOnError = true,
-                    RiscattoSource = "puz", AiSeed = _seeds.Next(),
+                    RiscattoSource = "puz", RiscattoStart = start, RiscattoPuzzle = index + 1, AiSeed = _seeds.Next(),
                 }, ct);
 
                 bool solved = o.Result == MatchResult.Win || (p.k == "d" && o.Result == MatchResult.Draw);
@@ -210,7 +209,7 @@ namespace Catena4.Game
             }
             if (reward.HasValue)
                 s.Row(T("Days in a row"), reward.Value.Streak.ToString(), UiKit.Bonus).Row(T("Gems"), "+" + reward.Value.Gems, UiKit.Violet);
-            if (o.NewRiscatti > 0) s.Text(T("Position saved to Redemption."));
+            if (o.NewRiscatti > 0) s.Text(T("Puzzle saved to Redemption."));
             if (!solved) s.Button("retry", T("Try again"), true);
             else if (daily && Data.dailyShareDay == _app.Today) s.Button("share", T("Share"), true);
             if (next >= 0) s.Button("next", daily ? T("Another puzzle") : solved ? T("Next puzzle") : T("Another puzzle"), solved && !daily);
@@ -239,6 +238,15 @@ namespace Catena4.Game
 
         // ================================================================ Riscatti
 
+        /// <summary>Le posizioni salvate hanno un voto esatto: l'obiettivo e' il miglior esito ancora possibile (vittoria o patta).</summary>
+        async Task<bool> CanWinAsync(Position pos, CancellationToken ct)
+        {
+            var sc = await Anim.Await(_app.RateLane.Run(an => an.Scores(pos, Piece.Hum, Progression.RateDepth, Progression.RateNodeBudget)), ct);
+            foreach (int v in sc) if (v != Solver.Illegal && Judge.Sgn(v) > 0) return true;
+            return false;
+        }
+
+        /// <summary>Ogni errore si rigioca fino alla fine, con le regole dei Problemi: una mossa che peggiora l'esito chiude il tentativo.</summary>
         public async Task RiscattiAsync(CancellationToken ct)
         {
             _app.ShowMatch(_app.Riscatti);
@@ -247,13 +255,15 @@ namespace Catena4.Game
             {
                 if (index >= Data.riscatti.Count) index = 0;
                 var r = Data.riscatti[index];
-                _app.Match.Setup(T("Redemption"), T("Find the right move"), "", -1, RiscattoSeconds);
-                var o = await _app.Match.PlayAsync(new MatchConfig
-                {
-                    Engine = MatchEngine.FromPosition(State.FromGrid(r.g, r.gg), _seeds.Next(), false), Seconds = RiscattoSeconds, SingleMove = true,
-                }, ct);
+                var start = State.FromGrid(r.g, r.gg);
+                var engine = MatchEngine.FromPosition(start, _seeds.Next(), false);
+                var puzzle = r.p > 0 ? _app.Puzzles[r.p - 1] : null;
+                int seconds = puzzle != null ? Progression.PuzzleSeconds(puzzle) : Progression.RiscattoSeconds(start);
+                bool win = puzzle != null ? puzzle.k == "w" : await CanWinAsync(engine.Snapshot(), ct);
+                _app.Match.Setup(T("Redemption"), puzzle != null ? GoalOf(puzzle) : win ? T("Win from here") : T("Hold the draw"), "", -1, seconds);
+                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Seconds = seconds, StopOnError = true, AiSeed = _seeds.Next() }, ct);
 
-                bool solved = o.Result == MatchResult.Win;
+                bool solved = o.Result == MatchResult.Win || (!win && o.Result == MatchResult.Draw);
                 Sheet s;
                 if (solved)
                 {
@@ -265,15 +275,19 @@ namespace Catena4.Game
                 }
                 else
                 {
-                    index++; _app.Sfx.Lose();
+                    _app.Sfx.Lose();
                     s = _app.NewSheet().Title(o.Result == MatchResult.Timeout ? T("Time's up") : T("Not yet"), UiKit.Red);
                     if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
                     s.Text(T("It stays on your list: try again whenever you like."));
                 }
                 _app.Commit();
-                if (Data.riscatti.Count > 0) s.Button("next", T("Next mistake"), true);
+                if (!solved) s.Button("retry", T("Try again"), true);
+                if (Data.riscatti.Count > (solved ? 0 : 1)) s.Button("next", T("Next mistake"), solved);
+                s.Button("back", T("Done"), Data.riscatti.Count == 0);
                 if (!solved) s.Peek();
-                if (await s.Button("back", T("Done"), Data.riscatti.Count == 0).ShowAsync(ct) != "next") break;
+                string choice = await s.ShowAsync(ct);
+                if (choice == "next" && !solved) index++;
+                if (choice == "back") break;
             }
             _app.Riscatti();
         }

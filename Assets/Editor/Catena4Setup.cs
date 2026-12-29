@@ -27,8 +27,8 @@ namespace Catena4.EditorTools
             PlayerSettings.productName = "DropLooP";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             // identificativo provvisorio: va scelto quello definitivo prima di pubblicare
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.example.catena4");
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.example.catena4");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.nfcampaniolo.droploop");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.nfcampaniolo.droploop");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             Icons();

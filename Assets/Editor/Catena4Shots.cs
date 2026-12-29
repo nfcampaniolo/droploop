@@ -125,6 +125,33 @@ namespace Catena4.EditorTools
             Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
             Tap("Infinity"); yield return Until(() => Find("Column3") != null || Find("Column0") != null, 20f); yield return Wait(0.3f); Shot("11_continua");
 
+            // Riscatti: un problema da rifare tutto e una posizione di partita, giocati fino in fondo con le mosse migliori
+            int pi = Array.FindIndex(app.Puzzles, q => q.k == "w" && q.n == 4), pj = Array.FindIndex(app.Puzzles, pi + 1, q => q.k == "w" && q.n == 4);
+            app.Home(); app.Save.Data.riscatti.Clear();
+            app.Save.AddRiscatto(Catena4.Core.State.FromMoves(app.Puzzles[pi].m), "puz", pi + 1);
+            app.Save.AddRiscatto(Catena4.Core.State.FromMoves(app.Puzzles[pj].m), "inf");
+            var cfg = typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var best = new Catena4.Core.Analyzer();
+            app.Riscatti(); yield return Wait(0.4f); Shot("12_riscatti"); Tap("Start"); yield return Wait(0.3f);
+            for (int k = 0; k < 2; k++)
+            {
+                int mine = 0;
+                while (mine < 25)
+                {
+                    yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("back") != null, 20f);
+                    if (Find("back") != null) break;
+                    if (mine == 1) Shot("13_riscatto_" + k);
+                    var sc = best.Scores(((MatchConfig)cfg.GetValue(app.Match)).Engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
+                    int col = Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First();
+                    Tap("Column" + col); mine++; yield return Wait(0.1f);
+                }
+                yield return Wait(0.8f); Shot("14_riscatto_fine_" + k);
+                int left = app.Save.Data.riscatti.Count;
+                Note("riscatto " + k + ": mosse " + mine + ", restano " + left);
+                if (mine < 2 || left != 1 - k) { _bad++; Note("riscatto non completato"); }
+                if (k == 0) { Tap("next"); yield return Wait(0.4f); }
+            }
+
             // le altre lingue
             foreach (string code in new[] { "it", "es", "pt", "ja" })
             {
