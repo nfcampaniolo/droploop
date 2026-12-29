@@ -56,7 +56,7 @@ namespace Catena4.Game
                 _buttons[c] = b;
             }
             var tag = UiKit.MakePill(Root, "GravityUp", UiKit.Bonus);
-            _arrowUp = tag.rectTransform;
+            _arrowUp = tag.rectTransform; UiKit.FitPill(tag, 40f);
             _arrowUp.anchorMin = _arrowUp.anchorMax = new Vector2(1f, 1f);
             _arrowUp.sizeDelta = new Vector2(250f, 40f); _arrowUp.anchoredPosition = new Vector2(-130f, 26f);
             var t = UiKit.MakeLabel(tag.transform, "Text", "Gravità verso l'alto", 24, UiKit.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);

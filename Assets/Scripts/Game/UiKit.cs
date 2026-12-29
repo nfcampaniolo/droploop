@@ -176,6 +176,8 @@ namespace Catena4.Game
             rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = new Vector2(w, h);
             rt.anchoredPosition = new Vector2(x + w * 0.5f, -y - h * 0.5f);
+            var img = c as Image;
+            if (img != null && img.sprite == Circle && img.type == Image.Type.Sliced) FitPill(img, Mathf.Min(w, h));
             return c;
         }
 
@@ -215,6 +217,9 @@ namespace Catena4.Game
             img.sprite = Circle; img.type = Image.Type.Sliced;
             return img;
         }
+
+        /// <summary>Riduce gli angoli alla meta' dell'altezza: altrimenti uGUI li schiaccia su un asse solo e la pillola diventa un'ellisse.</summary>
+        public static void FitPill(Image img, float height) { img.pixelsPerUnitMultiplier = Circle.border.x * 2f / height; }
 
         public static Color Alpha(Color c, float a) { c.a = a; return c; }
 

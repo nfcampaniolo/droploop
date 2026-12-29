@@ -11,11 +11,10 @@ a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 | `Assets/Scripts/Core` — motore (solutore esatto, voti, IA, eventi, partita, punteggi, serie) | **Scritto e provato**: 62 test, compilati ed eseguiti con Mono fuori da Unity |
 | `Assets/Resources/catena_data.json` — 1000 problemi | **Verificati uno per uno** con il solutore C# (mossa unica, vittoria in n, patta) |
 | `Assets/Scripts/Backend` — salvataggi, backend offline, Firebase | Offline e salvataggi compilano; **Firebase non e' provato** (serve l'SDK) |
-| `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Compilata contro le DLL di Unity 6000.3 e provata in un simulatore; **mai aperta in Unity ne' su un telefono** |
+| `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Provata in Play su Unity 6000.3.31f1 (Home, Regole, inizio di Infinity) e per intero in un simulatore; APK creato, **mai provata su un telefono** |
 | `reference/` — prototipo web, strumenti di generazione, vecchia UI | Non compilato da Unity; serve da specifica |
 
-Mai aperto in Unity: i file sono stati compilati con gli stub di Unity, non con Unity vero. Alla prima apertura aspettati qualche
-correzione di dettaglio nel layer `Game` e `Backend`; il `Core` non dipende da Unity.
+Aperto e compilato con Unity 6000.3.31f1: 64 test verdi nell'editor, build Android riuscita. iOS e Firebase non sono mai stati compilati.
 
 ## Le regole di Infinity
 
