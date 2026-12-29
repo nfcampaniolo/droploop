@@ -21,6 +21,7 @@ namespace Catena4.Backend
         FirebaseFirestore _db;
         FirebaseRemoteConfig _rc;
 
+        public bool Online { get { return true; } }
         public string UserId { get; private set; }
         public string DisplayName { get; private set; }
 
@@ -34,7 +35,7 @@ namespace Catena4.Backend
             _auth = FirebaseAuth.DefaultInstance;
             if (_auth.CurrentUser == null) await _auth.SignInAnonymouslyAsync();
             UserId = _auth.CurrentUser.UserId;
-            DisplayName = "Giocatore" + UserId.Substring(0, 4).ToUpperInvariant();
+            DisplayName = "Player" + UserId.Substring(0, 4).ToUpperInvariant();
 
             _db = FirebaseFirestore.DefaultInstance;
             _rc = FirebaseRemoteConfig.DefaultInstance;
@@ -49,22 +50,22 @@ namespace Catena4.Backend
             return _rc.GetValue(RulesKey).StringValue;
         }
 
-        public async Task SubmitScoreAsync(int score, int levelsCleared)
+        public async Task SubmitScoreAsync(int bestScore, int bestLevels)
         {
             var data = new Dictionary<string, object>
             {
-                { "score", score },
-                { "levels", levelsCleared },
+                { "score", bestScore },
+                { "levels", bestLevels },
                 { "name", DisplayName },
                 { "updatedAt", FieldValue.ServerTimestamp },
             };
             await _db.Collection(ScoresCollection).Document(UserId).SetAsync(data);
         }
 
-        public async Task<List<ScoreEntry>> TopScoresAsync(int count)
+        public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
         {
             QuerySnapshot snap = await _db.Collection(ScoresCollection)
-                .OrderByDescending("score").Limit(count).GetSnapshotAsync();
+                .OrderByDescending(byLevel ? "levels" : "score").Limit(count).GetSnapshotAsync();
             var list = new List<ScoreEntry>();
             foreach (DocumentSnapshot doc in snap.Documents)
             {
@@ -74,6 +75,7 @@ namespace Catena4.Backend
                     Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "?",
                     Score = d.ContainsKey("score") ? Convert.ToInt32(d["score"]) : 0,
                     Levels = d.ContainsKey("levels") ? Convert.ToInt32(d["levels"]) : 0,
+                    Me = doc.Id == UserId,
                 });
             }
             return list;

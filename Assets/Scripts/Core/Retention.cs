@@ -173,6 +173,7 @@ namespace Catena4.Core
         public const int DailyPuzzleGems = 5;
         public const int StreakWeekGems = 20;     // ogni 7 giorni di serie
         public const int FiveLevelsGems = 5;      // ogni 5 livelli superati in Infinity
+        public const int RiscattiPerGems = 3, RiscattiGems = 5;   // ogni 3 Riscatti risolti: +5 gemme
         public const int RiscattiPerShield = 4;   // ogni 4 Riscatti risolti: +1 scudo della serie
     }
 

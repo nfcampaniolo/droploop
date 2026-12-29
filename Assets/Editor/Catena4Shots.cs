@@ -114,14 +114,14 @@ namespace Catena4.EditorTools
             int n = 0;
             foreach (int c in new[] { 3, 3, 2, 4, 1, 5, 6, 0, 2, 4, 3, 1, 5, 6, 0, 2, 4, 1, 5, 6, 0 })
             {
-                yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null, 20f);
-                if (Find("next") != null) break;
+                yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null || Find("again") != null, 20f);
+                if (Find("next") != null || Find("again") != null) break;
                 if (n == 3) Shot("06_partita");
                 if (Find("Column" + c) == null) continue;
                 Tap("Column" + c); n++; yield return Wait(0.1f);
                 if (n == 3) { yield return Wait(0.32f); Shot("07_caduta"); }
             }
-            yield return Until(() => Find("next") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
+            yield return Until(() => Find("next") != null || Find("again") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
             Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
             Tap("Infinity"); yield return Until(() => Find("Column3") != null || Find("Column0") != null, 20f); yield return Wait(0.3f); Shot("11_continua");
 
@@ -139,20 +139,21 @@ namespace Catena4.EditorTools
                 app.Tutorial(); yield return Wait(0.35f); Shot("21_" + code + "_4");
             }
             // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
-            app.Home(); bool banner = false, flipped = false;
-            app.Save.SaveRun(new Catena4.Core.RunState { Level = 7, Lives = 5 }); app.Home(); yield return Wait(0.2f); Tap("Infinity");
+            app.Ranking(true); yield return Wait(0.5f); Shot("33_classifica"); Tap("ByScore"); yield return Wait(0.4f);
+            app.Home(); bool banner = false, flipped = false, lost = false;
+            app.Save.SaveRun(new Catena4.Core.RunState { Level = 71, Cleared = 70, Score = 41230 }); app.Home(); yield return Wait(0.2f); Tap("Infinity");
             var rnd = new System.Random(3); double end = EditorApplication.timeSinceStartup + 45;
-            while (EditorApplication.timeSinceStartup < end && !(banner && flipped))
+            while (EditorApplication.timeSinceStartup < end && !(banner && flipped && lost))
             {
-                if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); if (Find("go") != null) Tap("go"); }
-                if (Find("end") != null) break;
+                if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); }
+                if (Find("again") != null) { yield return Wait(1.3f); if (!lost) Shot("32_fine_serie"); lost = true; Tap("again"); yield return Wait(0.3f); app.Home(); app.Save.SaveRun(new Catena4.Core.RunState { Level = 71 }); Tap("Infinity"); yield return Wait(0.3f); }
                 if (!banner && GameObject.Find("Banner") != null) { banner = true; yield return Wait(0.4f); Shot("30_evento"); }
                 if (!flipped && GameObject.Find("GravityUp") != null) { flipped = true; yield return Wait(1.2f); Shot("31_gravita"); }
                 var cols = Enumerable.Range(0, 7).Where(c => Find("Column" + c) != null).ToList();
                 if (cols.Count > 0) Tap("Column" + cols[rnd.Next(cols.Count)]);
                 yield return Wait(0.15f);
             }
-            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped);
+            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost);
         }
     }
 }

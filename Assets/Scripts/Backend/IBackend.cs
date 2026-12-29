@@ -7,7 +7,8 @@ namespace Catena4.Backend
     {
         public string Name;
         public int Score;
-        public int Levels;
+        public int Levels;     // livelli superati: quello raggiunto e' uno in piu'
+        public bool Me;
     }
 
     /// <summary>
@@ -16,13 +17,16 @@ namespace Catena4.Backend
     /// </summary>
     public interface IBackend
     {
+        /// <summary>C'e' una classifica mondiale?</summary>
+        bool Online { get; }
         string UserId { get; }
         string DisplayName { get; }
         Task InitAsync();
         /// <summary>JSON con le regole di bilanciamento da Remote Config, oppure null/vuoto.</summary>
         Task<string> FetchRulesJsonAsync();
-        Task SubmitScoreAsync(int score, int levelsCleared);
-        Task<List<ScoreEntry>> TopScoresAsync(int count);
+        /// <summary>I due record del giocatore, indipendenti tra loro (possono venire da serie diverse).</summary>
+        Task SubmitScoreAsync(int bestScore, int bestLevels);
+        Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel);
         void LogEvent(string name, Dictionary<string, object> parameters);
     }
 }

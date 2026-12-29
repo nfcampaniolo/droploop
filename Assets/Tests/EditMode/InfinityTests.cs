@@ -350,9 +350,9 @@ namespace Catena4.Tests
         }
 
         [Test]
-        public void AiFirstLevelsStartWithTheAi()
+        public void SomeLevelsAreOpenedByTheAi()
         {
-            var m = new MatchEngine(Progression.Plan(9), 1);
+            var m = new MatchEngine(Progression.Plan(10), 1);
             Assert.AreEqual(Piece.Ai, m.Turn);
         }
 
@@ -361,7 +361,7 @@ namespace Catena4.Tests
         {
             var an = new Analyzer(); var rnd = new Random(42); var sw = System.Diagnostics.Stopwatch.StartNew();
             double worst = 0; int moves = 0; double total = 0;
-            for (int level = 1; level <= 14; level++)
+            foreach (int level in new[] { 1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120 })
             {
                 var plan = Progression.Plan(level);
                 var m = new MatchEngine(plan, level);

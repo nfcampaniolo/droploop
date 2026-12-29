@@ -205,7 +205,9 @@ namespace Catena4.Tests
             var again = p.DailySolved(10, 3); Assert.AreEqual(0, again.Gems);       // una volta al giorno
             Assert.AreEqual(Rewards.DailyPuzzleGems, p.Gems);
             bool shield = false;
+            int before = p.Gems;
             for (int i = 0; i < Rewards.RiscattiPerShield; i++) shield = p.RiscattoSolved();
+            Assert.AreEqual(before + Rewards.RiscattiGems, p.Gems);      // il terzo da' le gemme
             Assert.IsTrue(shield); Assert.AreEqual(1, p.Streak.Shields);
         }
 

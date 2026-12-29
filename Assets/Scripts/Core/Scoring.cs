@@ -14,7 +14,7 @@ namespace Catena4.Core
         public double Multiplier = 1.0;
         public int Total;
         public bool Cleared;          // livello superato
-        public bool LifeLost;
+        public bool Lost;
         public bool Replay;           // stesso livello da rigiocare
         public int[] Counts = new int[5];  // per MoveClass
         public int ComboBonus;        // punti in piu' dovuti alla catena di mosse migliori
@@ -52,28 +52,25 @@ namespace Catena4.Core
             s.MovePoints = Math.Max(0, pts);
             s.Accuracy = moves.Count > 0 ? (int)Math.Round(acc / (double)moves.Count) : 0;
             s.Cleared = result == MatchResult.Win;
-            s.LifeLost = result == MatchResult.Loss || result == MatchResult.Timeout;
+            s.Lost = result == MatchResult.Loss || result == MatchResult.Timeout;
             s.Replay = !s.Cleared;
-            int total = s.MovePoints;
+            int total = 0;                 // i punti contano solo se si vince: rigiocare una patta non ne regala
             if (s.Cleared)
             {
                 s.Base = 100 * level;
                 s.TimeBonus = (int)Math.Round(secondsLeft);
                 s.Multiplier = Math.Min(3.0, 1.0 + 0.25 * streakBefore);
-                total = (int)Math.Round((total + s.Base + s.TimeBonus) * s.Multiplier);
+                total = (int)Math.Round((s.MovePoints + s.Base + s.TimeBonus) * s.Multiplier);
             }
             s.Total = total;
             return s;
         }
 
-        /// <summary>Vita bonus: +1 ogni 5 livelli superati (massimo 5 vite).</summary>
-        public static bool LifeBonus(int levelJustCleared) { return levelJustCleared % 5 == 0; }
-
         /// <summary>Tetto di plausibilita' per la classifica con `levels` livelli superati (non e' anti-cheat).</summary>
         public static double PlausibleMax(int levels)
         {
-            // per livello n: (21 mosse * 40 * 2 di catena + 100*n + 150 di tempo) * moltiplicatore massimo 3
-            return 1.1 * 3.0 * (1830.0 * levels + 50.0 * levels * (levels + 1));
+            // per livello n: (21 mosse * 40 * 2 di catena + 100*n + 300 di tempo) * moltiplicatore massimo 3
+            return 1.1 * 3.0 * (1980.0 * levels + 50.0 * levels * (levels + 1));
         }
     }
 }

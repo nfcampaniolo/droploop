@@ -48,7 +48,7 @@ namespace Catena4.Game
 
         readonly App _app;
         readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
-        readonly RectTransform _energy, _banners, _badge, _strip;
+        readonly RectTransform _banners, _badge, _strip;
         readonly Image _chainPill, _turnLine;
 
         MatchConfig _cfg;
@@ -69,7 +69,6 @@ namespace Catena4.Game
             bar.sizeDelta = new Vector2(1080f, 120f); bar.anchoredPosition = Vector2.zero;
             app.MakeBack(bar, OnBack);
             _title = UiKit.At(UiKit.MakeLabel(bar, "Title", "", 42, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 166f, 24f, 520f, 88f);
-            _energy = UiKit.At(UiKit.NewRect("Energy", bar), 720f, 40f, 312f, 56f);
 
             var box = UiKit.NewRect("Content", Root);
             box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f); box.sizeDelta = new Vector2(1080f, ContentHeight);
@@ -100,14 +99,10 @@ namespace Catena4.Game
 
         // ---- barra e pannelli ----
 
-        /// <summary>Prepara la schermata; energy < 0 la nasconde.</summary>
-        public void Setup(string title, string goal, int energy, string scoreLabel, int score, double seconds)
+        /// <summary>Prepara la schermata; score < 0 lo nasconde.</summary>
+        public void Setup(string title, string goal, string scoreLabel, int score, double seconds)
         {
             _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = score < 0 ? "" : App.Num(score);
-            App.Clear(_energy);
-            int slots = energy < 0 ? 0 : Math.Max(3, energy);               // l'energia spesa resta visibile, spenta
-            for (int i = 0; i < slots; i++)
-                UiKit.At(UiKit.MakeIcon(_energy, Icons.Bolt, i < energy ? UiKit.Opp : UiKit.Line), 312f - (slots - i) * 58f, 0f, 52f, 52f);
             _you.text = T("You"); _foe.text = T("Opponent"); Board.Relabel();
             App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); _stripCount = 0;
             SetChain(0, false); ShowTurn(0);
@@ -200,7 +195,7 @@ namespace Catena4.Game
             {
                 // l'orologio continua a scorrere: la conferma non e' una pausa
                 string r = await _app.NewSheet().Title(T("Leave the game?"), UiKit.Fg)
-                    .Text(T("A game in progress counts as a loss: you spend 1 energy. Your run stays saved."))
+                    .Text(T("If you leave now you lose: back to level 1."))
                     .Button("stay", T("Keep playing"), true).Button("leave", T("Leave"), false)
                     .ShowUntilAsync(() => !_playing, _ct);
                 if (r == "leave") _abandon = true;
@@ -268,7 +263,7 @@ namespace Catena4.Game
                         if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
                         _left += cfg.Increment;
                         ShowClock(e.ClockSpeed); App.Clear(_badge);
-                        var rate = _app.RateLane.Run(an => an.Rate(before, col, SpecialKind.None, e.Plan.Depth, e.Plan.NodeBudget));
+                        var rate = _app.RateLane.Run(an => an.Rate(before, col, SpecialKind.None, Progression.RateDepth, Progression.RateNodeBudget));
                         ai = e.Over || cfg.SingleMove ? null : StartAi(e.Ply);
 
                         await AnimateAsync(rep, 0, 1, () => rate.Status == TaskStatus.RanToCompletion && rate.Result.Cls == MoveClass.Brillante, ct);
@@ -314,8 +309,7 @@ namespace Catena4.Game
         /// <summary>Evidenzia le colonne che conservavano l'esito migliore.</summary>
         async Task ShowGoodAsync(Position pos, MatchOutcome o, CancellationToken ct)
         {
-            var plan = _cfg.Engine.Plan;
-            var sc = await Anim.Await(_app.RateLane.Run(an => an.Scores(pos, Piece.Hum, plan.Depth, plan.NodeBudget)), ct);
+            var sc = await Anim.Await(_app.RateLane.Run(an => an.Scores(pos, Piece.Hum, Progression.RateDepth, Progression.RateNodeBudget)), ct);
             int best = int.MinValue;
             for (int c = 0; c < 7; c++) if (sc[c] != Solver.Illegal) best = Math.Max(best, sc[c]);
             o.GoodCols = new List<int>();

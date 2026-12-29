@@ -82,6 +82,7 @@ namespace Catena4.Game
         public void PuzzleList(int tier) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), tier); }
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
+        public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
         public void Shop() { _pages.Shop(NewPage(Profile, "Shop")); }
         public void MissionsPage() { _pages.Missions(NewPage(Profile, "Missions")); }
         public void Settings() { _pages.Settings(NewPage(Home, "Settings")); }
@@ -145,9 +146,10 @@ namespace Catena4.Game
             Backend.LogEvent(name, d);
         }
 
-        public async void SubmitScore(int score, int levels)
+        /// <summary>Manda alla classifica i due record. Se manca la rete ci riprova la prossima apertura della classifica.</summary>
+        public async void SubmitScore()
         {
-            try { await Backend.SubmitScoreAsync(score, levels); }
+            try { await Backend.SubmitScoreAsync(Save.TopScore, Save.TopLevels); }
             catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
         }
 

@@ -8,22 +8,24 @@ a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 
 | Parte | Stato |
 |---|---|
-| `Assets/Scripts/Core` — motore (solutore esatto, voti, IA, eventi, partita, punteggi, serie) | **Scritto e provato**: 62 test, compilati ed eseguiti con Mono fuori da Unity |
+| `Assets/Scripts/Core` — motore (solutore esatto, voti, IA, eventi, partita, punteggi, serie) | **Scritto e provato**: test compilati ed eseguiti con Mono fuori da Unity |
 | `Assets/Resources/catena_data.json` — 1000 problemi | **Verificati uno per uno** con il solutore C# (mossa unica, vittoria in n, patta) |
 | `Assets/Scripts/Backend` — salvataggi, backend offline, Firebase | Offline e salvataggi compilano; **Firebase non e' provato** (serve l'SDK) |
 | `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Provata in Play su Unity 6000.3.31f1 (Home, Regole, inizio di Infinity) e per intero in un simulatore; APK creato, installata e avviata su un Pixel 10a (Android 17) |
 | `reference/` — prototipo web, strumenti di generazione, vecchia UI | Non compilato da Unity; serve da specifica |
 
-Aperto e compilato con Unity 6000.3.31f1: 64 test verdi nell'editor, build Android riuscita. iOS e Firebase non sono mai stati compilati.
+Aperto e compilato con Unity 6000.3.31f1: test verdi nell'editor, build Android riuscita. iOS e Firebase non sono mai stati compilati.
 
 ## Le regole di dropLoop
 
-- Ogni partita parte da **scacchiera vuota**. Livelli crescenti: l'IA sbaglia sempre meno (30% al livello 1, 0% dal livello 11), cerca piu' in profondita', l'orologio si stringe, gli eventi sono piu' frequenti. Dal livello 6 ogni terza partita la apre l'IA.
+- Ogni partita parte da **scacchiera vuota**. Livelli crescenti: l'IA sbaglia sempre meno (70% al livello 1, 45% al 25, 32% al 50, 2% al 100, 0% dal 120), cerca piu' in profondita', l'orologio si stringe, gli eventi sono piu' frequenti. Dal livello 10 la apre l'IA una partita ogni cinque, poi piu' spesso.
 - **Voto alle mosse**: Brillante, Migliore, Buona, Imprecisione, Svista. Vengono dal solutore esatto quando e' davvero esatto: da 14 pedine in poi e senza eventi pendenti. Nell'apertura sono una **stima** (`Judgement.Estimated`), perche' dalla scacchiera vuota il solutore esatto impiega secondi.
 - **Eventi** (dal livello 2), annunciati `EventScheduler.LeadPlies = 4` mosse prima — intese come mosse totali, 2 tue e 2 dell'avversario; se le volevi tutte tue, porta il valore a 8:
   *Gravita'* (la tavola si ribalta; se il ribaltamento crea linee a entrambi e' patta), *Intruso* (cade una pedina neutra: la colonna e' decisa e annunciata subito, cosi' il voto resta esatto), *Turbo* (orologio doppio per 6 mosse; l'ho aggiunto io, si toglie mettendo a 0 il suo peso in `EventScheduler.TryAnnounce`). Mai negli ultimi ~14 turni: il finale resta esatto.
 - Gravita' e Intruso arrivano **solo a caso**: il giocatore non li sceglie. Il motore sa ancora gestire le mosse speciali del giocatore (testate), ma l'interfaccia non le usa.
-- Esito: vittoria = livello superato; patta = si rigioca senza perdere energia; sconfitta o tempo scaduto = -1 energia. 3 di energia (+2 di riserva dai Riscatti), +1 ogni 5 livelli, massimo 5.
+- Esito: vittoria = livello superato; patta = si rigioca il livello, senza punti; sconfitta o tempo scaduto = fine della serie: si riparte dal livello 1 con 0 punti. Niente energia ne' attese.
+- Restano solo due record, livello massimo e punteggio massimo: sono i due dati della classifica. Senza Firebase la classifica mostra solo i propri.
+- Riscatti: ogni 3 risolti +5 gemme, ogni 4 uno scudo.
 - Punti: 40 / 20 / 10 / 0 / -25 per voto di mossa (mai sotto zero in totale), base 100 x livello, 1 punto per secondo avanzato, tutto moltiplicato per la serie (1 + 0,25 x vittorie di fila, massimo 3).
 - **Catena**: ogni Migliore/Brillante allunga la catena, Buona la tiene, Imprecisione/Svista la spezzano. I punti positivi di una mossa valgono +10% per anello (massimo +100%). La Svista non e' mai moltiplicata.
 
@@ -45,7 +47,7 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 - Ricerca euristica a profondita' piena = solutore esatto; con Gravita' e Intruso in coda = riferimento lento che applica gli eventi.
 - Valore di Gravita' e Intruso, risposta a una Gravita' annunciata, esito della partita rispetto alla tavola, eventi che scattano esattamente 4 mosse dopo l'annuncio, mai due pedine neutre, finali coerenti su 400 partite simulate.
 - Problemi giocati con le mosse migliori contro un avversario perfetto: vincono in esattamente n mosse.
-- Livelli: un giocatore simulato a profondita' 5 batte il livello 1 16 volte su 16, perde la maggior parte dei livelli 5+ (2-4 vittorie su 16). Difficolta' crescente, ma i numeri sono una prima stima: servono partite vere.
+- Livelli: partenza molto facile e salita graduale (tabella `Curve` in `Progression.cs`). Con 60 serie per giocatore simulato, chi gioca bene arriva al 50 circa una volta su due, il piu' forte arriva al 100 circa una volta su 2.500. Sono giocatori simulati: i numeri vanno confrontati con partite vere.
 - Velocita' (Mono su server, non un telefono): mossa dell'IA ~21 ms in media, massimo ~300 ms; problema piu' lento risolto in 153 ms. Su un Pixel 10a (build di sviluppo, `Game/Bench.cs`, 4 partite per livello): IA massimo 56 ms, voti massimo 128 ms, livelli da 1 a 15. `NodeBudget` va bene cosi'; da rimisurare su un telefono economico (soglia ~700 ms).
 
 ## Lingue
@@ -63,7 +65,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
 2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (68 verdi: 66 del Core, 2 dei promemoria).
+3. Test: Window > General > Test Runner > EditMode > Run All (67 verdi: 65 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)

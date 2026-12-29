@@ -30,8 +30,8 @@ namespace Catena4.Game
 
         public static async Task RunAsync(Action<string> report)
         {
-            foreach (int level in new[] { 1, 3, 5, 7, 9, 11, 15 })
-                report(await Task.Run(() => Level(level, 4)));
+            foreach (int level in new[] { 1, 25, 50, 75, 100, 120 })
+                report(await Task.Run(() => Level(level, 5)));
             report("fine");
         }
 
@@ -52,7 +52,7 @@ namespace Catena4.Game
                         // il "giocatore" sceglie tra le colonne centrali: partite varie e abbastanza lunghe
                         var legal = m.S.Legal(); legal.Sort((a, b) => Math.Abs(a - 3).CompareTo(Math.Abs(b - 3)));
                         col = legal[rnd.Next(Math.Min(3, legal.Count))];
-                        w.Restart(); rate.Rate(p, col, SpecialKind.None, plan.Depth, plan.NodeBudget); rateMs.Add(w.Elapsed.TotalMilliseconds);
+                        w.Restart(); rate.Rate(p, col, SpecialKind.None, Progression.RateDepth, Progression.RateNodeBudget); rateMs.Add(w.Elapsed.TotalMilliseconds);
                     }
                     m.Play(col, SpecialKind.None);
                 }

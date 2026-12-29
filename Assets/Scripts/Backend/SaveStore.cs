@@ -19,7 +19,7 @@ namespace Catena4.Backend
     {
         public int best;            // record di Infinity
         public int bestLevels;
-        public int reserve;         // energia di riserva (max 3)
+        public int reserve;         // dismessa: chi ne aveva la ritrova in gemme
         public int risDone;         // Riscatti risolti in totale
         public int[] puzzleStars = new int[1000];
         public List<RiscattoEntry> riscatti = new List<RiscattoEntry>();
@@ -44,7 +44,6 @@ namespace Catena4.Backend
     {
         const string Key = "catena4.save2";
         public const int MaxRiscatti = 60;
-        public const int MaxReserve = 3;
         PlayerSave _d;
 
         public PlayerSave Data
@@ -62,6 +61,7 @@ namespace Catena4.Backend
                 if (_d.puzzleStars == null || _d.puzzleStars.Length != 1000) { var a = new int[1000]; if (_d.puzzleStars != null) Array.Copy(_d.puzzleStars, a, Math.Min(1000, _d.puzzleStars.Length)); _d.puzzleStars = a; }
                 if (_d.riscatti == null) _d.riscatti = new List<RiscattoEntry>();
                 if (_d.prog == null) _d.prog = new PlayerProgress();
+                if (_d.reserve > 0) { _d.prog.Gems += _d.reserve * Rewards.RiscattiGems; _d.reserve = 0; }
                 return _d;
             }
         }
@@ -70,6 +70,11 @@ namespace Catena4.Backend
 
         public int Best { get { return Data.best; } set { Data.best = value; Save(); } }
         public int BestLevels { get { return Data.bestLevels; } set { Data.bestLevels = value; Save(); } }
+        // I record da mostrare e da mandare in classifica contano anche la serie in corso; Best e BestLevels si aggiornano a fine serie.
+        public int TopLevels { get { var r = LoadRun(); return r == null ? BestLevels : Math.Max(BestLevels, r.Cleared); } }
+        public int TopScore { get { var r = LoadRun(); return r == null ? Best : Math.Max(Best, r.Score); } }
+        /// <summary>Livello massimo raggiunto: quello dopo l'ultimo superato.</summary>
+        public int TopLevel { get { return TopLevels + 1; } }
 
         // ---- problemi ----
         public int Stars(int puzzle) { return Data.puzzleStars[puzzle]; }
@@ -87,19 +92,14 @@ namespace Catena4.Backend
             return true;
         }
 
-        /// <summary>Un Riscatto risolto esce dall'elenco; ogni 3 risolti si guadagna una vita di riserva (max 3). Ritorna true se e' scattata la vita.</summary>
-        public bool CompleteRiscatto(int index) { bool shield; return CompleteRiscatto(index, out shield); }
-
-        /// <summary>Come sopra; `shield` e' true se in piu' e' scattato uno scudo della serie giornaliera (ogni 4 Riscatti).</summary>
-        public bool CompleteRiscatto(int index, out bool shield)
+        /// <summary>Un Riscatto risolto esce dall'elenco. Ritorna le gemme guadagnate (ogni 3); `shield`: e' scattato uno scudo (ogni 4).</summary>
+        public int CompleteRiscatto(int index, out bool shield)
         {
             Data.riscatti.RemoveAt(index);
             Data.risDone++;
-            bool gift = Data.risDone % 3 == 0 && Data.reserve < MaxReserve;
-            if (gift) Data.reserve++;
-            shield = Data.prog.RiscattoSolved();
+            int gems; shield = Data.prog.RiscattoSolved(out gems);
             Save();
-            return gift;
+            return gems;
         }
 
         // ---- serie in corso ----

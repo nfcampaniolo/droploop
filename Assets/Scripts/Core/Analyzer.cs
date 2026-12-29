@@ -59,10 +59,14 @@ namespace Catena4.Core
         static int Max(int[] sc) { int b = int.MinValue; foreach (int v in sc) if (v != Solver.Illegal && v > b) b = v; return b; }
 
         /// <summary>Scelta dell'avversario. La mossa e' l'ottima, tranne con probabilita' `blunder` (una peggiore a caso).</summary>
-        public int AiMove(Position p, double blunder, int maxDepth, long nodeBudget, Random rnd)
+        public int AiMove(Position p, double blunder, int maxDepth, long nodeBudget, Random rnd) { return AiMove(p, blunder, maxDepth, nodeBudget, 28, rnd); }
+
+        /// <summary>exactEmpties: sopra questo numero di caselle libere l'avversario ragiona solo fino a maxDepth, senza solutore perfetto.</summary>
+        public int AiMove(Position p, double blunder, int maxDepth, long nodeBudget, int exactEmpties, Random rnd)
         {
-            var sc = Scores(p, Piece.Ai, maxDepth, nodeBudget);
-            return Judge.AiPick(sc, blunder, rnd);
+            int keep = ExactMaxEmpties; ExactMaxEmpties = Math.Min(keep, exactEmpties);
+            try { return Judge.AiPick(Scores(p, Piece.Ai, maxDepth, nodeBudget), blunder, rnd); }
+            finally { ExactMaxEmpties = keep; }
         }
 
         // ---- voto delle mosse -------------------------------------------------------------

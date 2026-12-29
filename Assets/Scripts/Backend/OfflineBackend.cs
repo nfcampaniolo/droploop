@@ -9,24 +9,20 @@ namespace Catena4.Backend
         readonly SaveStore _save;
         public OfflineBackend(SaveStore save) { _save = save; }
 
+        public bool Online { get { return false; } }
         public string UserId { get { return "offline"; } }
         public string DisplayName { get { return Catena4.Core.Loc.T("You"); } }
 
         public Task InitAsync() { return Task.CompletedTask; }
         public Task<string> FetchRulesJsonAsync() { return Task.FromResult<string>(null); }
 
-        public Task SubmitScoreAsync(int score, int levelsCleared)
-        {
-            if (score > _save.Best) _save.Best = score;
-            if (levelsCleared > _save.BestLevels) _save.BestLevels = levelsCleared;
-            return Task.CompletedTask;
-        }
+        public Task SubmitScoreAsync(int bestScore, int bestLevels) { return Task.CompletedTask; }
 
-        public Task<List<ScoreEntry>> TopScoresAsync(int count)
+        public Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
         {
             var list = new List<ScoreEntry>();
-            if (_save.Best > 0)
-                list.Add(new ScoreEntry { Name = DisplayName, Score = _save.Best, Levels = _save.BestLevels });
+            if (_save.TopScore > 0 || _save.TopLevels > 0)
+                list.Add(new ScoreEntry { Name = DisplayName, Score = _save.TopScore, Levels = _save.TopLevels, Me = true });
             return Task.FromResult(list);
         }
 

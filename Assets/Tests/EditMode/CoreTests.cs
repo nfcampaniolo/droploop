@@ -302,41 +302,34 @@ namespace Catena4.Tests
         static List<MoveClass> M(params MoveClass[] a) { return new List<MoveClass>(a); }
 
         [Test]
-        public void ClearingLevelsRaisesLevelStreakAndLives()
+        public void WinsRaiseTheLevelAndADrawReplaysItWithoutPoints()
         {
-            var run = RunState.Start(2);
-            Assert.AreEqual(5, run.Lives);
+            var run = new RunState();
             for (int i = 0; i < 5; i++) run.Finish(M(MoveClass.Migliore), MatchResult.Win, 10);
             Assert.AreEqual(6, run.Level); Assert.AreEqual(5, run.Streak); Assert.AreEqual(5, run.Cleared);
-            Assert.AreEqual(5, run.Lives);       // gia' al massimo: il bonus del livello 5 non lo supera
-            var r2 = RunState.Start(0);
-            for (int i = 0; i < 5; i++) r2.Finish(M(MoveClass.Migliore), MatchResult.Win, 10);
-            Assert.AreEqual(4, r2.Lives);        // 3 + bonus del quinto livello
-        }
-
-        [Test]
-        public void LossCostsALifeAndTheStreakButADrawDoesNot()
-        {
-            var run = RunState.Start(0);
-            run.Finish(M(MoveClass.Migliore), MatchResult.Win, 5); run.Finish(M(MoveClass.Migliore), MatchResult.Win, 5);
+            int score = run.Score;
             run.Finish(M(MoveClass.Migliore), MatchResult.Draw, 5);
-            Assert.AreEqual(3, run.Lives); Assert.AreEqual(3, run.Level); Assert.AreEqual(2, run.Streak);
-            run.Finish(M(MoveClass.Buona), MatchResult.Timeout, 0);
-            Assert.AreEqual(2, run.Lives); Assert.AreEqual(0, run.Streak); Assert.AreEqual(3, run.Level);
-            run.Finish(M(), MatchResult.Loss, 0); run.Finish(M(), MatchResult.Loss, 0);
-            Assert.IsTrue(run.IsOver);
+            Assert.AreEqual(6, run.Level); Assert.AreEqual(5, run.Streak); Assert.AreEqual(score, run.Score); Assert.IsFalse(run.IsOver);
         }
 
         [Test]
-        public void ReserveIsCappedAtTwo()
+        public void OneLossOrTimeoutEndsTheRun()
         {
-            Assert.AreEqual(5, RunState.Start(9).Lives);
+            foreach (var res in new[] { MatchResult.Loss, MatchResult.Timeout })
+            {
+                var run = new RunState();
+                run.Finish(M(MoveClass.Migliore), MatchResult.Win, 5);
+                int score = run.Score;
+                run.Finish(M(MoveClass.Brillante), res, 5);
+                Assert.IsTrue(run.IsOver); Assert.AreEqual(2, run.Level); Assert.AreEqual(1, run.Cleared); Assert.AreEqual(score, run.Score);
+            }
+            var fresh = new RunState(); Assert.AreEqual(1, fresh.Level); Assert.AreEqual(0, fresh.Score);
         }
 
         [Test]
         public void ScoreUsesTheStreakMultiplier()
         {
-            var run = RunState.Start(0);
+            var run = new RunState();
             var a = run.Finish(M(MoveClass.Migliore), MatchResult.Win, 10);   // x1.0
             var b = run.Finish(M(MoveClass.Migliore), MatchResult.Win, 10);   // x1.25
             Assert.AreEqual(1.0, a.Multiplier, 1e-9); Assert.AreEqual(1.25, b.Multiplier, 1e-9);
@@ -362,35 +355,39 @@ namespace Catena4.Tests
         }
 
         [Test]
-        public void LossKeepsMovePointsButNoBase()
+        public void LossGivesNoPoints()
         {
             var moves = new List<MoveClass> { MoveClass.Migliore, MoveClass.Svista };
             var s = Scoring.ForLevel(moves, MatchResult.Loss, 3, 2, 10.0);
             Assert.AreEqual(0, s.MovePoints);  // 20 - 25 < 0 -> 0
             Assert.AreEqual(0, s.Total);
-            Assert.IsTrue(s.LifeLost); Assert.IsTrue(s.Replay);
+            Assert.IsTrue(s.Lost); Assert.IsTrue(s.Replay);
         }
 
         [Test]
-        public void DrawReplaysTheLevelWithoutLosingALife()
+        public void DrawReplaysTheLevel()
         {
             var s = Scoring.ForLevel(new List<MoveClass>(), MatchResult.Draw, 5, 0, 0);
-            Assert.IsFalse(s.Cleared); Assert.IsFalse(s.LifeLost); Assert.IsTrue(s.Replay);
+            Assert.IsFalse(s.Cleared); Assert.IsFalse(s.Lost); Assert.IsTrue(s.Replay);
         }
 
         [Test]
-        public void ProgressionGetsHarder()
+        public void ProgressionGetsHarderWithoutJumps()
         {
-            var l1 = Progression.Plan(1); var l10 = Progression.Plan(10); var l20 = Progression.Plan(20);
-            Assert.IsTrue(l1.Blunder > l10.Blunder);
-            Assert.AreEqual(0.0, l20.Blunder, 1e-9);
-            Assert.IsTrue(l1.Depth < l10.Depth);
-            Assert.IsTrue(l1.TotalSeconds > l10.TotalSeconds);
-            Assert.AreEqual(45, l20.TotalSeconds);
-            Assert.IsTrue(l1.Events == null);          // il primo livello e' senza eventi
-            Assert.IsTrue(l10.Events != null && l10.Events.MaxEvents >= 2);
-            Assert.IsTrue(l1.HumanFirst);
-            Assert.IsFalse(Progression.Plan(9).HumanFirst);   // ogni terza partita (dalla sesta) la apre l'IA
+            var l1 = Progression.Plan(1);
+            Assert.IsTrue(l1.Events == null); Assert.IsTrue(l1.HumanFirst); Assert.AreEqual(0, l1.ExactEmpties);
+            for (int l = 1; l < 130; l++)
+            {
+                LevelPlan a = Progression.Plan(l), b = Progression.Plan(l + 1);
+                double da = a.Depth + a.Deeper, db = b.Depth + b.Deeper;
+                Assert.IsTrue(b.Blunder <= a.Blunder + 1e-9 && a.Blunder - b.Blunder < 0.03, "salto di errori al livello " + l);
+                Assert.IsTrue(db >= da - 1e-9 && db - da < 0.2, "salto di profondita' al livello " + l);
+                Assert.IsTrue(b.ExactEmpties >= a.ExactEmpties && b.ExactEmpties - a.ExactEmpties <= 1);
+                Assert.IsTrue(b.TotalSeconds <= a.TotalSeconds && b.TotalSeconds >= 60);
+                Assert.IsTrue(b.Events.MaxEvents >= (a.Events == null ? 0 : a.Events.MaxEvents));
+            }
+            Assert.IsTrue(Progression.Plan(100).Blunder > 0.0);      // difficilissimo, non impossibile
+            Assert.AreEqual(0.0, Progression.Plan(120).Blunder, 1e-9);
         }
     }
 }

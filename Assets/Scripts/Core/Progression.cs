@@ -27,37 +27,61 @@ namespace Catena4.Core
         public bool HumanFirst;       // chi muove per primo (il primo ha un vantaggio vero)
         public double Blunder;        // probabilita' che l'avversario giochi una mossa non ottima
         public int Depth;             // profondita' massima della ricerca euristica
+        public double Deeper;         // probabilita' di guardare una mossa piu' avanti di Depth: rende la crescita continua
         public long NodeBudget;       // nodi massimi per mossa (tetto di tempo, indipendente dal telefono)
+        public int ExactEmpties = 28; // l'avversario usa il solutore perfetto solo quando restano al massimo queste caselle (0 = mai)
         public int TotalSeconds;      // orologio di partenza
         public double Increment;      // secondi recuperati a ogni mossa
         public EventRules Events;     // null = nessun evento
     }
 
-    /// <summary>Curva di difficolta' di Infinity. Tutti i numeri sono bilanciamento: ritoccali qui (o da Remote Config).</summary>
+    /// <summary>
+    /// Curva di difficolta' di Infinity. Una sconfitta chiude la serie, quindi contano le vittorie di fila: i primi livelli si vincono quasi sempre,
+    /// il 50 e' il traguardo di un bravo giocatore, il 100 di uno praticamente perfetto. Tarata simulando giocatori di forza diversa.
+    /// Tutti i numeri sono qui.
+    /// </summary>
     public static class Progression
     {
-        static readonly double[] Blunders = { 0.30, 0.24, 0.18, 0.14, 0.10, 0.07, 0.05, 0.03, 0.02, 0.01 };
-        static readonly int[] Depths = { 2, 3, 4, 4, 5, 5, 6, 6, 7, 7 };
+        // livello, mosse che l'avversario guarda avanti, probabilita' di sbagliare; in mezzo si va in linea retta
+        static readonly double[,] Curve =
+        {
+            { 1, 1.0, 0.70 }, { 10, 1.0, 0.55 }, { 25, 1.4, 0.45 }, { 50, 2.0, 0.32 }, { 75, 3.0, 0.16 }, { 90, 4.5, 0.06 }, { 100, 6.0, 0.02 }, { 120, 8.0, 0.0 },
+        };
+        /// <summary>I voti alle mosse sono uguali a ogni livello: non dipendono dalla forza dell'avversario.</summary>
+        public const int RateDepth = 8;
+        public const long RateNodeBudget = 400000L;
+
+        static double At(int level, int column)
+        {
+            int last = Curve.GetLength(0) - 1;
+            if (level >= Curve[last, 0]) return Curve[last, column];
+            int i = 0; while (level >= Curve[i + 1, 0]) i++;
+            double f = (level - Curve[i, 0]) / (Curve[i + 1, 0] - Curve[i, 0]);
+            return Curve[i, column] * (1.0 - f) + Curve[i + 1, column] * f;
+        }
 
         public static LevelPlan Plan(int level)
         {
             if (level < 1) level = 1;
+            double depth = At(level, 1);
             var plan = new LevelPlan
             {
                 Level = level,
-                // dal livello 6 ogni terza partita la apre l'IA (e il secondo giocatore, contro un'IA forte, deve difendersi)
-                HumanFirst = level <= 5 || level % 3 != 0,
-                Blunder = level <= 10 ? Blunders[level - 1] : 0.0,
-                Depth = level <= 10 ? Depths[level - 1] : 8,
-                NodeBudget = Math.Min(400000L, 30000L + 30000L * level),
-                TotalSeconds = Math.Max(45, 110 - 5 * (level - 1)),
-                Increment = level <= 4 ? 4.0 : level <= 8 ? 3.0 : 2.0,
+                // chi muove per primo ha un vantaggio vero: l'avversario comincia ogni 5 livelli, poi ogni 4, poi ogni 3
+                HumanFirst = level < 10 || level % (level <= 50 ? 5 : level <= 80 ? 4 : 3) != 0,
+                Blunder = At(level, 2),
+                Depth = (int)depth, Deeper = depth - (int)depth,
+                NodeBudget = Math.Min(400000L, 30000L + 4000L * level),
+                // il solutore perfetto entra solo nel finale dei livelli altissimi
+                ExactEmpties = level <= 80 ? 0 : Math.Min(28, (level - 80) / 2),
+                TotalSeconds = Math.Max(60, 180 - 6 * (level - 1) / 5),
+                Increment = level <= 25 ? 5.0 : level <= 50 ? 4.0 : level <= 75 ? 3.0 : 2.0,
             };
             if (level >= 2)
                 plan.Events = new EventRules
                 {
-                    ChancePerPly = level <= 3 ? 0.12 : level <= 6 ? 0.14 : level <= 9 ? 0.16 : 0.18,
-                    MaxEvents = level <= 3 ? 1 : level <= 6 ? 2 : 3,
+                    ChancePerPly = Math.Min(0.18, 0.08 + 0.001 * level),
+                    MaxEvents = level < 30 ? 1 : level < 70 ? 2 : 3,
                 };
             return plan;
         }

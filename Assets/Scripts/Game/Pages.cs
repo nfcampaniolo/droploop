@@ -92,17 +92,14 @@ namespace Catena4.Game
             var waves = UiKit.At(UiKit.MakePanel(card.transform, "Waves", UiKit.Alpha(white, 0.07f)), 12f, 12f, W - 24f, h - 24f);
             waves.sprite = Icons.Waves; waves.type = Image.Type.Tiled;
             Label(card.transform, "dropLoop", 80, white, 56f, 40f, 700f, 104f, TextAnchor.MiddleLeft, true);
-            Label(card.transform, run != null ? T("Level {0}", run.Level) : _app.Save.Best > 0 ? T("Record {0}", App.Num(_app.Save.Best)) : T("How far can you go?"), 42, soft, 56f, 144f, 700f, 60f);
+            Label(card.transform, run != null ? T("Level {0}", run.Level) + "  ·  " + App.Num(run.Score) : _app.Save.TopScore > 0 ? T("Record {0}", App.Num(_app.Save.TopScore)) : T("How far can you go?"), 42, soft, 56f, 144f, 700f, 60f);
             Text t;
             var play = UiKit.MakeButton(card.transform, "Infinity", run != null ? T("Continue") : T("Play"), white, UiKit.Me, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityPlayAsync); }, out t);
             t.resizeTextMaxSize = t.fontSize = 52;
             UiKit.At(play, 44f, h - 194f, W - 88f, 150f);
-            if (run != null)
-            {
-                var again = UiKit.At(UiKit.MakePanel(card.transform, "NewRun", UiKit.Me, true), 844f, 44f, 96f, 96f);
-                UiKit.Place(UiKit.MakeIcon(again.transform, Icons.Again, soft).rectTransform, 0.2f, 0.2f, 0.8f, 0.8f);
-                UiKit.Tappable(again, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityNewAsync); });
-            }
+            var rank = UiKit.At(UiKit.MakePanel(card.transform, "Ranking", UiKit.Me, true), 844f, 44f, 96f, 96f);
+            UiKit.Place(UiKit.MakeIcon(rank.transform, Icons.Podium, white).rectTransform, 0.2f, 0.2f, 0.8f, 0.8f);
+            UiKit.Tappable(rank, () => { _app.Sfx.Tap(); _app.Ranking(true); });
 
             y += h + gap;
             Tile(c, "Puzzles", T("Puzzles"), Icons.Target, null, 0, y, () => _app.PuzzleList(0));
@@ -163,9 +160,10 @@ namespace Catena4.Game
         {
             var c = Column(page, 1500f);
             Header(c, T("Profile"));
-            Label(c, PuzzleRating.Rank(Prog.Rating), 72, UiKit.Fg, X, 180f, W, 100f, TextAnchor.MiddleLeft, true);
-            string[] names = { T("Rating"), T("Record"), T("Days in a row"), T("Gems") };
-            string[] values = { Prog.Rating.ToString(), App.Num(_app.Save.Best), Prog.Streak.AliveCount(_app.Today).ToString(), App.Num(Prog.Gems) };
+            Label(c, PuzzleRating.Rank(Prog.Rating), 72, UiKit.Fg, X, 180f, 700f, 100f, TextAnchor.MiddleLeft, true);
+            Label(c, T("Rating") + "  " + Prog.Rating, 38, UiKit.Muted, 600f, 190f, 430f, 90f, TextAnchor.MiddleRight);
+            string[] names = { T("Highest level"), T("Highest score"), T("Days in a row"), T("Gems") };
+            string[] values = { _app.Save.TopLevel.ToString(), App.Num(_app.Save.TopScore), Prog.Streak.AliveCount(_app.Today).ToString(), App.Num(Prog.Gems) };
             for (int i = 0; i < 4; i++)
             {
                 float x = X + i % 2 * 490f, y = 330f + i / 2 * 180f;
@@ -177,6 +175,49 @@ namespace Catena4.Game
             for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
             MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
             MenuRow(c, "Shop", T("Shop"), "", UiKit.Muted, 712f + RowH, _app.Shop);
+        }
+
+        // ================================================================ Classifica
+
+        /// <summary>Solo due dati per giocatore: livello massimo e punteggio massimo. Si ordina per l'uno o per l'altro.</summary>
+        public async Task RankingAsync(RectTransform page, bool byLevel, CancellationToken ct)
+        {
+            const float height = 2400f; const int top = 20;
+            var c = Column(UiKit.MakeScroll(page, height), height);
+            Header(c, T("Leaderboard"));
+            for (int i = 0; i < 2; i++)
+            {
+                bool level = i == 0, on = level == byLevel;
+                var tab = UiKit.At(UiKit.MakePanel(c, level ? "ByLevel" : "ByScore", UiKit.Bg), X + i * 490f, 150f, 490f, 100f);
+                Label(tab.transform, level ? T("Highest level") : T("Highest score"), 38, on ? UiKit.Me : UiKit.Muted, 0f, 0f, 490f, 92f, TextAnchor.MiddleCenter, true);
+                UiKit.At(UiKit.MakePanel(tab.transform, "Line", on ? UiKit.Me : UiKit.Line), 0f, on ? 96f : 98f, 490f, on ? 4f : 2f);
+                UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.Ranking(level); });
+            }
+            List<Backend.ScoreEntry> list = null;
+            try
+            {
+                await _app.Backend.SubmitScoreAsync(_app.Save.TopScore, _app.Save.TopLevels);
+                list = await _app.Backend.TopScoresAsync(top, byLevel);
+            }
+            catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
+            ct.ThrowIfCancellationRequested();
+
+            float y = 280f;
+            string note = list == null ? T("No connection. Try again later.") : _app.Backend.Online ? null : T("The world leaderboard is coming soon.");
+            bool me = false;
+            if (list != null) for (int i = 0; i < list.Count; i++) { RankRow(c, (i + 1).ToString(), list[i], byLevel, y); me |= list[i].Me; y += 120f; }
+            if (!me) { RankRow(c, "–", new Backend.ScoreEntry { Name = T("You"), Score = _app.Save.TopScore, Levels = _app.Save.TopLevels, Me = true }, byLevel, y); y += 120f; }
+            if (note != null) Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f);
+        }
+
+        void RankRow(Transform c, string place, Backend.ScoreEntry e, bool byLevel, float y)
+        {
+            var color = e.Me ? UiKit.Me : UiKit.Fg;
+            Label(c, place, 38, UiKit.Muted, X, y, 80f, 118f);
+            Label(c, e.Me ? T("You") : e.Name, 42, color, X + 90f, y, 420f, 118f, TextAnchor.MiddleLeft, e.Me);
+            Label(c, T("Level {0}", e.Levels + 1), 38, byLevel ? color : UiKit.Muted, X + 500f, y, 240f, 118f, TextAnchor.MiddleRight, byLevel);
+            Label(c, App.Num(e.Score), 38, byLevel ? UiKit.Muted : color, X + 750f, y, 230f, 118f, TextAnchor.MiddleRight, !byLevel);
+            Rule(c, y + 118f);
         }
 
         // ================================================================ Impostazioni
@@ -312,9 +353,9 @@ namespace Catena4.Game
             var c = Column(page, 1000f); var d = _app.Save.Data;
             Header(c, T("Redemption"));
             Label(c, T("Your mistakes. Find the right move in 20 seconds."), 34, UiKit.Muted, X, 150f, W, 60f);
-            string[] names = { T("To do"), T("Redeemed"), T("Spare energy") };
-            string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString(), d.reserve + " / " + Backend.SaveStore.MaxReserve };
-            for (int i = 0; i < 3; i++)
+            string[] names = { T("To do"), T("Redeemed") };
+            string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString() };
+            for (int i = 0; i < 2; i++)
             {
                 var s = UiKit.At(UiKit.NewRect("Stat", c), X + i * 332f, 250f, 316f, 150f);
                 Label(s.transform, names[i], 30, UiKit.Muted, 0f, 84f, 316f, 44f);
@@ -408,11 +449,11 @@ namespace Catena4.Game
             head(T("Chain"));
             text(T("Best and Brilliant moves in a row: +10% points each, up to double. A mistake breaks it."));
             head("dropLoop");
-            text(T("Win to level up. Lose, or run out of time, and you spend 1 energy. Every 5 levels you gain 1."));
+            text(T("Win to level up. If you lose, or run out of time, you start again from level 1 with 0 points. A draw replays the level. The leaderboard keeps your highest level and highest score."));
             head(T("Events, from level 2"));
             text(T("They come at random, announced 4 moves ahead.\nGravity: the board flips.\nIntruder: a neutral disc drops in.\nTurbo: the clock runs twice as fast for 6 moves."));
             head(T("Redemption"));
-            text(T("Your mistakes come back as puzzles. Every 3 solved earns 1 spare energy, every 4 a shield."));
+            text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));
             text(T("One puzzle a day, the same for everyone. A shield saves your streak if you miss a day."));
             var size = new Vector2(0f, y + 40f);

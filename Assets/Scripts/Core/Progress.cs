@@ -54,9 +54,11 @@ namespace Catena4.Core
         }
 
         /// <summary>Un Riscatto e' stato risolto. Ritorna true se e' scattato uno scudo della serie.</summary>
-        public bool RiscattoSolved()
+        public bool RiscattoSolved() { int gems; return RiscattoSolved(out gems); }
+        public bool RiscattoSolved(out int gems)
         {
             RiscattiDone++;
+            gems = RiscattiDone % Rewards.RiscattiPerGems == 0 ? Rewards.RiscattiGems : 0; Gems += gems;
             Missions.Report(MissionKind.SolveRiscatti, 1);
             return RiscattiDone % Rewards.RiscattiPerShield == 0 && Streak.AddShield();
         }
