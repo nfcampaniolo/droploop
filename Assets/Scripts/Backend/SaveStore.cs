@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Catena4.Core;
+
+namespace Catena4.Backend
+{
+    /// <summary>Una posizione in cui hai sbagliato una mossa normale: tornera' come problema personale nella sezione Riscatto.</summary>
+    [Serializable]
+    public class RiscattoEntry
+    {
+        public string g;    // 42 caratteri: colonne dal muro, 0 vuoto 1 tu 2 avversario 3 neutra
+        public int gg;      // orientamento della gravita' (solo per disegnare)
+        public string src;  // "inf" | "puz"
+    }
+
+    [Serializable]
+    public class PlayerSave
+    {
+        public int best;            // record di Infinity
+        public int bestLevels;
+        public int reserve;         // vite di riserva (max 3)
+        public int risDone;         // Riscatti risolti in totale
+        public int[] puzzleStars = new int[1000];
+        public List<RiscattoEntry> riscatti = new List<RiscattoEntry>();
+        public string run;          // serie in corso (RunState in JSON) o vuoto
+        public PlayerProgress prog = new PlayerProgress();   // rating, serie giornaliera, missioni, gemme, cosmetici
+        public string lastRecord;   // MatchRecord (JSON) della partita record, per il fantasma
+    }
+
+    /// <summary>Salvataggi locali. Un solo blob JSON in PlayerPrefs: semplice e sufficiente per il prototipo.</summary>
+    public sealed class SaveStore
+    {
+        const string Key = "catena4.save2";
+        public const int MaxRiscatti = 60;
+        public const int MaxReserve = 3;
+        PlayerSave _d;
+
+        public PlayerSave Data
+        {
+            get
+            {
+                if (_d != null) return _d;
+                try
+                {
+                    string json = PlayerPrefs.GetString(Key, "");
+                    if (!string.IsNullOrEmpty(json)) _d = JsonUtility.FromJson<PlayerSave>(json);
+                }
+                catch (Exception) { _d = null; }
+                if (_d == null) _d = new PlayerSave();
+                if (_d.puzzleStars == null || _d.puzzleStars.Length != 1000) { var a = new int[1000]; if (_d.puzzleStars != null) Array.Copy(_d.puzzleStars, a, Math.Min(1000, _d.puzzleStars.Length)); _d.puzzleStars = a; }
+                if (_d.riscatti == null) _d.riscatti = new List<RiscattoEntry>();
+                if (_d.prog == null) _d.prog = new PlayerProgress();
+                return _d;
+            }
+        }
+
+        public void Save() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data)); PlayerPrefs.Save(); }
+
+        public int Best { get { return Data.best; } set { Data.best = value; Save(); } }
+        public int BestLevels { get { return Data.bestLevels; } set { Data.bestLevels = value; Save(); } }
+
+        // ---- problemi ----
+        public int Stars(int puzzle) { return Data.puzzleStars[puzzle]; }
+        public void SetStars(int puzzle, int stars) { if (stars > Data.puzzleStars[puzzle]) { Data.puzzleStars[puzzle] = stars; Save(); } }
+
+        // ---- Riscatti ----
+        /// <summary>Aggiunge una posizione da riscattare (senza duplicati). Ritorna true se e' nuova.</summary>
+        public bool AddRiscatto(State before, string src)
+        {
+            string g = before.GridString();
+            foreach (var r in Data.riscatti) if (r.g == g && r.gg == before.G) return false;
+            Data.riscatti.Add(new RiscattoEntry { g = g, gg = before.G, src = src });
+            if (Data.riscatti.Count > MaxRiscatti) Data.riscatti.RemoveAt(0);
+            Save();
+            return true;
+        }
+
+        /// <summary>Un Riscatto risolto esce dall'elenco; ogni 3 risolti si guadagna una vita di riserva (max 3). Ritorna true se e' scattata la vita.</summary>
+        public bool CompleteRiscatto(int index) { bool shield; return CompleteRiscatto(index, out shield); }
+
+        /// <summary>Come sopra; `shield` e' true se in piu' e' scattato uno scudo della serie giornaliera (ogni 4 Riscatti).</summary>
+        public bool CompleteRiscatto(int index, out bool shield)
+        {
+            Data.riscatti.RemoveAt(index);
+            Data.risDone++;
+            bool gift = Data.risDone % 3 == 0 && Data.reserve < MaxReserve;
+            if (gift) Data.reserve++;
+            shield = Data.prog.RiscattoSolved();
+            Save();
+            return gift;
+        }
+
+        // ---- serie in corso ----
+        public void SaveRun(RunState run) { Data.run = JsonUtility.ToJson(run); Save(); }
+        public RunState LoadRun()
+        {
+            if (string.IsNullOrEmpty(Data.run)) return null;
+            try { var r = JsonUtility.FromJson<RunState>(Data.run); return r != null && !r.IsOver ? r : null; }
+            catch (Exception) { return null; }
+        }
+        public void ClearRun() { Data.run = ""; Save(); }
+    }
+}

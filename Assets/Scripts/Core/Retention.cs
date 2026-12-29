@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Catena4.Core
+{
+    /// <summary>Catena di mosse buone: Migliore e Brillante la allungano, Buona la tiene, Imprecisione e Svista la spezzano.</summary>
+    public static class Combo
+    {
+        public const int MaxChain = 10;
+        public static double Multiplier(int chain) { return 1.0 + 0.1 * Math.Min(chain, MaxChain); }
+        public static int Next(int chain, MoveClass c)
+        {
+            if (c == MoveClass.Brillante || c == MoveClass.Migliore) return chain + 1;
+            if (c == MoveClass.Buona) return chain;
+            return 0;
+        }
+        /// <summary>Lunghezza attuale della catena dopo le mosse date (serve alla UI per tono del suono e contatore).</summary>
+        public static int Chain(IList<MoveClass> moves) { int c = 0; foreach (var m in moves) c = Next(c, m); return c; }
+    }
+
+    /// <summary>Problema del giorno: lo stesso per tutti, piu' difficile con l'avanzare della settimana. Il giorno e' un numero (giorni dal 2026-01-01, data locale).</summary>
+    public static class Daily
+    {
+        static readonly DateTime Epoch = new DateTime(2026, 1, 1);
+        // lunedi' ... domenica
+        static readonly int[] TierByWeekday = { 3, 4, 5, 6, 7, 8, 9 };
+
+        public static int DayNumber(DateTime localDate) { return (int)(localDate.Date - Epoch).TotalDays; }
+        public static DateTime DateOf(int day) { return Epoch.AddDays(day); }
+        static int Weekday(int day) { return ((int)DateOf(day).DayOfWeek + 6) % 7; }   // 0 = lunedi'
+
+        public static int TierOf(int day) { return TierByWeekday[Weekday(day)]; }
+
+        /// <summary>Indice nel vettore dei problemi: deterministico, uguale per tutti, tra quelli del livello del giorno.</summary>
+        public static int PuzzleIndex(PuzzleEntry[] puzzles, int day)
+        {
+            int tier = TierOf(day);
+            var idx = new List<int>();
+            for (int i = 0; i < puzzles.Length; i++) if (puzzles[i].t == tier) idx.Add(i);
+            if (idx.Count == 0) return Math.Abs(day) % puzzles.Length;
+            uint h = (uint)day * 2654435761u + 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+            return idx[(int)(h % (uint)idx.Count)];
+        }
+
+        static string Square(MoveClass c)
+        {
+            switch (c)
+            {
+                case MoveClass.Brillante: return "\U0001F7E6";   // blu
+                case MoveClass.Migliore: return "\U0001F7E9";    // verde
+                case MoveClass.Buona: return "\U0001F7E8";       // giallo
+                case MoveClass.Imprecisione: return "\U0001F7E7"; // arancio
+                default: return "\U0001F7E5";                    // rosso
+            }
+        }
+
+        /// <summary>Testo da condividere, senza spoiler (solo i colori dei voti).</summary>
+        public static string ShareText(int day, IList<MoveClass> moves, bool solved, int stars, int streak)
+        {
+            var sb = new StringBuilder();
+            sb.Append("Catena 4 · Problema #").Append(day + 1).Append(solved ? "  " + new string('★', stars) + new string('☆', 3 - stars) : "  ✖").Append('\n');
+            foreach (var m in moves) sb.Append(Square(m));
+            if (streak > 1) sb.Append("\n\U0001F525 ").Append(streak).Append(" giorni di fila");
+            return sb.ToString();
+        }
+    }
+
+    public enum StreakChange { Same, Extended, ShieldUsed, Restarted }
+
+    /// <summary>Serie di giorni giocati. Un giorno saltato la azzera, a meno che non ci sia uno scudo (se ne guadagnano giocando i Riscatti).</summary>
+    [Serializable]
+    public class DailyStreak
+    {
+        public const int MaxShields = 2;
+        public int LastDay = -1;
+        public int Count;
+        public int Best;
+        public int Shields;
+
+        /// <summary>Da chiamare quando si completa l'attivita' del giorno (problema del giorno). Un solo giorno saltato consuma uno scudo; di piu' azzerano.</summary>
+        public StreakChange Register(int day)
+        {
+            if (day == LastDay) return StreakChange.Same;
+            StreakChange res;
+            if (LastDay < 0 || day < LastDay) { Count = 1; res = StreakChange.Restarted; }
+            else if (day == LastDay + 1) { Count++; res = StreakChange.Extended; }
+            else if (day == LastDay + 2 && Shields > 0) { Shields--; Count++; res = StreakChange.ShieldUsed; }
+            else { Count = 1; res = StreakChange.Restarted; }
+            LastDay = day;
+            if (Count > Best) Best = Count;
+            return res;
+        }
+
+        /// <summary>Quanti giorni di serie ha ancora chi guarda oggi (0 se e' gia' persa e non c'e' scudo): serve alla Home.</summary>
+        public int AliveCount(int today)
+        {
+            if (LastDay < 0) return 0;
+            if (today <= LastDay + 1) return Count;
+            if (today == LastDay + 2 && Shields > 0) return Count;
+            return 0;
+        }
+
+        public bool AddShield() { if (Shields >= MaxShields) return false; Shields++; return true; }
+    }
+
+    /// <summary>Punteggio di abilita' sui problemi, stile Elo. Parte da 800.</summary>
+    public static class PuzzleRating
+    {
+        public const int Start = 800;
+        public static int OfPuzzle(PuzzleEntry p) { return 600 + 150 * (p.t - 1); }
+
+        /// <summary>score: 1 = risolto 3 stelle, 0.8 = 2 stelle, 0 = fallito. games = problemi giocati finora (K piu' alto all'inizio).</summary>
+        public static int Update(int rating, int puzzleRating, double score, int games)
+        {
+            double expected = 1.0 / (1.0 + Math.Pow(10.0, (puzzleRating - rating) / 400.0));
+            double k = games < 20 ? 40.0 : 24.0;
+            int next = (int)Math.Round(rating + k * (score - expected));
+            return Math.Max(100, next);
+        }
+        public static double ScoreOf(bool solved, int stars) { return !solved ? 0.0 : stars >= 3 ? 1.0 : 0.8; }
+
+        public static string Rank(int rating)
+        {
+            if (rating < 700) return "Novizio";
+            if (rating < 900) return "Apprendista";
+            if (rating < 1100) return "Giocatore";
+            if (rating < 1300) return "Stratega";
+            if (rating < 1500) return "Maestro";
+            if (rating < 1700) return "Gran maestro";
+            return "Oracolo";
+        }
+
+        /// <summary>Prossimo problema da proporre: tra quelli non ancora risolti, il piu' vicino al livello del giocatore (a parita' il primo).</summary>
+        public static int Suggest(PuzzleEntry[] puzzles, int[] stars, int rating)
+        {
+            int best = -1, bd = int.MaxValue;
+            for (int i = 0; i < puzzles.Length; i++)
+            {
+                if (stars[i] > 0) continue;
+                int d = Math.Abs(OfPuzzle(puzzles[i]) - (rating + 30));     // un filo sopra il livello: stimola senza frustrare
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+    }
+
+    public struct RecordHint
+    {
+        public bool NewRecord;
+        public int Missing;        // punti che mancavano al record (0 se nuovo record)
+        public double Fraction;    // 0..1, avanzamento verso il record
+    }
+
+    public static class Records
+    {
+        /// <summary>Fine serie: "Nuovo record!" oppure "Ti mancavano X punti". Chi e' vicino al record (>= 70%) viene spinto a riprovare.</summary>
+        public static RecordHint Hint(int score, int best)
+        {
+            if (score > best) return new RecordHint { NewRecord = true, Missing = 0, Fraction = 1.0 };
+            return new RecordHint { NewRecord = false, Missing = best - score, Fraction = best <= 0 ? 0 : (double)score / best };
+        }
+        public static bool IsClose(RecordHint h) { return !h.NewRecord && h.Fraction >= 0.7; }
+    }
+
+    // ---- missioni e gemme ----
+
+    public enum MissionKind { WinClean, WinWithGravity, SolveRiscatti, SolvePuzzles, Chain, ClearLevels }
+
+    public static class Rewards
+    {
+        public const int MissionGems = 10;
+        public const int DailyPuzzleGems = 5;
+        public const int StreakWeekGems = 20;     // ogni 7 giorni di serie
+        public const int FiveLevelsGems = 5;      // ogni 5 livelli superati in Infinity
+        public const int RiscattiPerShield = 4;   // ogni 4 Riscatti risolti: +1 scudo della serie
+    }
+
+    [Serializable]
+    public class MissionBoard
+    {
+        public int Day = -1;
+        public int[] Kinds = new int[3];
+        public int[] Progress = new int[3];
+        public bool[] Claimed = new bool[3];
+
+        static readonly int[] Targets = { 1, 1, 3, 3, 5, 3 };    // per MissionKind
+        public static int TargetOf(MissionKind k) { return Targets[(int)k]; }
+
+        public static string Text(MissionKind k)
+        {
+            switch (k)
+            {
+                case MissionKind.WinClean: return "Vinci una partita senza Imprecisioni o Sviste";
+                case MissionKind.WinWithGravity: return "Vinci una partita usando la Gravita'";
+                case MissionKind.SolveRiscatti: return "Riscatta 3 errori";
+                case MissionKind.SolvePuzzles: return "Risolvi 3 problemi";
+                case MissionKind.Chain: return "Fai una catena di 5 mosse migliori";
+                default: return "Supera 3 livelli di Infinity";
+            }
+        }
+
+        /// <summary>Se e' un nuovo giorno, estrae tre missioni diverse (deterministiche sul giorno) e azzera i progressi.</summary>
+        public void EnsureDay(int day)
+        {
+            if (Day == day && Kinds != null && Kinds.Length == 3) return;
+            Day = day; Progress = new int[3]; Claimed = new bool[3]; Kinds = new int[3];
+            uint h = (uint)day * 2654435761u + 0x85EBCA6Bu;
+            var pool = new List<int> { 0, 1, 2, 3, 4, 5 };
+            for (int i = 0; i < 3; i++)
+            {
+                h ^= h >> 13; h *= 0xC2B2AE35u; h ^= h >> 16;
+                int pick = (int)(h % (uint)pool.Count);
+                Kinds[i] = pool[pick]; pool.RemoveAt(pick);
+            }
+        }
+
+        /// <summary>Somma `amount` ai progressi delle missioni di quel tipo (per Chain usa ReportMax).</summary>
+        public void Report(MissionKind k, int amount)
+        {
+            for (int i = 0; i < 3; i++) if (Kinds[i] == (int)k) Progress[i] = Math.Min(TargetOf(k), Progress[i] + amount);
+        }
+        public void ReportMax(MissionKind k, int value)
+        {
+            for (int i = 0; i < 3; i++) if (Kinds[i] == (int)k) Progress[i] = Math.Min(TargetOf(k), Math.Max(Progress[i], value));
+        }
+        public bool IsDone(int i) { return Progress[i] >= TargetOf((MissionKind)Kinds[i]); }
+
+        /// <summary>Incassa le missioni completate e non ancora ritirate. Ritorna le gemme guadagnate.</summary>
+        public int Claim()
+        {
+            int gems = 0;
+            for (int i = 0; i < 3; i++) if (IsDone(i) && !Claimed[i]) { Claimed[i] = true; gems += Rewards.MissionGems; }
+            return gems;
+        }
+    }
+
+    /// <summary>Cosmetici: si comprano solo con gemme guadagnate giocando. Nessun acquisto con soldi veri nel prototipo.</summary>
+    public sealed class CosmeticItem
+    {
+        public string Id, Name, Kind;   // Kind: disc | board | fx
+        public int Cost;
+        public CosmeticItem(string id, string name, string kind, int cost) { Id = id; Name = name; Kind = kind; Cost = cost; }
+    }
+
+    public static class Cosmetics
+    {
+        public static readonly CosmeticItem[] All =
+        {
+            new CosmeticItem("disc_classic", "Classiche", "disc", 0),
+            new CosmeticItem("disc_neon", "Neon", "disc", 40),
+            new CosmeticItem("disc_glass", "Vetro", "disc", 80),
+            new CosmeticItem("disc_gold", "Oro", "disc", 160),
+            new CosmeticItem("board_midnight", "Mezzanotte", "board", 0),
+            new CosmeticItem("board_wood", "Legno", "board", 60),
+            new CosmeticItem("board_circuit", "Circuito", "board", 120),
+            new CosmeticItem("fx_classic", "Caduta classica", "fx", 0),
+            new CosmeticItem("fx_spark", "Scintille", "fx", 50),
+            new CosmeticItem("fx_comet", "Cometa", "fx", 100),
+        };
+        public static CosmeticItem Find(string id) { foreach (var c in All) if (c.Id == id) return c; return null; }
+    }
+}

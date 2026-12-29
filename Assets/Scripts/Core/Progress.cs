@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+
+namespace Catena4.Core
+{
+    public struct DailyReward { public StreakChange Change; public int Streak; public int Gems; }
+    public struct PuzzleOutcome { public int RatingBefore, RatingAfter; public string RankBefore, RankAfter; }
+
+    /// <summary>
+    /// Tutta la progressione "di contorno" del giocatore: rating dei problemi, serie giornaliera con scudi, missioni, gemme, cosmetici.
+    /// Logica pura e serializzabile: la UI chiama questi metodi e mostra cio' che ritornano (toast, animazioni, suoni).
+    /// </summary>
+    [Serializable]
+    public class PlayerProgress
+    {
+        public int Rating = PuzzleRating.Start;
+        public int PuzzleGames;
+        public int Gems;
+        public int DailyDoneDay = -1;
+        public int DailyStars;
+        public int RiscattiDone;
+        public DailyStreak Streak = new DailyStreak();
+        public MissionBoard Missions = new MissionBoard();
+        public List<string> Owned = new List<string> { "disc_classic", "board_midnight", "fx_classic" };
+        public string Disc = "disc_classic", Board = "board_midnight", Fx = "fx_classic";
+
+        public void BeginDay(int day) { Missions.EnsureDay(day); }
+
+        public bool DailyDone(int day) { return DailyDoneDay == day; }
+
+        /// <summary>Un problema (anche quello del giorno) e' finito: aggiorna rating e missioni.</summary>
+        public PuzzleOutcome PuzzleFinished(PuzzleEntry p, bool solved, int stars)
+        {
+            var o = new PuzzleOutcome { RatingBefore = Rating, RankBefore = PuzzleRating.Rank(Rating) };
+            Rating = PuzzleRating.Update(Rating, PuzzleRating.OfPuzzle(p), PuzzleRating.ScoreOf(solved, stars), PuzzleGames);
+            PuzzleGames++;
+            if (solved) Missions.Report(MissionKind.SolvePuzzles, 1);
+            o.RatingAfter = Rating; o.RankAfter = PuzzleRating.Rank(Rating);
+            return o;
+        }
+
+        /// <summary>Il problema del giorno e' stato risolto (una sola volta al giorno): serie, gemme, bonus settimanale.</summary>
+        public DailyReward DailySolved(int day, int stars)
+        {
+            var r = new DailyReward { Change = StreakChange.Same, Streak = Streak.Count };
+            if (DailyDoneDay == day) return r;
+            r.Change = Streak.Register(day);
+            DailyDoneDay = day; DailyStars = stars;
+            r.Streak = Streak.Count;
+            r.Gems = Rewards.DailyPuzzleGems;
+            if (r.Change != StreakChange.Restarted && Streak.Count % 7 == 0) r.Gems += Rewards.StreakWeekGems;
+            Gems += r.Gems;
+            return r;
+        }
+
+        /// <summary>Un Riscatto e' stato risolto. Ritorna true se e' scattato uno scudo della serie.</summary>
+        public bool RiscattoSolved()
+        {
+            RiscattiDone++;
+            Missions.Report(MissionKind.SolveRiscatti, 1);
+            return RiscattiDone % Rewards.RiscattiPerShield == 0 && Streak.AddShield();
+        }
+
+        /// <summary>Fine di una partita di Infinity: aggiorna le missioni.</summary>
+        public void MatchFinished(IList<MoveClass> moves, MatchResult result, bool usedGravity)
+        {
+            bool clean = true; int chain = 0, best = 0;
+            foreach (var m in moves)
+            {
+                if (m == MoveClass.Imprecisione || m == MoveClass.Svista) clean = false;
+                chain = Combo.Next(chain, m); if (chain > best) best = chain;
+            }
+            if (result == MatchResult.Win)
+            {
+                if (clean && moves.Count > 0) Missions.Report(MissionKind.WinClean, 1);
+                if (usedGravity) Missions.Report(MissionKind.WinWithGravity, 1);
+            }
+            Missions.ReportMax(MissionKind.Chain, best);
+        }
+
+        /// <summary>Un livello di Infinity e' stato superato (livello = quello appena finito). Ritorna le gemme date subito.</summary>
+        public int LevelCleared(int level)
+        {
+            Missions.Report(MissionKind.ClearLevels, 1);
+            int g = level % 5 == 0 ? Rewards.FiveLevelsGems : 0;
+            Gems += g;
+            return g;
+        }
+
+        public int ClaimMissions() { int g = Missions.Claim(); Gems += g; return g; }
+
+        public bool Owns(string id) { return Owned.Contains(id); }
+
+        public bool Buy(string id)
+        {
+            var item = Cosmetics.Find(id);
+            if (item == null || Owns(id) || Gems < item.Cost) return false;
+            Gems -= item.Cost; Owned.Add(id); return true;
+        }
+
+        public bool Equip(string id)
+        {
+            var item = Cosmetics.Find(id);
+            if (item == null || !Owns(id)) return false;
+            if (item.Kind == "disc") Disc = id; else if (item.Kind == "board") Board = id; else Fx = id;
+            return true;
+        }
+    }
+}

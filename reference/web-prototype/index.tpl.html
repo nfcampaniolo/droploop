@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Catena 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <section id="home" class="screen on">
+    <div class="logo">Catena<b>4</b></div>
+    <p class="tag">Forza 4 contro il tempo. Ogni mossa riceve un voto, ogni errore diventa un problema da riscattare.</p>
+    <div class="stats">
+      <div><small>Record</small><b id="hBest">0</b></div>
+      <div><small>Livello max</small><b id="hLvl">0</b></div>
+      <div><small>Vite di riserva</small><b id="hRes">0</b></div>
+    </div>
+    <button class="card big" id="goInf"><span class="cn">Infinity</span><span class="cd">Partite già avviate, una dopo l'altra, sempre più dure. Hai 3 vite.</span></button>
+    <button class="card" id="goPuz"><span class="cn">Problemi</span><span class="cd" id="puzSub">0 / 1000 risolti</span></button>
+    <button class="card" id="goRis"><span class="cn">Riscatti</span><span class="cd" id="risSub">Nessuno da fare</span></button>
+    <button class="link" id="goRules">Come funziona</button>
+    <div class="foot">Prototipo web · il solutore calcola il voto esatto di ogni mossa</div>
+  </section>
+
+  <section id="puzzles" class="screen">
+    <div class="top"><button class="ico" id="pBack">←</button><div class="gl">Problemi</div></div>
+    <p class="tag" id="pTag" style="margin:12px 0 4px"></p>
+    <div class="pbar"><i id="pFill" style="width:0"></i></div>
+    <button class="btn" id="pNext" style="margin-top:0">Continua</button>
+    <p class="tag" style="margin:16px 0 4px">Scegli un livello di difficoltà</p>
+    <div class="tiers" id="tiers"></div>
+    <div class="grid" id="pgrid"></div>
+  </section>
+
+  <section id="riscatti" class="screen">
+    <div class="top"><button class="ico" id="rBack">←</button><div class="gl">Riscatti</div></div>
+    <p class="tag" style="margin:14px 0 8px">Le posizioni in cui hai sbagliato tornano qui. Trova la mossa giusta in 20 secondi.</p>
+    <div class="stats" style="grid-template-columns:1fr 1fr 1fr">
+      <div><small>Da fare</small><b id="rTodo">0</b></div>
+      <div><small>Riscattati</small><b id="rDone">0</b></div>
+      <div><small>Vite di riserva</small><b id="rRes">0</b></div>
+    </div>
+    <p class="tag" style="font-size:13px">Ogni 3 Riscatti riusciti guadagni una vita di riserva (massimo 3) per la prossima serie Infinity.</p>
+    <button class="btn" id="rStart">Inizia</button>
+  </section>
+
+  <section id="game" class="screen">
+    <div class="top"><button class="ico" id="gBack">←</button><div class="gl" id="gLabel">Livello 1</div><div class="lives" id="gLives"></div></div>
+    <div class="hud"><div class="clock" id="clock">1:20</div><div class="sc"><small id="gScoreL">Punti</small><b id="gScore">0</b></div></div>
+    <div class="goal" id="gGoal"></div>
+    <div class="bwrap" id="bwrap">
+      <div class="board" id="board" data-g="0">
+        <div class="discs" id="discs"></div>
+        <svg class="face" viewBox="0 0 700 600" preserveAspectRatio="none" id="face"></svg>
+        <div class="cols" id="cols"></div>
+      </div>
+      <div class="gtag">GRAVITÀ ↑</div>
+    </div>
+    <div class="thinking" id="thinking"></div>
+    <div class="banner" id="banner"></div>
+    <div class="badge" id="badge"></div>
+    <div class="chips" id="chips"></div>
+    <div class="sp" id="spRow">
+      <button id="spGrav"><b>Gravità ↕</b><span id="spGravS">Annuncia: dopo la risposta si ribalta</span></button>
+      <button id="spIntr"><b>Intruso ◆</b><span id="spIntrS">Una pedina neutra cade a caso</span></button>
+    </div>
+
+    <div class="overlay" id="intro"><div class="panel">
+      <h2 id="iTitle"></h2><p id="iGoal"></p><ul id="iList"></ul>
+      <button class="btn" id="iGo">Via</button>
+    </div></div>
+
+    <div class="overlay" id="sheet"><div class="panel" id="sheetBody"></div></div>
+    <button class="btn" id="peekBtn" style="display:none;position:absolute;left:16px;right:16px;bottom:18px;width:auto;margin:0;z-index:6">Torna al risultato</button>
+  </section>
+
+  <div class="overlay" id="rules"><div class="panel">
+    <h2>Come funziona</h2>
+    <p>Ogni partita parte da una posizione già avviata. Hai un orologio per tutta la partita (con un piccolo recupero a ogni mossa): se finisce, perdi.</p>
+    <p>Il solutore conosce il risultato esatto di ogni posizione, quindi ogni tua mossa riceve un voto:</p>
+    <div class="legend">
+      <span class="pill c-brillante">✦ Brillante</span><span>l'unica mossa che tiene il risultato, e non è ovvia</span>
+      <span class="pill c-migliore">★ Migliore</span><span>la mossa ottima</span>
+      <span class="pill c-buona">✓ Buona</span><span>stesso risultato, ma meno preciso</span>
+      <span class="pill c-imprecisione">?! Imprecisione</span><span>il risultato peggiora di un gradino</span>
+      <span class="pill c-svista">?? Svista</span><span>butti via la partita</span>
+    </div>
+    <ul>
+      <li><b>Gravità</b>: una volta per partita la annunci insieme a una mossa. Dopo la risposta avversaria ogni colonna si ribalta e possono nascere linee per te o per lui. Se nascono per entrambi, è patta.</li>
+      <li><b>Intruso</b>: una volta per partita, dopo la tua mossa cade una pedina neutra in una colonna a caso. Non vale per nessuno, ma occupa una casella.</li>
+      <li><b>Riscatti</b>: imprecisioni e sviste diventano problemi. Risolverli ti dà vite di riserva.</li>
+    </ul>
+    <button class="btn" id="rulesOk">Ho capito</button>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script id="engine-src">/*__ENGINE__*/</script>
+<script>const WASM_B64="/*__WASM__*/";const DATA=/*__DATA__*/;</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

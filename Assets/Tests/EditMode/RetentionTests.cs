@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Catena4.Core;
+
+namespace Catena4.Tests
+{
+    public class ComboTests
+    {
+        static List<MoveClass> M(params MoveClass[] a) { return new List<MoveClass>(a); }
+
+        [Test]
+        public void ChainRulesAndMultiplier()
+        {
+            Assert.AreEqual(2, Combo.Chain(M(MoveClass.Migliore, MoveClass.Brillante)));
+            Assert.AreEqual(2, Combo.Chain(M(MoveClass.Migliore, MoveClass.Brillante, MoveClass.Buona)));   // Buona la tiene
+            Assert.AreEqual(0, Combo.Chain(M(MoveClass.Migliore, MoveClass.Imprecisione)));
+            Assert.AreEqual(1, Combo.Chain(M(MoveClass.Svista, MoveClass.Migliore)));
+            Assert.AreEqual(1.0, Combo.Multiplier(0), 1e-9);
+            Assert.AreEqual(2.0, Combo.Multiplier(50), 1e-9);    // tetto a 10
+        }
+
+        [Test]
+        public void ChainRaisesMovePoints()
+        {
+            var moves = M(MoveClass.Brillante, MoveClass.Migliore, MoveClass.Buona, MoveClass.Imprecisione);
+            var s = Scoring.ForLevel(moves, MatchResult.Win, 4, 2, 30.0);
+            // 40 (x1.0) + 20 (x1.1 = 22) + 10 (x1.2 = 12) + 0 = 74
+            Assert.AreEqual(74, s.MovePoints);
+            Assert.AreEqual(4, s.ComboBonus);
+            Assert.AreEqual(2, s.MaxChain);
+            Assert.AreEqual((int)Math.Round((74 + 400 + 30) * 1.5), s.Total);
+        }
+
+        [Test]
+        public void ASvistaIsNeverMultiplied()
+        {
+            var moves = new List<MoveClass>();
+            for (int i = 0; i < 10; i++) moves.Add(MoveClass.Migliore);
+            moves.Add(MoveClass.Svista);
+            var a = Scoring.ForLevel(moves, MatchResult.Loss, 1, 0, 0);
+            int expected = 0; for (int i = 0; i < 10; i++) expected += (int)Math.Round(20 * Combo.Multiplier(i)); expected -= 25;
+            Assert.AreEqual(expected, a.MovePoints);
+        }
+    }
+
+    public class DailyTests
+    {
+        static PuzzleEntry[] Fake()
+        {
+            var l = new List<PuzzleEntry>();
+            for (int t = 1; t <= 10; t++) for (int i = 0; i < 100; i++) l.Add(new PuzzleEntry { m = "3", k = "w", n = 3, o = 1, t = t });
+            return l.ToArray();
+        }
+
+        [Test]
+        public void DayNumbersAndWeekdays()
+        {
+            Assert.AreEqual(0, Daily.DayNumber(new DateTime(2026, 1, 1, 18, 30, 0)));
+            Assert.AreEqual(349, Daily.DayNumber(new DateTime(2026, 12, 16)));
+            // 2026-12-14 e' un lunedi' -> livello 3; la domenica 2026-12-20 -> livello 9
+            Assert.AreEqual(3, Daily.TierOf(Daily.DayNumber(new DateTime(2026, 12, 14))));
+            Assert.AreEqual(9, Daily.TierOf(Daily.DayNumber(new DateTime(2026, 12, 20))));
+        }
+
+        [Test]
+        public void DailyPuzzleIsDeterministicAndInTheRightTier()
+        {
+            var p = Fake(); var seen = new HashSet<int>();
+            for (int day = 0; day < 365; day++)
+            {
+                int i = Daily.PuzzleIndex(p, day);
+                Assert.AreEqual(i, Daily.PuzzleIndex(p, day));
+                Assert.AreEqual(Daily.TierOf(day), p[i].t);
+                seen.Add(i);
+            }
+            Assert.IsTrue(seen.Count > 150);       // non si ripete sempre lo stesso
+        }
+
+        [Test]
+        public void ShareTextHasNoSpoilers()
+        {
+            var t = Daily.ShareText(349, new List<MoveClass> { MoveClass.Migliore, MoveClass.Brillante, MoveClass.Buona }, true, 2, 5);
+            Assert.IsTrue(t.Contains("#350"));
+            Assert.IsTrue(t.Contains("\U0001F7E9\U0001F7E6\U0001F7E8"));
+            Assert.IsTrue(t.Contains("5 giorni"));
+            Assert.IsFalse(t.Contains("colonna"));
+        }
+    }
+
+    public class StreakTests
+    {
+        [Test]
+        public void ConsecutiveDaysExtend()
+        {
+            var s = new DailyStreak();
+            Assert.AreEqual(StreakChange.Restarted, s.Register(10));
+            Assert.AreEqual(StreakChange.Same, s.Register(10));
+            Assert.AreEqual(StreakChange.Extended, s.Register(11));
+            Assert.AreEqual(2, s.Count);
+        }
+
+        [Test]
+        public void OneMissedDayNeedsAShield()
+        {
+            var s = new DailyStreak(); s.Register(1); s.Register(2); s.Register(3);
+            Assert.AreEqual(StreakChange.Restarted, s.Register(5));      // saltato il 4, nessuno scudo
+            Assert.AreEqual(1, s.Count); Assert.AreEqual(3, s.Best);
+            s.Register(6); s.Register(7); s.AddShield();
+            Assert.AreEqual(StreakChange.ShieldUsed, s.Register(9));     // saltato l'8: lo scudo salva la serie
+            Assert.AreEqual(4, s.Count); Assert.AreEqual(0, s.Shields);
+            Assert.AreEqual(StreakChange.Restarted, s.Register(13));     // due giorni saltati: persa
+        }
+
+        [Test]
+        public void AliveCountForTheHome()
+        {
+            var s = new DailyStreak(); s.Register(1); s.Register(2);
+            Assert.AreEqual(2, s.AliveCount(2)); Assert.AreEqual(2, s.AliveCount(3));
+            Assert.AreEqual(0, s.AliveCount(4));
+            s.AddShield(); Assert.AreEqual(2, s.AliveCount(4)); Assert.AreEqual(0, s.AliveCount(5));
+        }
+
+        [Test]
+        public void ShieldsAreCapped()
+        {
+            var s = new DailyStreak();
+            Assert.IsTrue(s.AddShield()); Assert.IsTrue(s.AddShield()); Assert.IsFalse(s.AddShield());
+        }
+    }
+
+    public class RatingTests
+    {
+        static PuzzleEntry P(int tier) { return new PuzzleEntry { m = "3", k = "w", n = 3, o = 1, t = tier }; }
+
+        [Test]
+        public void WinningAgainstAHardPuzzleGivesMore()
+        {
+            int easy = PuzzleRating.Update(800, PuzzleRating.OfPuzzle(P(1)), 1.0, 50);
+            int hard = PuzzleRating.Update(800, PuzzleRating.OfPuzzle(P(8)), 1.0, 50);
+            Assert.IsTrue(hard > easy); Assert.IsTrue(easy > 800);
+            Assert.IsTrue(PuzzleRating.Update(800, PuzzleRating.OfPuzzle(P(1)), 0.0, 50) < 800);   // fallire un problema facile costa
+            Assert.AreEqual(800, PuzzleRating.Update(800, PuzzleRating.OfPuzzle(P(8)), 0.0, 50));      // fallire uno molto difficile quasi niente
+            Assert.IsTrue(PuzzleRating.Update(800, 700, 1.0, 0) - 800 > PuzzleRating.Update(800, 700, 1.0, 50) - 800);   // K alto all'inizio
+        }
+
+        [Test]
+        public void RanksAreOrdered()
+        {
+            Assert.AreEqual("Novizio", PuzzleRating.Rank(600)); Assert.AreEqual("Apprendista", PuzzleRating.Rank(800));
+            Assert.AreEqual("Oracolo", PuzzleRating.Rank(2000));
+        }
+
+        [Test]
+        public void SuggestPicksTheUnsolvedPuzzleNearTheLevel()
+        {
+            var ps = new List<PuzzleEntry>();
+            for (int t = 1; t <= 10; t++) for (int i = 0; i < 100; i++) ps.Add(P(t));
+            var stars = new int[1000];
+            int i1 = PuzzleRating.Suggest(ps.ToArray(), stars, 800);
+            Assert.AreEqual(3, ps[i1].t);               // livelli 750 (2) e 900 (3): il piu' vicino a 830 e' il livello 3
+            for (int i = 200; i < 300; i++) stars[i] = 3;
+            int i2 = PuzzleRating.Suggest(ps.ToArray(), stars, 800);
+            Assert.AreEqual(2, ps[i2].t);               // finito il livello 3 si passa al piu' vicino
+        }
+
+        [Test]
+        public void RecordHints()
+        {
+            var a = Records.Hint(1200, 1000); Assert.IsTrue(a.NewRecord);
+            var b = Records.Hint(850, 1000); Assert.IsFalse(b.NewRecord); Assert.AreEqual(150, b.Missing); Assert.IsTrue(Records.IsClose(b));
+            Assert.IsFalse(Records.IsClose(Records.Hint(300, 1000)));
+        }
+    }
+
+    public class ProgressTests
+    {
+        static PuzzleEntry P(int tier) { return new PuzzleEntry { m = "3", k = "w", n = 3, o = 1, t = tier }; }
+
+        [Test]
+        public void MissionsAreDeterministicDistinctAndClaimable()
+        {
+            var a = new MissionBoard(); a.EnsureDay(100);
+            var b = new MissionBoard(); b.EnsureDay(100);
+            CollectionAssert.AreEqual(a.Kinds, b.Kinds);
+            Assert.AreNotEqual(a.Kinds[0], a.Kinds[1]); Assert.AreNotEqual(a.Kinds[1], a.Kinds[2]); Assert.AreNotEqual(a.Kinds[0], a.Kinds[2]);
+            var kinds = new HashSet<int>();
+            for (int d = 0; d < 60; d++) { var m = new MissionBoard(); m.EnsureDay(d); foreach (int k in m.Kinds) kinds.Add(k); }
+            Assert.AreEqual(6, kinds.Count);
+            var k0 = (MissionKind)a.Kinds[0];
+            a.Report(k0, 99);
+            Assert.IsTrue(a.IsDone(0)); Assert.AreEqual(Rewards.MissionGems, a.Claim()); Assert.AreEqual(0, a.Claim());
+            a.EnsureDay(100); Assert.IsTrue(a.Claimed[0]);              // stesso giorno: non si azzera
+            a.EnsureDay(101); Assert.AreEqual(0, a.Progress[0]);        // nuovo giorno: azzerato
+        }
+
+        [Test]
+        public void PuzzleDailyAndRiscattoFlow()
+        {
+            var p = new PlayerProgress(); p.BeginDay(10);
+            var o = p.PuzzleFinished(P(3), true, 3);
+            Assert.IsTrue(o.RatingAfter > o.RatingBefore); Assert.AreEqual(1, p.PuzzleGames);
+            var d = p.DailySolved(10, 3);
+            Assert.AreEqual(StreakChange.Restarted, d.Change); Assert.AreEqual(Rewards.DailyPuzzleGems, d.Gems);
+            var again = p.DailySolved(10, 3); Assert.AreEqual(0, again.Gems);       // una volta al giorno
+            Assert.AreEqual(Rewards.DailyPuzzleGems, p.Gems);
+            bool shield = false;
+            for (int i = 0; i < Rewards.RiscattiPerShield; i++) shield = p.RiscattoSolved();
+            Assert.IsTrue(shield); Assert.AreEqual(1, p.Streak.Shields);
+        }
+
+        [Test]
+        public void WeeklyStreakBonus()
+        {
+            var p = new PlayerProgress(); int last = 0;
+            for (int day = 0; day < 7; day++) last = p.DailySolved(day, 3).Gems;
+            Assert.AreEqual(Rewards.DailyPuzzleGems + Rewards.StreakWeekGems, last);
+        }
+
+        [Test]
+        public void MatchAndLevelEventsFeedTheMissions()
+        {
+            var p = new PlayerProgress(); p.Missions.Kinds = new[] { (int)MissionKind.WinClean, (int)MissionKind.Chain, (int)MissionKind.ClearLevels };
+            p.Missions.Day = 5; p.Missions.Progress = new int[3]; p.Missions.Claimed = new bool[3];
+            var moves = new List<MoveClass>(); for (int i = 0; i < 6; i++) moves.Add(MoveClass.Migliore);
+            p.MatchFinished(moves, MatchResult.Win, false);
+            Assert.IsTrue(p.Missions.IsDone(0)); Assert.IsTrue(p.Missions.IsDone(1));
+            Assert.AreEqual(Rewards.FiveLevelsGems, p.LevelCleared(5)); Assert.AreEqual(0, p.LevelCleared(6));
+            Assert.AreEqual(2, p.Missions.Progress[2]);
+            Assert.AreEqual(2 * Rewards.MissionGems, p.ClaimMissions());
+            var dirty = new PlayerProgress(); dirty.Missions.Kinds = new[] { (int)MissionKind.WinClean, 0, 0 }; dirty.Missions.Day = 1;
+            dirty.MatchFinished(new List<MoveClass> { MoveClass.Migliore, MoveClass.Svista }, MatchResult.Win, false);
+            Assert.AreEqual(0, dirty.Missions.Progress[0]);
+        }
+
+        [Test]
+        public void CosmeticsNeedGems()
+        {
+            var p = new PlayerProgress();
+            Assert.IsFalse(p.Buy("disc_neon")); p.Gems = 100;
+            Assert.IsTrue(p.Buy("disc_neon")); Assert.AreEqual(60, p.Gems);
+            Assert.IsFalse(p.Buy("disc_neon"));
+            Assert.IsTrue(p.Equip("disc_neon")); Assert.AreEqual("disc_neon", p.Disc);
+            Assert.IsFalse(p.Equip("disc_gold")); Assert.IsFalse(p.Buy("non_esiste"));
+        }
+    }
+
+    public class RecordTests
+    {
+        [Test]
+        public void ReplayReproducesTheSameGame()
+        {
+            var rnd = new Random(2); int compared = 0;
+            for (int g = 0; g < 60; g++)
+            {
+                var plan = Progression.Plan(2 + g % 10);
+                var m = new MatchEngine(plan, 500 + g);
+                var rec = new MatchRecord { Level = plan.Level, Seed = 500 + g, HumanFirst = plan.HumanFirst };
+                int guard = 0;
+                while (!m.Over && guard++ < 60)
+                {
+                    SpecialKind sp = SpecialKind.None;
+                    if (m.Turn == Piece.Hum && rnd.NextDouble() < 0.2) { if (m.CanArm(SpecialKind.Gravity)) sp = SpecialKind.Gravity; else if (m.CanArm(SpecialKind.Intruder)) sp = SpecialKind.Intruder; }
+                    var l = m.S.Legal(); int col = l[rnd.Next(l.Count)];
+                    m.Play(col, sp); rec.Add(col, sp);
+                }
+                int steps = 0; var again = rec.Replay((i, r) => steps++);
+                Assert.AreEqual(m.S.GridString(), again.S.GridString());
+                Assert.AreEqual(m.S.G, again.S.G);
+                Assert.AreEqual(m.Result, again.Result);
+                Assert.AreEqual(m.Ply, again.Ply);
+                Assert.AreEqual(rec.Cols.Count, steps); compared++;
+            }
+            Assert.AreEqual(60, compared);
+        }
+    }
+}

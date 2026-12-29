@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Catena 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>:root{
+  --bg:#0a0e16;--bg2:#10151f;--card:#161d2c;--card2:#1c2538;--line:#27324a;
+  --tx:#eaf0fb;--mut:#8f9bb6;--mint:#46e2ae;--pink:#ff5b8f;--amber:#ffc857;--cyan:#6fe3ff;--red:#ff5d6c;--neu:#a3acc0;
+  --fd:'Unbounded',system-ui,sans-serif;--fb:'Figtree',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--fb);font-size:16px;overscroll-behavior:none}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;position:relative;overflow:hidden}
+.screen{display:none;flex-direction:column;min-height:100dvh;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.screen.on{display:flex}
+small{color:var(--mut);font-size:12px;font-weight:500}
+.fd{font-family:var(--fd)}
+
+/* home */
+.logo{font-family:var(--fd);font-weight:800;font-size:40px;letter-spacing:-1px;margin-top:22px}
+.logo b{color:var(--mint);margin-left:6px}
+.tag{color:var(--mut);margin:6px 0 20px;font-size:15px;line-height:1.35}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stats b{display:block;font-family:var(--fd);font-size:18px;margin-top:2px}
+.card{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:10px;width:100%}
+.card.big{background:linear-gradient(135deg,#17352f,#16233a);border-color:#2a5a4d}
+.card .cn{font-family:var(--fd);font-weight:700;font-size:19px}
+.card .cd{color:var(--mut);font-size:14px}
+.card .ct{align-self:flex-start;margin-top:6px;font-size:12px;font-weight:700;color:var(--bg);background:var(--amber);border-radius:99px;padding:3px 9px}
+.link{margin:14px auto 0;color:var(--mut);text-decoration:underline;font-size:14px}
+.foot{margin-top:auto;padding-top:18px;color:#5d6985;font-size:12px;text-align:center}
+
+/* barra alta e HUD */
+.top{display:flex;align-items:center;gap:10px;min-height:40px}
+.ico{width:38px;height:38px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:18px;display:grid;place-items:center}
+.gl{flex:1;font-family:var(--fd);font-weight:600;font-size:14px;letter-spacing:.2px}
+.lives{font-size:18px;letter-spacing:2px;color:var(--pink)}
+.hud{display:flex;align-items:flex-end;justify-content:space-between;margin:8px 2px 4px}
+.clock{font-family:var(--fd);font-weight:700;font-size:44px;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums}
+.clock.low{color:var(--red)}
+.clock.off{opacity:.25}
+.sc{text-align:right}.sc b{display:block;font-family:var(--fd);font-size:20px}
+.goal{font-size:14px;color:var(--mut);margin:2px 2px 8px;min-height:20px}
+.goal b{color:var(--tx)}
+
+/* scacchiera */
+.bwrap{position:relative;padding:7.1429% 0;overflow:hidden;border-radius:18px}
+.board{position:relative;width:100%;aspect-ratio:7/6}
+.discs{position:absolute;inset:0}
+.disc{position:absolute;width:14.2857%;height:16.6667%}
+.disc i{position:absolute;inset:5%;border-radius:50%}
+.disc.h i{background:radial-gradient(circle at 35% 30%,#9ff5d6,#46e2ae 45%,#1f9c78);box-shadow:inset 0 -3px 6px rgba(0,0,0,.25)}
+.disc.a i{background:radial-gradient(circle at 35% 30%,#ffb4cd,#ff5b8f 45%,#c12a5e);box-shadow:inset 0 -3px 6px rgba(0,0,0,.25)}
+.disc.n i{background:radial-gradient(circle at 35% 30%,#e0e5f0,#a3acc0 50%,#6a7389);box-shadow:inset 0 -3px 6px rgba(0,0,0,.25)}
+.disc.n i::after{content:'';position:absolute;inset:30%;background:#2b3248;transform:rotate(45deg);border-radius:3px}
+.disc.last i{outline:3px solid rgba(255,255,255,.85);outline-offset:-3px}
+.disc.win i{animation:pulse .7s ease-in-out infinite alternate}
+@keyframes pulse{from{filter:brightness(1);transform:scale(1)}to{filter:brightness(1.5);transform:scale(1.08)}}
+.face{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.cols button{height:100%;border-radius:10px}
+.cols button:active{background:rgba(255,255,255,.07)}
+.cols button.hint{background:linear-gradient(rgba(70,226,174,.28),rgba(70,226,174,0) 85%)}
+.cols button[disabled]{pointer-events:none}
+.gtag{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;background:var(--amber);color:#000;border-radius:99px;padding:2px 8px;display:none}
+.board[data-g="1"] ~ .gtag{display:block}
+
+.banner{min-height:42px;margin:8px 0 0;font-size:13.5px;line-height:1.3;color:var(--amber);display:flex;align-items:center}
+.badge{height:36px;display:flex;align-items:center;gap:8px;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700;animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+.c-brillante{--c:var(--cyan)}.c-migliore{--c:var(--mint)}.c-buona{--c:#9ad98a}.c-imprecisione{--c:var(--amber)}.c-svista{--c:var(--red)}
+.pill{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;min-height:26px;margin:2px 0 8px}
+.chip{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.sp button{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.sp button b{font-family:var(--fd);font-size:13px}
+.sp button span{font-size:12px;color:var(--mut)}
+.sp button.armed{border-color:var(--amber);background:#2a2412}
+.sp button[disabled]{opacity:.35}
+.sp.hide{display:none}
+
+/* overlay e sheet */
+.overlay{position:absolute;inset:0;background:rgba(6,9,14,.82);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:22px;z-index:5}
+.overlay.on{display:flex}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;width:100%;max-width:400px;max-height:92dvh;overflow:auto}
+.panel h2{font-family:var(--fd);font-size:20px;margin:0 0 6px}
+.panel p{color:var(--mut);line-height:1.45;margin:6px 0}
+.panel ul{padding-left:18px;margin:8px 0;color:var(--mut);line-height:1.5;font-size:14.5px}
+.panel li b{color:var(--tx)}
+.btn{display:block;width:100%;background:var(--mint);color:#04140e;font-weight:800;border-radius:14px;padding:14px;margin-top:14px;font-size:16px}
+.btn.alt{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+.btn.row{margin-top:8px}
+.rows{margin:10px 0}
+.rw{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.rw span:first-child{color:var(--mut)}
+.rw b.pos{color:var(--mint)}.rw b.neg{color:var(--red)}
+.rw.tot{border:0;font-size:18px;padding-top:12px}.rw.tot b{font-family:var(--fd)}
+.res-h{font-family:var(--fd);font-size:24px;margin:0}
+.res-h.w{color:var(--mint)}.res-h.l{color:var(--red)}.res-h.d{color:var(--amber)}
+.acc{display:flex;align-items:baseline;gap:8px;margin:4px 0 8px}
+.acc b{font-family:var(--fd);font-size:32px}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:14px;color:var(--mut);align-items:center;margin:8px 0}
+
+/* problemi */
+.pbar{height:8px;background:var(--card);border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.pbar i{display:block;height:100%;background:var(--mint)}
+.tiers{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 12px}
+.tiers button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 2px;font-size:12px;color:var(--mut)}
+.tiers button b{display:block;color:var(--tx);font-family:var(--fd);font-size:13px}
+.tiers button.on{border-color:var(--mint)}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px}
+.grid button{aspect-ratio:1;border-radius:9px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.grid button.s1{background:#173a31;border-color:#2c6b57;color:var(--mint)}
+.grid button.s2{background:#1d4a3d;color:var(--mint)}
+.grid button.s3{background:#26654f;color:#fff}
+.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:8px 14px;border-radius:12px;font-size:14px;z-index:9;display:none}
+.thinking{font-size:13px;color:var(--mut);height:18px;margin:0 2px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <section id="home" class="screen on">
+    <div class="logo">Catena<b>4</b></div>
+    <p class="tag">Forza 4 contro il tempo. Ogni mossa riceve un voto, ogni errore diventa un problema da riscattare.</p>
+    <div class="stats">
+      <div><small>Record</small><b id="hBest">0</b></div>
+      <div><small>Livello max</small><b id="hLvl">0</b></div>
+      <div><small>Vite di riserva</small><b id="hRes">0</b></div>
+    </div>
+    <button class="card big" id="goInf"><span class="cn">Infinity</span><span class="cd">Partite già avviate, una dopo l'altra, sempre più dure. Hai 3 vite.</span></button>
+    <button class="card" id="goPuz"><span class="cn">Problemi</span><span class="cd" id="puzSub">0 / 1000 risolti</span></button>
+    <button class="card" id="goRis"><span class="cn">Riscatti</span><span class="cd" id="risSub">Nessuno da fare</span></button>
+    <button class="link" id="goRules">Come funziona</button>
+    <div class="foot">Prototipo web · il solutore calcola il voto esatto di ogni mossa</div>
+  </section>
+
+  <section id="puzzles" class="screen">
+    <div class="top"><button class="ico" id="pBack">←</button><div class="gl">Problemi</div></div>
+    <p class="tag" id="pTag" style="margin:12px 0 4px"></p>
+    <div class="pbar"><i id="pFill" style="width:0"></i></div>
+    <button class="btn" id="pNext" style="margin-top:0">Continua</button>
+    <p class="tag" style="margin:16px 0 4px">Scegli un livello di difficoltà</p>
+    <div class="tiers" id="tiers"></div>
+    <div class="grid" id="pgrid"></div>
+  </section>
+
+  <section id="riscatti" class="screen">
+    <div class="top"><button class="ico" id="rBack">←</button><div class="gl">Riscatti</div></div>
+    <p class="tag" style="margin:14px 0 8px">Le posizioni in cui hai sbagliato tornano qui. Trova la mossa giusta in 20 secondi.</p>
+    <div class="stats" style="grid-template-columns:1fr 1fr 1fr">
+      <div><small>Da fare</small><b id="rTodo">0</b></div>
+      <div><small>Riscattati</small><b id="rDone">0</b></div>
+      <div><small>Vite di riserva</small><b id="rRes">0</b></div>
+    </div>
+    <p class="tag" style="font-size:13px">Ogni 3 Riscatti riusciti guadagni una vita di riserva (massimo 3) per la prossima serie Infinity.</p>
+    <button class="btn" id="rStart">Inizia</button>
+  </section>
+
+  <section id="game" class="screen">
+    <div class="top"><button class="ico" id="gBack">←</button><div class="gl" id="gLabel">Livello 1</div><div class="lives" id="gLives"></div></div>
+    <div class="hud"><div class="clock" id="clock">1:20</div><div class="sc"><small id="gScoreL">Punti</small><b id="gScore">0</b></div></div>
+    <div class="goal" id="gGoal"></div>
+    <div class="bwrap" id="bwrap">
+      <div class="board" id="board" data-g="0">
+        <div class="discs" id="discs"></div>
+        <svg class="face" viewBox="0 0 700 600" preserveAspectRatio="none" id="face"></svg>
+        <div class="cols" id="cols"></div>
+      </div>
+      <div class="gtag">GRAVITÀ ↑</div>
+    </div>
+    <div class="thinking" id="thinking"></div>
+    <div class="banner" id="banner"></div>
+    <div class="badge" id="badge"></div>
+    <div class="chips" id="chips"></div>
+    <div class="sp" id="spRow">
+      <button id="spGrav"><b>Gravità ↕</b><span id="spGravS">Annuncia: dopo la risposta si ribalta</span></button>
+      <button id="spIntr"><b>Intruso ◆</b><span id="spIntrS">Una pedina neutra cade a caso</span></button>
+    </div>
+
+    <div class="overlay" id="intro"><div class="panel">
+      <h2 id="iTitle"></h2><p id="iGoal"></p><ul id="iList"></ul>
+      <button class="btn" id="iGo">Via</button>
+    </div></div>
+
+    <div class="overlay" id="sheet"><div class="panel" id="sheetBody"></div></div>
+    <button class="btn" id="peekBtn" style="display:none;position:absolute;left:16px;right:16px;bottom:18px;width:auto;margin:0;z-index:6">Torna al risultato</button>
+  </section>
+
+  <div class="overlay" id="rules"><div class="panel">
+    <h2>Come funziona</h2>
+    <p>Ogni partita parte da una posizione già avviata. Hai un orologio per tutta la partita (con un piccolo recupero a ogni mossa): se finisce, perdi.</p>
+    <p>Il solutore conosce il risultato esatto di ogni posizione, quindi ogni tua mossa riceve un voto:</p>
+    <div class="legend">
+      <span class="pill c-brillante">✦ Brillante</span><span>l'unica mossa che tiene il risultato, e non è ovvia</span>
+      <span class="pill c-migliore">★ Migliore</span><span>la mossa ottima</span>
+      <span class="pill c-buona">✓ Buona</span><span>stesso risultato, ma meno preciso</span>
+      <span class="pill c-imprecisione">?! Imprecisione</span><span>il risultato peggiora di un gradino</span>
+      <span class="pill c-svista">?? Svista</span><span>butti via la partita</span>
+    </div>
+    <ul>
+      <li><b>Gravità</b>: una volta per partita la annunci insieme a una mossa. Dopo la risposta avversaria ogni colonna si ribalta e possono nascere linee per te o per lui. Se nascono per entrambi, è patta.</li>
+      <li><b>Intruso</b>: una volta per partita, dopo la tua mossa cade una pedina neutra in una colonna a caso. Non vale per nessuno, ma occupa una casella.</li>
+      <li><b>Riscatti</b>: imprecisioni e sviste diventano problemi. Risolverli ti dà vite di riserva.</li>
+    </ul>
+    <button class="btn" id="rulesOk">Ho capito</button>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script id="engine-src">// engine2.js - regole, valutazione esatta e giudizio delle mosse. Nessun DOM: gira in pagina, in worker e nei test.
+(function () {
+  'use strict';
+  const W = 7, H = 6;
+  const HUM = 1, AI = 2, NEU = 3;
+
+  // Stato logico "dal muro": cols[c][i] e' l'i-esimo disco della colonna a partire dal lato verso cui cade.
+  // g indica solo l'orientamento della gravita' (0 = verso il basso, 1 = verso l'alto): non cambia le regole.
+  function newState() { return { cols: [[], [], [], [], [], [], []], g: 0 }; }
+  function clone(s) { return { cols: s.cols.map((c) => c.slice()), g: s.g }; }
+  function empties(s) { let n = 0; for (const c of s.cols) n += c.length; return 42 - n; }
+  function legal(s) { const r = []; for (let c = 0; c < W; c++) if (s.cols[c].length < H) r.push(c); return r; }
+  function drop(s, c, v) { s.cols[c].push(v); return s.cols[c].length - 1; }
+  function cell(s, c, r) {
+    if (c < 0 || c >= W || r < 0) return 0;
+    const v = s.cols[c][r];
+    return v === undefined ? 0 : v;
+  }
+  const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  // Celle della linea di quattro (o piu') che passa per (c,r) per il giocatore pl; [] se non c'e'.
+  function lineCellsAt(s, c, r, pl) {
+    for (const [dc, dr] of DIRS) {
+      const run = [[c, r]];
+      for (const sg of [-1, 1]) {
+        let cc = c + sg * dc, rr = r + sg * dr;
+        while (cell(s, cc, rr) === pl) { run.push([cc, rr]); cc += sg * dc; rr += sg * dr; }
+      }
+      if (run.length >= 4) return run;
+    }
+    return [];
+  }
+  function winAt(s, c, r, pl) { return lineCellsAt(s, c, r, pl).length >= 4; }
+  function allLineCells(s, pl) {
+    const out = [], seen = new Set();
+    for (let c = 0; c < W; c++) for (let r = 0; r < s.cols[c].length; r++) {
+      if (s.cols[c][r] !== pl) continue;
+      for (const [cc, rr] of lineCellsAt(s, c, r, pl)) { const k = cc * 10 + rr; if (!seen.has(k)) { seen.add(k); out.push([cc, rr]); } }
+    }
+    return out;
+  }
+  function hasLine(s, pl) {
+    for (let c = 0; c < W; c++) for (let r = 0; r < s.cols[c].length; r++) if (s.cols[c][r] === pl && winAt(s, c, r, pl)) return true;
+    return false;
+  }
+  // Gravita': ogni colonna si ribalta (i dischi cadono dall'altra parte conservando l'ordine visivo).
+  function flip(s) { for (const col of s.cols) col.reverse(); s.g ^= 1; }
+
+  function fromMoves(str) {
+    const s = newState();
+    const n = str.length;
+    const hm = n % 2 === 0 ? 0 : 1;
+    for (let i = 0; i < n; i++) drop(s, +str[i], i % 2 === hm ? HUM : AI);
+    return s;
+  }
+  function gridString(s) {
+    let o = '';
+    for (let c = 0; c < W; c++) for (let r = 0; r < H; r++) o += s.cols[c][r] || 0;
+    return o;
+  }
+  function fromGrid(str, g) {
+    const s = newState();
+    for (let c = 0; c < W; c++) for (let r = 0; r < H; r++) { const v = +str[c * H + r]; if (v) s.cols[c].push(v); }
+    s.g = g || 0;
+    return s;
+  }
+
+  function bits(s, mover) {
+    let pos = 0n, mask = 0n, neu = 0n, nn = 0;
+    for (let c = 0; c < W; c++) {
+      const col = s.cols[c];
+      for (let r = 0; r < col.length; r++) {
+        const b = 1n << BigInt(c * 7 + r);
+        mask |= b;
+        if (col[r] === mover) pos |= b;
+        else if (col[r] === NEU) { neu |= b; nn++; }
+      }
+    }
+    if (nn > 1) throw new Error('al massimo una pedina neutra');
+    return { pos, mask, neu };
+  }
+
+  function makeSolver(ex) {
+    return {
+      scores(pos, mask, neu) {
+        ex.scores_pos(pos, mask, neu);
+        const o = new Int32Array(ex.memory.buffer, ex.out_ptr(), 7);
+        return Array.from(o, (v) => (v === -99 ? null : v));
+      },
+      solve(pos, mask, neu) { return ex.solve_pos(pos, mask, neu); },
+      reset() { ex.tt_reset(); },
+    };
+  }
+
+  function plainScores(solver, s, mover) {
+    const b = bits(s, mover);
+    return solver.scores(b.pos, b.mask, b.neu);
+  }
+  function solveFor(solver, s, mover) {
+    const b = bits(s, mover);
+    return solver.solve(b.pos, b.mask, b.neu);
+  }
+
+  const sgn = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
+  // Numero di mosse proprie per vincere (score > 0) / numero di mosse avversarie per vincere (score < 0).
+  const winN = (score, E) => ((E + 1) >> 1) - score + 1;
+  const loseN = (score, E) => (E >> 1) + 1 + score;
+
+  function threatCols(s, pl) {
+    const t = [];
+    for (const c of legal(s)) { const u = clone(s); const r = drop(u, c, pl); if (winAt(u, c, r, pl)) t.push(c); }
+    return t;
+  }
+
+  // Giudizio di una mossa normale. sc = punteggi esatti di tutte le colonne prima della mossa.
+  function classifyPlain(sc, col, s, mover) {
+    const E = empties(s);
+    let best = -Infinity;
+    for (const v of sc) if (v !== null && v > best) best = v;
+    const ch = sc[col];
+    const bs = sgn(best), cs = sgn(ch);
+    let keep = 0;
+    for (const v of sc) if (v !== null && sgn(v) === bs) keep++;
+    const base = { best, chosen: ch, keep, E };
+    if (ch === best) {
+      let cls = 'migliore';
+      const u = clone(s); const r = drop(u, col, mover);
+      const immediate = winAt(u, col, r, mover);
+      const forced = threatCols(s, 3 - mover).length > 0;
+      const nleg = sc.filter((v) => v !== null).length;
+      if (bs >= 0 && keep === 1 && !immediate && !forced && nleg > 1) {
+        let deep;
+        if (bs > 0) deep = winN(best, E) >= 4;
+        else {
+          let minL = 99;
+          for (const v of sc) if (v !== null && v < 0) minL = Math.min(minL, loseN(v, E));
+          deep = minL >= 3;
+        }
+        if (deep) cls = 'brillante';
+      }
+      return Object.assign(base, { cls });
+    }
+    if (cs === bs) return Object.assign(base, { cls: 'buona' });
+    return Object.assign(base, { cls: bs - cs === 1 ? 'imprecisione' : 'svista' });
+  }
+
+  // --- Mosse speciali -------------------------------------------------------------
+  // Valore (dal punto di vista di chi muove, stessa scala dei punteggi normali) di "gioco la colonna col
+  // e annuncio la Gravita'": dopo la risposta avversaria la scacchiera si ribalta.
+  function valueGrav(solver, s, col, me) {
+    const E = empties(s), opp = 3 - me;
+    const t = clone(s);
+    const r0 = drop(t, col, me);
+    if (winAt(t, col, r0, me)) return (E + 1) >> 1;
+    const replies = legal(t);
+    if (!replies.length) return 0;
+    let worst = Infinity;
+    for (const rc of replies) {
+      const u = clone(t);
+      const rr = drop(u, rc, opp);
+      let v;
+      if (winAt(u, rc, rr, opp)) v = -(E >> 1);
+      else {
+        flip(u);
+        const ml = hasLine(u, me), ol = hasLine(u, opp);
+        const E2 = E - 2;
+        if (ml && ol) v = 0;
+        else if (ml) v = (E2 + 1) >> 1;
+        else if (ol) v = -((E2 + 1) >> 1);
+        else if (E2 === 0) v = 0;
+        else v = solveFor(solver, u, me);
+      }
+      if (v < worst) worst = v;
+    }
+    return worst;
+  }
+
+  // "Gioco la colonna col e cade un Intruso (pedina neutra) in una colonna a caso": esiti per ogni colonna d'arrivo.
+  function valueIntruder(solver, s, col, me) {
+    const E = empties(s), opp = 3 - me;
+    const t = clone(s);
+    const r0 = drop(t, col, me);
+    if (winAt(t, col, r0, me)) return { vals: [(E + 1) >> 1], mean: 1, min: 1 };
+    const ks = legal(t);
+    if (!ks.length) return { vals: [0], mean: 0, min: 0 };
+    const vals = [];
+    for (const k of ks) {
+      const u = clone(t);
+      drop(u, k, NEU);
+      if (E - 2 === 0) vals.push(0);
+      else vals.push(-solveFor(solver, u, opp));
+    }
+    const signs = vals.map(sgn);
+    return { vals, mean: signs.reduce((a, b) => a + b, 0) / signs.length, min: Math.min(...signs) };
+  }
+
+
+  // Punteggi per chi RISPONDE a una Gravita' annunciata: dopo la sua mossa la scacchiera si ribalta.
+  // s = posizione dopo la mossa di chi ha armato; `mover` risponde. Stessa scala dei punteggi normali.
+  function scoresWithFlip(solver, s, mover) {
+    const E = empties(s), opp = 3 - mover;
+    const out = [null, null, null, null, null, null, null];
+    for (const c of legal(s)) {
+      const u = clone(s);
+      const r = drop(u, c, mover);
+      let v;
+      if (winAt(u, c, r, mover)) v = (E + 1) >> 1;
+      else if (E - 1 === 0) v = 0;
+      else {
+        flip(u);
+        const ml = hasLine(u, mover), ol = hasLine(u, opp);
+        if (ml && ol) v = 0;
+        else if (ml) v = (E + 1) >> 1;
+        else if (ol) v = -(E >> 1);
+        else v = -solveFor(solver, u, opp);
+      }
+      out[c] = v;
+    }
+    return out;
+  }
+
+  function classifySpecial(kind, best, val) {
+    const bs = sgn(best);
+    if (kind === 'grav') {
+      const cs = sgn(val);
+      if (cs > bs) return 'brillante';
+      if (val >= best) return 'migliore';
+      if (cs === bs) return 'buona';
+      return bs - cs === 1 ? 'imprecisione' : 'svista';
+    }
+    const x = val.mean;
+    if (x >= bs + 0.5) return 'brillante';
+    if (x > bs + 0.05) return 'migliore';
+    if (x >= bs - 0.05) return 'buona';
+    return bs - x < 0.75 ? 'imprecisione' : 'svista';
+  }
+
+  // Scelta dell'avversario: gioca la mossa migliore; con probabilita' `blunder` ne sceglie una peggiore.
+  function aiPick(sc, blunder, rnd) {
+    let best = -Infinity;
+    for (const v of sc) if (v !== null && v > best) best = v;
+    const bestCols = [], worse = [];
+    const pref = [3, 2, 4, 1, 5, 0, 6];
+    for (const c of pref) { if (sc[c] === null) continue; if (sc[c] === best) bestCols.push(c); else worse.push(c); }
+    if (worse.length && rnd() < blunder) return worse[Math.floor(rnd() * worse.length)];
+    // fra le migliori: preferisce il centro ma non sempre
+    return rnd() < 0.7 ? bestCols[0] : bestCols[Math.floor(rnd() * bestCols.length)];
+  }
+
+  const api = {
+    W, H, HUM, AI, NEU,
+    newState, clone, empties, legal, drop, cell, lineCellsAt, winAt, allLineCells, hasLine, flip,
+    fromMoves, gridString, fromGrid, bits, makeSolver, plainScores, solveFor,
+    sgn, winN, loseN, threatCols, classifyPlain, valueGrav, valueIntruder, scoresWithFlip, classifySpecial, aiPick,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else globalThis.Engine = api;
+})();
+</script>
+<script>const WASM_B64="AGFzbQEAAAABIgZgA35+fgF/YAV+fn5/fwF/YAN+fn4AYAABf2AAAX5gAAADCgkAAQACAgMEBQUFBgEBgAOAAwYJAX8BQdCIiAoLB28JBm1lbW9yeQIACXNvbHZlX3BvcwAAC291dGNvbWVfcG9zAAIKc2NvcmVzX3BvcwADDG91dGNvbWVzX3BvcwAEB291dF9wdHIABQlub2Rlc19nZXQABgtub2Rlc19jbGVhcgAHCHR0X3Jlc2V0AAgKiRoJ7AIDAX8GfgN/IAF7pyEDAkAgAUJ/hSABQoGBgYGBgQF8gyAAQgeIIgQgAEIOiIMiBSAAQhWIgyAAQgGGIABCAoaDIABCA4aDhCAAQgaIIgYgAEIMiIMiByAAQhKIg4QgAEIIiCIIIABCEIiDIgkgAEIYiIOEIABCFYYgBIQgAEIOhoMgBYQgAEIHhoOEIABCEoYgBoQgAEIMhoMgB4QgAEIGhoOEIABCGIYgCIQgAEIQhoMgCYQgAEIIhoOEg0K/v7+/v78/g1ANAEErIANrwEECbcAPCwJAQSogA2vAQX5twCIKQSsgA2vAQQJtwCILTg0AA0AgCkECbSEDAkACQCALIAprQQJtIApqIgxBAEoNACADIAxIDQELAkAgDEEATg0AIAwhAwwBCyALQQJtIgMgDCADIAxKGyEDCyAAIAEgAiADIANBAWoQgYCAgAAiDCAKIAwgA0oiAxsiCiALIAwgAxsiC0gNAAsLIAoLuQkHA38HfgJ/AX4HfwN+An8jgICAgABB4ABrIgUkgICAgABBAEEAKQPAiICAAEIBfDcDwIiAgABBKiABe6ciBmshBwJAAkAgASAAhSACQn+FgyIIQgeIIgkgCEIOiIMiCiAIQhWIgyAIQgGGIAhCAoaDIAhCA4aDhCAIQgaIIgsgCEIMiIMiDCAIQhKIg4QgCEIIiCINIAhCEIiDIg4gCEIYiIOEIAhCFYYgCYQgCEIOhoMgCoQgCEIHhoOEIAhCEoYgC4QgCEIMhoMgDIQgCEIGhoOEIAhCGIYgDYQgCEIQhoMgDoQgCEIIhoOEIAFCv7+/v7+/P4WDIgsgAUKBgYGBgYEBfEK/v7+/v78/gyIKgyIJUA0AIAkhCiAJIAlCf3yDUA0AIAfAQX5twCEHDAELAkAgCiALQgGIQn+FgyILQgBSDQAgB8BBfm3AIQcMAQtBACEHIAZBJ0sNAEEpIAZrQQF2IQ9BAEEoIAZrQQF2ayEQAkAgASAAfEIAIAJ6QjGGQoCAgICAgIABfCACUBuEQoCAgICAgICAgH+EIhFClfip+pe33puef35CK4inIhJBA3RB0IiAgABqIhMpAwAgEVINACAPIBJB0IiAiQBqLAAAIgcgDyAHSBshDyAQIBJB0IiAiABqLAAAIgcgECAHShshEAsCQCAQIA9IDQAgECEHDAELAkAgECAESA0AIBAhBwwBCwJAIA8gA0oNACAPIQcMAQsgECADIBAgA0obIRQgBUF8aiEVIAVBIGpBeGohFkEAIRdBACEYA0ACQEI/IBdBAnRBgIiAgABqKAIAQQdsrYYgC4MiClANACAKIACEIglCB4giDCAJQg6IgyINIAlCFYiDIAlCAYYgCUIChoMgCUIDhoOEIAlCBogiDiAJQgyIgyIZIAlCEoiDhCAJQgiIIhogCUIQiIMiGyAJQhiIg4QgCUIVhiAMhCAJQg6GgyANhCAJQgeGg4QgCUIShiAOhCAJQgyGgyAZhCAJQgaGg4QgCUIYhiAahCAJQhCGgyAbhCAJQgiGg4QgCiABhEK/v7+/v78/hYN7pyEcIBghAwJAIBhBAUgNACAVIBhBAnRqIQcgFiAYQQN0aiEGIBghAwNAIAcoAgAiHSAcTg0BIAdBBGogHTYCACAGQQhqIAYpAwA3AwAgB0F8aiEHIAZBeGohBiADQX9qIgNBAWpBAUsNAAtBACEDCyAYQQFqIRggBUEgaiADQQN0aiAKNwMAIAUgA0ECdGogHDYCAAsgF0EBaiIXQQdHDQALIA8gBCAPIARIGyEXAkACQCAYQQFODQBBmHghBwwBCyAYQX9qIRxBACAXayEYQZh4IQcgBUEgaiEDIBQhBgNAIBwhHSAHQQAgCCADKQMAIAGEIAIgGEEAIAZrEIGAgIAAayIcIAcgHEobIgcgBiAHIAZKGyIGIBdODQEgA0EIaiEDIB1Bf2ohHCAdDQALCwJAAkAgByAUSg0AIAcgDyAHIA9IGyEGDAELIAcgByAQIAcgEEobIAcgF0giBhshECAHIA8gBhshBgsgEyARNwMAIBJB0IiAiABqIBA6AAAgEkHQiICJAGogBjoAAAsgBUHgAGokgICAgAAgBwv4AQIBfwZ+QQEhAwJAIAFCf4UgAUKBgYGBgYEBfIMgAEIHiCIEIABCDoiDIgUgAEIViIMgAEIBhiAAQgKGgyAAQgOGg4QgAEIGiCIGIABCDIiDIgcgAEISiIOEIABCCIgiCCAAQhCIgyIJIABCGIiDhCAAQhWGIASEIABCDoaDIAWEIABCB4aDhCAAQhKGIAaEIABCDIaDIAeEIABCBoaDhCAAQhiGIAiEIABCEIaDIAmEIABCCIaDhINCv7+/v7+/P4NCAFINAEEAIQMgAXunQSlLDQBBf0EAIAAgASACQX9BARCBgICAACIDG0EBIANBAUgbIQMLIAMLnwUCBn4DfyAAQgeIIgMgAEIOiIMiBCAAQhWIgyAAQgGGIABCAoaDIABCA4aDhCAAQgaIIgUgAEIMiIMiBiAAQhKIg4QgAEIIiCIHIABCEIiDIgggAEIYiIOEIABCFYYgA4QgAEIOhoMgBIQgAEIHhoOEIABCEoYgBYQgAEIMhoMgBoQgAEIGhoOEIABCGIYgB4QgAEIQhoMgCIQgAEIIhoOEIAFCf4WDIQMgASAAhSACQn+FgyEEQSsgAXuna8BBAm3AIQlBnX8hCkGdfyELAkAgAUKBgYGBgYEBfCIAQj+DIgVQDQAgCSELIAMgBYNCAFINAEEAIAQgBSABhCACEICAgIAAayELC0EAIAs2AqCIgIAAAkAgAEKAP4MiBVANACAJIQogAyAFg0IAUg0AQQAgBCAFIAGEIAIQgICAgABrIQoLQQAgCjYCpIiAgABBnX8hCkGdfyELAkAgAEKAgD+DIgVQDQAgCSELIAMgBYNCAFINAEEAIAQgBSABhCACEICAgIAAayELC0EAIAs2AqiIgIAAAkAgAEKAgIA/gyIFUA0AIAkhCiADIAWDQgBSDQBBACAEIAUgAYQgAhCAgICAAGshCgtBACAKNgKsiICAAEGdfyEKQZ1/IQsCQCAAQoCAgIA/gyIFUA0AIAkhCyADIAWDQgBSDQBBACAEIAUgAYQgAhCAgICAAGshCwtBACALNgKwiICAAAJAIABCgICAgIA/gyIFUA0AIAkhCiADIAWDQgBSDQBBACAEIAUgAYQgAhCAgICAAGshCgtBACAKNgK0iICAAAJAAkAgAEKAgICAgIA/gyIAUEUNAEGdfyEJDAELIAMgAINCAFINAEEAIAQgACABhCACEICAgIAAayEJC0EAIAk2AriIgIAAC5UFAgZ+An8gAEIHiCIDIABCDoiDIgQgAEIViIMgAEIBhiAAQgKGgyAAQgOGg4QgAEIGiCIFIABCDIiDIgYgAEISiIOEIABCCIgiByAAQhCIgyIIIABCGIiDhCAAQhWGIAOEIABCDoaDIASEIABCB4aDhCAAQhKGIAWEIABCDIaDIAaEIABCBoaDhCAAQhiGIAeEIABCEIaDIAiEIABCCIaDhCABQn+FgyEDIAEgAIUgAkJ/hYMhBEGdfyEJQZ1/IQoCQCABQoGBgYGBgQF8IgBCP4MiBVANAEEBIQogAyAFg0IAUg0AQQAgBCAFIAGEIAIQgoCAgABrIQoLQQAgCjYCoIiAgAACQCAAQoA/gyIFUA0AQQEhCSADIAWDQgBSDQBBACAEIAUgAYQgAhCCgICAAGshCQtBACAJNgKkiICAAEGdfyEJQZ1/IQoCQCAAQoCAP4MiBVANAEEBIQogAyAFg0IAUg0AQQAgBCAFIAGEIAIQgoCAgABrIQoLQQAgCjYCqIiAgAACQCAAQoCAgD+DIgVQDQBBASEJIAMgBYNCAFINAEEAIAQgBSABhCACEIKAgIAAayEJC0EAIAk2AqyIgIAAQZ1/IQlBnX8hCgJAIABCgICAgD+DIgVQDQBBASEKIAMgBYNCAFINAEEAIAQgBSABhCACEIKAgIAAayEKC0EAIAo2ArCIgIAAAkAgAEKAgICAgD+DIgVQDQBBASEJIAMgBYNCAFINAEEAIAQgBSABhCACEIKAgIAAayEJC0EAIAk2ArSIgIAAAkACQCAAQoCAgICAgD+DIgBQRQ0AQZ1/IQkMAQtBASEJIAMgAINCAFINAEEAIAQgACABhCACEIKAgIAAayEJC0EAIAk2AriIgIAACwgAQaCIgIAACwsAQQApA8CIgIAACw0AQQBCADcDwIiAgAALiAEBAX9BgICAeCEAA0AgAEGIiYCIAGpCADcDACAAQYCJgIgAakIANwMAIABB+IiAiABqQgA3AwAgAEHwiICIAGpCADcDACAAQeiIgIgAakIANwMAIABB4IiAiABqQgA3AwAgAEHYiICIAGpCADcDACAAQdCIgIgAakIANwMAIABBwABqIgANAAsLCyMBAEGACAscAwAAAAIAAAAEAAAAAQAAAAUAAAAAAAAABgAAAACcAQRuYW1lAAwLc29sdmVyLndhc20BZwkACXNvbHZlX3BvcwEHbmVnYW1heAILb3V0Y29tZV9wb3MDCnNjb3Jlc19wb3MEDG91dGNvbWVzX3BvcwUHb3V0X3B0cgYJbm9kZXNfZ2V0Bwtub2Rlc19jbGVhcggIdHRfcmVzZXQHEgEAD19fc3RhY2tfcG9pbnRlcgkKAQAHLnJvZGF0YQA4CXByb2R1Y2VycwEMcHJvY2Vzc2VkLWJ5AQxVYnVudHUgY2xhbmcRMTguMS4zICgxdWJ1bnR1MSkAOQ90YXJnZXRfZmVhdHVyZXMDKwtidWxrLW1lbW9yeSsPbXV0YWJsZS1nbG9iYWxzKwhzaWduLWV4dA==";const DATA={"puzzles":[["310551504344556563422","w",2,1,1],["3233241256632254554332114","w",2,1,1],["4351333203312245124425245504","w",2,1,1],["5143320310622334530524401144","w",2,1,1],["411343252446144522062261155501","w",2,1,1],["255434353354452140654122233","w",2,1,1],["333453235563556210241446624","w",2,1,1],["25534343302213201311","w",2,1,1],["44432542635544332531111263","w",2,1,1],["1105323243422411455","w",2,1,1],["41142135314352431223315562000","w",2,1,1],["6443521135232422305354321","w",2,1,1],["253223414020130103353122","w",2,1,1],["0412426424413302335433","w",2,1,1],["3346634335621544242241","w",2,1,1],["21632345421244442335255","w",2,1,1],["244434103662421133660","w",2,1,1],["2224134412603333443","w",2,1,1],["53433520342002223324","w",2,1,1],["326333133502210125226556","w",2,1,1],["454516443231200253341463123","w",2,1,1],["464223033462034100355555232","w",2,1,1],["3334355255623351500","w",2,1,1],["54334041363421411351","w",3,1,1],["36302451041253344524","w",3,1,1],["34535526232233","w",2,1,1],["12421541333223354446420311","w",3,1,1],["56322003153341222133655","w",3,1,1],["5443521142244214330","w",3,1,1],["5344324215534554432533","w",3,1,1],["5432234342113324","w",2,1,1],["51306406633453","w",2,1,1],["3352356423334441222425555410","w",3,1,1],["323133412023326545542","w",3,1,1],["436454304353334122","w",2,1,1],["612245504622343433644635550562","w",3,1,1],["503246234426323214416","w",3,1,1],["6643444431232132126224","w",3,1,1],["425436313334535522","w",2,1,1],["4333314204214355102140316","w",3,1,1],["366242422353611225","w",2,1,1],["42351346314410534","w",2,1,1],["46350643214436636023324","w",3,1,1],["64524135005133442302411524","w",3,1,1],["452231021334534222310","w",3,1,1],["53454344451420355316","w",3,1,1],["533222550321444052","w",2,1,1],["1451124136316543443531","w",3,1,1],["3241233522634312","w",2,1,1],["3405622302223244410034","w",3,1,1],["335221464112323223444354","w",3,1,1],["33453621252265531205","w",3,1,1],["22432243155055","w",2,1,1],["23211263342245363354","w",3,1,1],["4323633446412344","w",2,1,1],["0312654435223310445","w",3,1,1],["4254211303214233124","w",3,1,1],["344232606332234144124026","w",3,1,1],["12113214342205330","w",3,1,1],["303443524544341151652310130051","w",2,2,1],["336136124514541135550","w",2,2,1],["431464446402326632213311125","w",4,1,1],["4453262522421411442163","w",2,2,1],["113035536111142246432","w",4,1,1],["2324325451625531630302250053","w",2,2,1],["424231442333251122331155144","w",4,1,1],["3354362434434430","w",3,1,1],["21333433062240444","w",3,1,1],["3341332543655155","w",3,1,1],["1213112544253422210050","w",2,2,1],["532135144214234365344222366056","w",4,1,1],["515364214545440116","w",3,1,1],["321464144364411331030366656","w",2,2,1],["32564332064303603","w",3,1,1],["425436342342402264363312","w",2,2,1],["544142320464122452160","w",2,2,1],["522404431463456241511","w",4,1,1],["332145300151152136335122442062","w",2,2,1],["3515104242553331","w",3,1,1],["43315336212232220","w",3,1,1],["15002361336233663214","w",2,2,1],["350321342233445321","w",3,1,1],["333553133542104044400204505","w",4,1,1],["5250431323332446553544645116","w",2,2,1],["402560600320444241133433","w",4,1,1],["232514652202011400112140504","w",2,2,1],["215421335240025522411","w",2,2,1],["54652413632122","w",3,1,1],["13413022035564341343","w",2,2,1],["23314215125611240243432","w",2,2,1],["65455423331154344","w",3,1,1],["43431066214433113341415","w",2,2,1],["324426052445222460413555050","w",2,2,1],["11216312332441662443","w",4,1,1],["3333310255241311261152","w",2,2,1],["33230104440026344","w",3,1,1],["4352642421002232430","w",4,1,1],["213544555444304","w",3,1,1],["1305334243334412244","w",4,1,1],["4544334021443563531152553","w",2,2,1],["52324610343343","w",3,1,2],["123254203421330","w",3,1,2],["122431155421225363","w",3,1,2],["412542442364016411222","w",2,2,2],["434626441343323045","w",3,1,2],["202231144342335223355654","w",2,2,2],["433534332235122641665521","w",4,1,2],["3360145553335232464","w",4,1,2],["23305304460551360021543022552","w",2,2,2],["3223615422331302","w",3,1,2],["221515241121036224344","w",4,1,2],["5054333441554544632","w",2,2,2],["1635025233344621213451136614","w",2,2,2],["4135414445124631","w",4,1,2],["1014513332534144551443","w",5,1,2],["34234553103252","w",4,1,2],["3441423433634321620","w",3,2,2],["424255443643231431200133","w",3,2,2],["3325355221635335201","w",3,2,2],["431233644224425","w",4,1,2],["5414134323314443","w",4,1,2],["665256245531021660344112522","w",3,2,2],["612253521155231","w",4,1,2],["550532545522643","w",2,2,2],["2114216515321043234332","w",3,2,2],["1522226441523025","w",4,1,2],["52245311044255535112","w",3,2,2],["351642552333316462022153661121","w",3,2,2],["32534634223255422606656","w",3,2,2],["122630525554021343422401133431","w",3,2,2],["3333242545011461355","w",3,2,2],["343342556523324623042","w",3,2,2],["114101113243354424","w",4,1,2],["255662442424452231164","w",5,1,2],["254053522402145520154211166","w",3,2,2],["136311402225433550532536","w",3,2,2],["23332501223133225","w",2,2,2],["35134254265155254322","w",3,2,2],["4442631156014231122","w",5,1,2],["045135442554442253322","w",3,2,2],["331330542045021","w",4,1,2],["01436222421314114424256","w",3,2,2],["36103233422222540","w",4,1,2],["14125354416112","w",4,1,2],["43422344164243351252215316","w",3,2,2],["441023232235442624110","w",4,2,2],["1216323364332042310141122","w",4,2,2],["43215533523231532","w",5,1,2],["22366014664323633253561120124","w",4,2,2],["343433423352145","w",3,2,2],["44225324225524443","w",5,1,2],["131345442433565030244","w",6,1,2],["42325652215513132030","w",6,1,2],["336645324624531433266122","w",4,2,2],["45542300253113","w",3,2,2],["310653243313214356","w",3,2,2],["26341024441551222421","w",4,2,2],["244614302522651311516621562455","w",4,2,2],["3332130422634530442","w",4,2,2],["10523434232442442631","w",6,1,2],["33453153423231","w",3,2,2],["2235362341332210623654115","w",4,2,2],["3263543124256345224024114036","w",4,2,2],["4130354525542122110414452336","w",4,2,2],["42440623434331","w",5,1,2],["422424134633425352","w",3,2,2],["1413555156435504433214431310","w",4,2,2],["212514334411223","w",3,2,2],["4650324236446315","w",3,2,2],["14413433201505063","w",5,1,2],["553204443433620634432222616556","w",4,2,2],["0354412354223232214","w",4,2,2],["1352132044533135","w",5,1,2],["564101325340243433","w",3,2,2],["1502252433443422312","w",4,2,2],["24313145332553011","w",5,1,2],["432243444241322233300655555511","w",4,2,2],["54155200433140033244","w",6,1,2],["25104313323454520332244265614","w",4,2,2],["143661115245351552","w",3,2,2],["32324320333525664622566014","w",6,1,2],["23204332321453","w",3,2,2],["35246433352443","w",3,2,2],["345313302446200352345522","w",4,2,2],["3352343604233441","w",5,1,2],["1144443212322501","w",5,1,2],["33561133020632","w",3,2,2],["323505220260333324442446","w",4,2,2],["22663435431033352","w",3,2,2],["55460632340250","w",3,2,2],["34432143112411","w",3,2,2],["30322433556332244424246","w",6,1,2],["22233343322452403660","w",4,2,2],["123242253623653336661551244456","w",4,2,2],["14344112232322123443364","w",4,2,2],["325331232052353","w",5,1,2],["21325425444550","w",3,2,2],["150545522242241211","w",3,2,2],["316440114103634456","w",3,2,2],["5124535544234333","w",3,2,2],["51321212241124035","w",3,2,3],["5341532432124426234520","w",6,1,3],["444343445331330110","w",3,2,3],["410036333425330115204655","w",5,2,3],["34313315433122","w",6,1,3],["331064131103351043144245","w",3,3,3],["36343341412433511445555501100","w",3,3,3],["54123502003041","w",4,2,3],["421505425434453152231230","w",7,1,3],["611355255423146122","w",4,2,3],["3545311332133426455115146","w",3,3,3],["566202232504113444225343","w",5,2,3],["324312431220652","w",4,2,3],["123505524223410","w",4,2,3],["43534330445662104","w",4,2,3],["044232122236446346553365234","w",5,2,3],["146316433004234211204","w",7,1,3],["4313412536151433244354112260","w",5,2,3],["2443023132522253","w",4,2,3],["3062542354344133","w",6,1,3],["130433265134153","w",4,2,3],["53234425221542","w",4,2,3],["51352434335205324111","w",5,2,3],["12623430554116545341225542330","w",5,2,3],["541302525544303144224525331032","w",3,3,3],["21445304052551223340352","w",5,2,3],["225243331532253314455","w",5,2,3],["4435344346313225","w",4,2,3],["4251251406153550563114","w",3,3,3],["4431144265232445623323","w",5,2,3],["255253434336441243155","w",5,2,3],["66062231542162332554","w",5,2,3],["4232214356112322","w",4,2,3],["33133134345442241212116224","w",5,2,3],["234036033314122362504","w",3,3,3],["645132625134411","w",4,2,3],["33421413651101105534544433550","w",3,3,3],["204545524431650","w",4,2,3],["6243210342343523302","w",5,2,3],["53321104326133252415563","w",5,2,3],["2314624353326645","w",4,2,3],["45203154010325442231135","w",5,2,3],["423313433244054402235220555665","w",3,3,3],["21213433511133356612250255265","w",3,3,3],["14344461353320331501550415145","w",3,3,3],["2342124125446332243533415","w",3,3,3],["106354164452113264011544","w",3,3,3],["45233323454434322422066066660","w",3,3,3],["53343312153134012015444","w",7,1,3],["3632022433033424455612","w",5,2,3],["323335335424644044","w",4,2,3],["13411142622334433135462422156","w",3,3,3],["6215151143261556","w",4,2,3],["3342336552535522442652144","w",5,2,3],["1643334323324414406221112612","w",3,3,3],["4442641035442536533332216521","w",5,2,3],["3322246633554254245331552","w",5,2,3],["222345443342165656603553143411","d",6,2,3],["53423524134122633345","w",4,3,3],["255256134534354254432101411032","w",4,3,3],["42104644332441323302","w",6,2,3],["31352444333560355212422441","w",6,2,3],["12332144422520","w",5,2,3],["055343443445145663330521","w",4,3,3],["516565552134153322661133","w",6,2,3],["12465345034416443555211333","w",4,3,3],["4645634424532122354211562310","d",7,2,3],["1433360255054023443","w",4,3,3],["40323533140224156033055225","w",4,3,3],["52035263252335224335566000","w",4,3,3],["2223346623602243441634514136","w",4,3,3],["13344314555365344041301151500","w",4,3,3],["22242450223153103443550151","w",4,3,3],["01246551262245","w",5,2,3],["2114243212544311342235331045","w",4,3,3],["61424303543336342440651555","w",4,3,3],["234545355431513312124221","w",6,2,3],["6154213353551533442122","w",6,2,3],["4332132132334412221064644600","w",4,3,3],["406441405322543633143301022600","w",4,3,3],["01523146343344424362226216316","w",4,3,3],["4423255322355634635445034220","w",4,3,3],["1522431330433634544116","w",4,3,3],["543464400421331212","w",3,3,3],["24353610623332122632","w",4,3,3],["42344123234434101256","w",4,3,3],["223434332442234265013604","w",6,2,3],["423256322224334330454451155115","w",4,3,3],["51142422244123445513332355","w",6,2,3],["245313233132522326","w",3,3,3],["32210542611435262426","w",6,2,3],["541324344332216234432","w",6,2,3],["434325442640413353321016566526","w",4,3,3],["512333452030412260025","w",4,3,3],["4313101146621332036","w",6,2,3],["121303336453525532244552211444","w",4,3,3],["333361545411213355522446","w",4,3,3],["33342355235351221215502","w",4,3,3],["5534244632333210122446432","w",6,2,3],["64352310424324433013","w",4,3,3],["54441361323233315644150141655","w",4,3,4],["5425542355344254","w",3,3,4],["2351541255243322","w",5,2,4],["2432442410104342","w",3,3,4],["33332334212216","w",5,2,4],["5356241330351362413","w",6,2,4],["224360112433534232","w",5,2,4],["232342350512513323102110","w",4,3,4],["32306345024222","w",3,3,4],["13023040442143234000343622266","w",4,3,4],["3425454401332122411326","w",6,2,4],["635130216023224311200334152156","d",6,3,4],["234234443205435","w",6,2,4],["55423661241422","w",6,2,4],["43243324444532230362255556606","w",5,3,4],["303312225234343650","w",4,3,4],["5142363233555523243","w",5,3,4],["612653414334020435224210331166","w",5,3,4],["4644136332424322343","w",7,2,4],["3534432352332166111","w",5,3,4],["1331431415020436435","w",5,3,4],["1222116412522634153341","w",7,2,4],["32232503354246343002","w",5,3,4],["0340133313315245","w",4,3,4],["4334442234234513322626066","w",5,3,4],["51441314430333","w",4,3,4],["411313342504336440431166221622","d",6,3,4],["413256654562445221425246511601","w",5,3,4],["2524225422456531616654","w",7,2,4],["4615132355333223441142516454","w",5,3,4],["32523033464335441","w",4,3,4],["3120453033443362400122566225","w",5,3,4],["464335151022554443545632336","w",5,3,4],["256350143233645124435553442266","w",5,3,4],["135401451332013316443656644","w",5,3,4],["203314433552463","w",4,3,4],["534533423105532154223","w",5,3,4],["4213201333332651520","w",7,2,4],["5203122224556235463553344034","w",5,3,4],["4313401463333624514646655","w",5,3,4],["2233645451144416224553611","w",7,2,4],["10453204133360","w",4,3,4],["432223522452633430","w",4,3,4],["2421224424563323553130","w",5,3,4],["5636123330122262235443055115","w",5,3,4],["4226016433312443224243","w",5,3,4],["24225222453410550443033546","w",5,3,4],["633441214333142455222255364","w",5,3,4],["5313402244533525442202305","w",5,3,4],["43345533441124411331551","w",5,3,4],["24014533454433","w",6,2,4],["4132342356621521425321","w",7,2,4],["21414344211236122441233","w",5,3,4],["334224345632021443322565560100","d",6,3,4],["4240241622005250","w",4,3,4],["333452261034023344446505221110","d",6,3,4],["155245333142345321366004","w",7,2,4],["5413264343324412","w",6,2,4],["433543643533440554125","w",7,2,4],["213334212202311","w",6,2,4],["024553506134233455","w",6,2,4],["36341332561220432153426001441","d",7,3,4],["3544433333121642552154425225","d",7,3,4],["32333634441621224442635525155","d",7,3,4],["1111141564654660233333442222","d",7,3,4],["13433423112544332212046","w",8,2,4],["13535115244333","w",5,3,4],["24232222411311433011554463","d",8,3,4],["64113145511213","w",5,3,4],["54423445203223563511112243","d",8,3,4],["424544311324564161153","w",8,2,4],["35416244331244304666361531","d",8,3,4],["42135220543125505330022611","w",4,4,4],["42432344321425420562335305515","w",4,4,4],["03245644415335401334305","w",4,4,4],["154641531024635022655422433234","w",4,4,4],["40224334024362223543314","w",6,3,4],["541064232522330123335","w",8,2,4],["45244413042143","w",5,3,4],["2305211643543310546","w",6,3,4],["231463124511233045635566123212","w",6,3,4],["15302434130246113162230","w",8,2,4],["141243531153341331455446055","w",4,4,4],["2533206334344565530646","w",4,4,4],["243353324153102214441122","w",6,3,4],["11255344242245112","w",7,2,4],["3231222144564115636","w",8,2,4],["4232231242340100323341154046","w",6,3,4],["33113142652313535200256552211","w",4,4,4],["442112530354411605252004","w",6,3,4],["4332243233310161151465420","w",4,4,4],["323443502511453554446115","w",8,2,4],["314535013311341462412240355554","w",4,4,4],["452153212226563434633355244054","w",4,4,4],["42450523635453331435","w",8,2,4],["3222321330361055310612266","w",6,3,4],["24242213232651","w",5,3,4],["3416201311445361543144","w",6,3,4],["141156245213551324450","w",8,2,4],["21322154433233","w",5,3,4],["2355143341324244312113554","w",6,3,5],["44122511540330123443513326021","w",6,3,5],["4311323113132203420","w",4,4,5],["41325631553324","w",7,2,5],["2406435252362334551340446","w",8,2,5],["06416541204445411551332235","d",8,3,5],["2133346404421334212361461066","w",6,3,5],["3103144323352043442211221416","w",4,4,5],["646133243335144132555125546624","w",6,3,5],["3301303313542422222111","w",6,3,5],["3221644213642642","w",5,3,5],["2115334542344550","w",9,1,5],["123455243443513313","w",7,2,5],["24135443312453434","w",7,2,5],["33332201541322125325001161555","w",4,4,5],["030334206301445235222","w",8,2,5],["20525332552324535113321466","w",6,3,5],["35662331045453644552112","w",8,2,5],["345232331224510526134320016444","w",6,3,5],["05333341232135","w",5,3,5],["251463340534423301311422461000","d",6,4,5],["311333253204326450211612","d",9,3,5],["34442333442104223131161666","w",7,3,5],["245332424132242","w",8,2,5],["20432103112253345255323111645","d",7,4,5],["2115322510215463433522","w",7,3,5],["26032242655421424144555665166","w",5,4,5],["31351424215222002033","w",9,2,5],["0325446336550321323155005666","d",7,4,5],["2352545532122430111","w",9,2,5],["223553013343443621041054462","w",5,4,5],["1603212022334611333545","d",10,3,5],["2332355513256432345442506204","w",5,4,5],["2224003143110205202633335615","w",7,3,5],["23321425635246253463423","d",10,3,5],["24440431344512333032","w",7,3,5],["42222444241425166133303556633","d",7,4,5],["5345341413536643306500222224","d",7,4,5],["43303544124266255316022253553","d",7,4,5],["323335362132525512255661111","w",5,4,5],["434622616600531332363612244","w",5,4,5],["456421234224424352335331051501","w",5,4,5],["233634522223023355466505544414","w",5,4,5],["1552534264354452223325434101","w",5,4,5],["1056334232445011224553300443","d",7,4,5],["35313324012563504","w",6,3,5],["04541063452450200","w",6,3,5],["015414632534405533631443666561","w",5,4,5],["4243301351130510354431010","w",5,4,5],["364230532245254434","w",6,3,5],["2433333423222145551126445504","d",7,4,5],["5624243352013041342223","w",7,3,5],["3111255524340045023345542323","d",7,4,5],["4104525646223246635544221533","d",7,4,5],["43214011036535324412211233","w",5,4,5],["062225211342623533115336005","w",5,4,5],["43356231044313025004422420","w",7,3,5],["1534204415322223113325554454","d",7,4,5],["130225443524544433603355","w",5,4,5],["5355354551443443402213","w",5,4,5],["5403656346243412144","w",9,2,5],["3422426321443541","w",6,3,5],["35611223233032344062456602100","d",7,4,5],["33324615432356050253622025","w",5,4,5],["51224322204463354432331514","w",5,4,5],["43142642213334352224350455556","d",7,4,5],["44614235452360446635556333","w",7,3,5],["3202422544462334415553123111","w",5,4,5],["3244131133443365125125514225","d",7,4,5],["435332325224240115544","w",7,3,5],["4302521344343633644","w",9,2,5],["43452254353233142223505541","w",5,4,5],["1412422066035535322301005452","w",7,3,5],["531125451005550614004423633443","w",5,4,5],["2035313363663000221121","d",10,3,5],["430114441122410332361553345522","w",5,4,5],["312645213062224502","w",4,4,5],["3264154414324224231132","w",5,4,5],["050623434334263112120031022101","w",5,4,5],["12425345322344443025","w",7,3,5],["52202522231033543441613404634","d",7,4,5],["255232244333441015325111325","d",8,4,5],["42302356353543345541111446","d",8,4,5],["60433211452523114432133124","d",8,4,5],["54435213233246143114364522","d",8,4,5],["24226424463201513312","d",11,3,5],["24154241304410331433355522","w",6,4,5],["214002424401002242","w",7,3,5],["26355341223233463","w",9,2,5],["42244436412322243333005655111","w",6,4,5],["343441546113650535536636622511","d",6,5,5],["562260234436633022531341240611","d",6,5,5],["24033651003433530441","w",6,4,5],["2441422161153412426333134236","w",6,4,5],["6252344222333432413","w",8,3,5],["36521632133302224511105132","w",6,4,5],["216213644152531432234","w",8,3,5],["345332003233262452456446426","w",6,4,5],["3645212455343340226443623","w",6,4,5],["6222223234543316334411001441","w",6,4,5],["043211442665351413344253663","w",6,4,6],["03154140633144133150354221042","w",6,4,6],["215465162410544422433063","d",9,4,6],["32353323354465522651","w",8,3,6],["31042132553304","w",5,4,6],["424256444226304221156601","w",8,3,6],["1332302454104421434122","w",8,3,6],["2514306113114445320320322","d",9,4,6],["41433454502235330443","w",6,4,6],["223410232413224553311351","d",9,4,6],["354406326514406335563534","w",8,3,6],["123442236544425246251651","d",9,4,6],["0421340246431432432556311025","w",6,4,6],["2155155364454333531101346410","w",6,4,6],["561005345303004435234235","d",9,4,6],["2350512602311155533061532","d",9,4,6],["43344233432105244232266","w",6,4,6],["0642166465222001525423331","d",9,4,6],["101243111036360443540661222","w",8,3,6],["2031543124525543365435663","d",9,4,6],["533524323334244211","w",9,2,6],["36444225343312241423112100516","w",6,4,6],["43206231205246","w",5,4,6],["146420144332321121623344","d",9,4,6],["311222434156321544","w",5,4,6],["413331332506444113255622002266","w",6,4,6],["6005342503462553226140513","d",9,4,6],["2312314302234644453","w",6,4,6],["1144323425232225344","w",6,4,6],["502643424455420226","w",5,4,6],["603354344453433","w",9,2,6],["15215462302434432422534","d",10,4,6],["0444522311461533344331","d",10,4,6],["2144124435552253316314","d",10,4,6],["0425036623633336451100","d",10,4,6],["25452353155622422330303101446","d",7,5,6],["4256502135342310322423111300","d",7,5,6],["32554631253331520256311511066","d",7,5,6],["32343332522454413505121011120","d",7,5,6],["4216543112311226630124","d",10,4,6],["3262052636543356635535444416","d",7,5,6],["4422253113513013454434","d",10,4,6],["5134534445435332641226632202","d",7,5,6],["2201145151323523555112233","w",5,5,6],["63645012434335226614264112423","w",7,4,6],["40225340441533555442322325","d",8,5,6],["34513410335530544455","w",9,3,6],["55342264333351631442110125164","w",7,4,6],["44421301216261143326","d",11,4,6],["406135426413324226633","d",11,4,6],["34033232204223265535404440065","w",5,5,6],["522544534532521113243425463","w",5,5,6],["504322025331241304553100144","w",7,4,6],["235053122332330425520516000116","w",5,5,6],["43353332325405","w",10,2,6],["341441331243442112066522205","d",8,5,6],["12132344114234442223331515555","w",5,5,6],["315445662162422644333","d",11,4,6],["5332351565540252240110","w",7,4,6],["34343321144332454122221656116","w",5,5,6],["2444331053353454463","w",9,3,6],["32153340422024122656","d",11,4,6],["255255326114065301130025","w",7,4,6],["3420343322330246544224056","w",5,5,6],["445316340440211114233","d",11,4,6],["123335425536221022110044510","d",8,5,6],["1243143404461120","w",6,4,6],["05312212452344043233503214466","w",5,5,6],["5155351124244311155","w",9,3,6],["30245236333044564665354422155","w",7,4,6],["31432536221402441223113344","d",8,5,6],["54323245631224542111344310132","w",5,5,6],["463521343332544514","w",10,2,6],["3513424130333424125440001","w",7,4,6],["2335552152126515113223366","w",7,4,6],["21415353211455221","w",10,2,6],["52231633555312623223565116166","w",5,5,6],["5250333330322645426455","w",9,3,6],["24243054420414552265255116116","w",5,5,6],["21514302342052552065112435","d",8,5,6],["33244301011231244266265300","w",7,4,6],["446342323102221103261413","w",7,4,6],["33513534335442222545221","w",5,5,6],["34142024421561124142215565565","w",5,5,6],["245244554653360531502204232","w",5,5,6],["213245513423225442031144033116","w",5,5,6],["201362144436232544354203555","w",7,4,6],["24524136222545355344","d",11,4,6],["1231430023133365442546422264","w",5,5,6],["243310223242231356444306406","w",5,5,6],["1334365314534525505","w",9,3,6],["524626241141311664335322","d",9,5,6],["256234532310251153324231","d",9,5,6],["401123144123433113522244","d",9,5,6],["0165623331223335066554211","d",9,5,6],["2263321431211302540132400","d",9,5,6],["2522622145433110445555411","d",9,5,6],["4434465243315215522345311","d",9,5,6],["054125322133113552444564432523","d",6,6,6],["544334602025224362356611231664","d",6,6,6],["241340344201521413322330","d",9,5,7],["3514334004153053225211322","d",9,5,7],["234422423224440350513633","d",9,5,7],["562552345434416333225521","d",9,5,7],["5514544552465333322424010","d",9,5,7],["234344313222102344410211","d",9,5,7],["4353433644402435131566112210","d",7,6,7],["41354423222342333046411126116","d",7,6,7],["3233133536414224564211256","w",8,4,7],["346502124454055222206336510344","w",6,5,7],["442364224436423133","w",11,2,7],["315402531543266241143","w",8,4,7],["304312320032241332444556","w",8,4,7],["352341363140446205655312436604","w",6,5,7],["453531330462221034435601422255","w",6,5,7],["02444433245643311236566","d",10,5,7],["40442323332214344311152560162","w",6,5,7],["4513144344412153362533511","w",6,5,7],["1152326424344252331335","w",8,4,7],["32325146131463332150551120","w",6,5,7],["644563264422445315513302335225","w",6,5,7],["444353045415461511311265566","w",6,5,7],["2353244622102455340442533355","w",6,5,7],["24350113413530335445456622125","d",7,6,7],["4333154461311562115","w",8,4,7],["2143512522523311443330","d",10,5,7],["531516553211223336166","w",8,4,7],["0121331333452453641654411556","d",7,6,7],["02516433523644146554433","d",10,5,7],["36133223345364444225422","d",10,5,7],["34231054312232336112256","d",10,5,7],["2334113313243200224446521","w",6,5,7],["23211154221625235330","w",10,3,7],["3504015315531036243","w",8,4,7],["0532350332304322402411","w",6,5,7],["01321525414344331","w",9,3,7],["15243013115225141325225","d",10,5,7],["6242220533345331114544462","w",8,4,7],["3332112550325233412552656","w",6,5,7],["45344362342560424553330","w",8,4,7],["11310232542336523455623112","w",8,4,7],["1255313346551133154635","d",10,5,7],["5352001322006335001","w",8,4,7],["2332025522332501603344455064","w",6,5,7],["115132334622031525323251155446","w",6,5,7],["302414234341551554453531221","w",6,5,7],["4316305544426123312114432213","d",7,6,7],["0550554121531235344206112213","w",6,5,7],["31540266412435244312423350511","d",7,6,7],["5353365536420323121162022","w",6,5,7],["3255306433226342252","w",8,4,7],["4310324133314455553445001116","w",6,5,7],["352111025436462033245355113","w",6,5,7],["135051013436334630551146615","w",6,5,7],["2411303252244445551121","d",10,5,7],["336354314635435455544112212266","w",6,5,7],["332124432221533324441114","w",6,5,7],["364430126321023250104554223","d",8,6,7],["146554132253244233244611323","d",8,6,7],["22203334612302451451551112","d",8,6,7],["426342335100211101144030420","d",8,6,7],["331264254434022541011125504","d",8,6,7],["241421301032224264141143333","d",8,6,7],["435430656122324224334","d",11,5,7],["42653631246400404613","d",11,5,7],["13203113243565224331","d",11,5,7],["43234144442256633355632221","d",8,6,7],["30342052433442422614","d",11,5,7],["614145052554651332323331422","d",8,6,7],["631304362334231552611","d",11,5,7],["545430203444333312254","d",11,5,7],["341664531232533445532","d",11,5,7],["261403512203523042211","d",11,5,7],["35246243453325513311444551","d",8,6,7],["223110131145524636641432224","d",8,6,7],["354521324153244446322","d",11,5,7],["342431461611132662232","d",11,5,7],["22235442434443351510","d",11,5,7],["5103443251111035634331","w",9,4,7],["504226622313122","w",10,3,7],["5461511533333231504514065","d",9,6,7],["1535155420116451023445","w",7,5,7],["44662341325212256","w",8,4,7],["2530234122334154","w",6,5,7],["343244436266434336266111","d",9,6,7],["24335410452022533406630","w",7,5,7],["455215143455344233111540330","w",7,5,7],["435203564403311641","w",10,3,7],["1512552223432112","w",10,3,7],["43352343325421426634411150000","w",7,5,7],["55001341423544551625032141363","w",7,5,7],["62112562223566321334311344541","w",7,5,7],["355235332552562332441211111","w",7,5,7],["165531420230422353444433","w",7,5,7],["4443232223324535321144550","w",7,5,7],["053346211612334232245211","w",7,5,7],["5656332424105513602230013","w",7,5,7],["22243123624124","w",10,3,7],["154423035332122235464544525","w",7,5,7],["44145331021443301522521123","w",7,5,7],["1352202522431411433663003","w",7,5,8],["245532016433333111202101225","w",7,5,8],["304412334243312411341256052","w",7,5,8],["33530246224544224463306","w",9,4,8],["522032464536441123335224","d",9,6,8],["23413424502223325106","w",9,4,8],["36423333630452104504414112202","w",7,5,8],["262032202314044663323","w",7,5,8],["3460035233544665055642253","w",7,5,8],["15246403333440131122214555416","w",7,5,8],["4444333221232230346504111","d",9,6,8],["24444515302551332235452304132","w",7,5,8],["4243442103550232412433113","w",7,5,8],["3143031246442132332421114255","w",7,5,8],["534433633206232514105220","w",7,5,8],["1235520542245053134330112","w",7,5,8],["6352113223363534014214124152","w",7,5,8],["45233065042554644234113326622","w",7,5,8],["4323133551262241342423544110","w",7,5,8],["13232133141332046","w",10,3,8],["54243333316354452422214","d",10,6,8],["03234115264035325233622","d",10,6,8],["31124124653215543333464","d",10,6,8],["34413411334422601533141056222","d",7,7,8],["3022014520436403444231","d",10,6,8],["44324432431456356632213","d",10,6,8],["2143435144254043322332","d",10,6,8],["3233112442333412415554","d",10,6,8],["4230141456516333355342","d",10,6,8],["41524563023504315043154","d",10,6,8],["31065111423326632522301162344","d",7,7,8],["21133542234624404356456","d",10,6,8],["1534551061135343343454452222","d",7,7,8],["15421542522202356344115","d",10,6,8],["33604534214443242233111","d",10,6,8],["35144461333520212212334","d",10,6,8],["33254125533345524405","d",11,6,8],["4135344343543213461201","w",8,5,8],["6341253135211233020","w",8,5,8],["230131302322454525546","d",11,6,8],["33215441553452221523324","w",8,5,8],["33341362341350224464","w",10,4,8],["231325452244133053113565442","w",8,5,8],["143225110243143412105443362320","w",6,6,8],["63643054321533153252252250066","w",6,6,8],["224224224545446053356","d",11,6,8],["220322323254113306513005","w",8,5,8],["111334145114423223525523535","d",8,7,8],["240654244133143241135601001335","w",6,6,8],["22433315256556","w",11,3,8],["413442224244022110563","d",11,6,8],["322503142253423131144325515","w",8,5,8],["42535424423103555033","d",11,6,8],["031553246530564325","w",9,4,8],["44353241211233032562","w",8,5,8],["255354631331335544124622544","w",6,6,8],["532343350633642","w",11,3,8],["54234126431244453225236033","w",8,5,8],["22534144432123322003","d",11,6,8],["44343233443321421566121122001","w",6,6,8],["20442253215042152545544006","w",8,5,8],["463255332154314523326411112","w",8,5,8],["422545444452121225663350533","d",8,7,8],["341352332224260130553","w",8,5,8],["532412536535335653444","w",8,5,8],["245364035440210","w",7,5,8],["32204632542233211011345444311","w",6,6,8],["4143532223313442262111134466","w",6,6,8],["352651035543501540","w",9,4,8],["435345533211113322445511440","w",8,5,8],["515226263346655364433","w",10,4,8],["63433313321252245211","d",11,6,8],["033262435321314611166442","w",8,5,8],["55231613401103324334104","w",8,5,8],["62513415334255153030600221235","w",6,6,8],["23325463254545514403","d",11,6,8],["33331431200140122254","d",11,6,8],["2353643235435034545522144212","w",6,6,8],["63421413353114116","w",9,4,8],["03153152414221141523343442320","w",6,6,8],["045446311563501311","w",9,4,8],["223364432654464556601","d",11,6,8],["442135246334443151111223635","w",8,5,8],["24124130230250633322","d",11,6,8],["324113400356354422532010","d",9,7,8],["3334353365224210442224455","d",9,7,8],["4344232246313543136220241","d",9,7,8],["3034024332664344435561011","d",9,7,8],["5443303443545534355122220","d",9,7,8],["335314341542233665022114","d",9,7,8],["1141153242122214642046","w",9,5,8],["5243555624053336","w",10,4,8],["532636143360546532544","w",9,5,8],["343330324265344","w",10,4,8],["45254126123323165144423","d",10,7,8],["4453353243120223324144","w",9,5,8],["4451234443212213325633","d",10,7,8],["11431101231422225244665","w",9,5,8],["53541311011334644155255463","w",7,6,8],["54222023343533035445225464566","w",7,6,8],["312354046054442","w",8,5,9],["13633224536242","w",12,3,9],["32344413213433644121161","d",10,7,9],["45230123522622644101141633435","w",7,6,9],["6221524301123354045540","d",10,7,9],["324344414531245305551262","w",7,6,9],["3621615422334562564534311","w",9,5,9],["45150414232245512452462560","w",7,6,9],["40253153461330140156204334554","w",7,6,9],["44112314235334416656553","w",7,6,9],["315246135124313335","w",6,6,9],["514563352223312","w",8,5,9],["34204453412422432255313305511","w",7,6,9],["21222321411132045436544","w",9,5,9],["52114452215551166523333","w",9,5,9],["323533531543241161","w",8,5,9],["34324023403444551113315","d",10,7,9],["42332434235652024111313555","w",7,6,9],["4426056351235333550312251","w",9,5,9],["31233410322354544402234155021","w",7,6,9],["343465450341443120033601116","w",7,6,9],["66231345552335123553","w",7,6,9],["5244023651222311201416","w",9,5,9],["24044334456403133321105655","w",7,6,9],["4361543555162602","w",10,4,9],["00454244244115266102201","d",10,7,9],["11233344113545334104416","w",9,5,9],["0342324352223436155","w",9,5,9],["52463424233352332624406","w",9,5,9],["524442156332263233","w",10,4,9],["042221350563442003423143550","w",7,6,9],["13226511335131134","w",8,5,9],["24310212144534334122542","d",10,7,9],["5213434622604423323540","w",9,5,9],["56521432553223463524424","d",10,7,9],["412642350412422032335644","w",9,5,9],["2101634414532336505553","d",10,7,9],["534240153454314405332","d",11,7,9],["443113153333242242542","d",11,7,9],["22330121011254401220","d",11,7,9],["663245344521133412235","d",11,7,9],["23162322245253354401","d",11,7,9],["403243444413012533361125521","d",8,8,9],["66142640466324013246","d",11,7,9],["355336634231634211022","d",11,7,9],["620156432234246441243","d",11,7,9],["155044156233215416344","d",11,7,9],["4414323143354316351","w",8,6,9],["1645233513112400422255","w",10,5,9],["226123232211451454454","w",10,5,9],["1623213453133312064542","w",8,6,9],["204324034210343343224125","w",8,6,9],["150053155343313325162205","w",8,6,9],["46446351432114313353411","w",8,6,9],["53303533443624","w",11,4,9],["3221333223316462205","w",8,6,9],["332421433122223413560541656","w",8,6,9],["13353244034324321011224","w",8,6,9],["3524335262331056213","w",8,6,9],["0200144451544533563261","w",10,5,9],["2525223121036633544402345","d",9,8,9],["02336134636633122240525","w",10,5,9],["113342232536423231441456456","w",8,6,9],["56225234550122","w",11,4,9],["3122355543533231052","w",8,6,9],["341335535620431064554211200","w",8,6,9],["32231336234401004322256","w",8,6,9],["3502332024453354355622112","d",9,8,9],["534236243554331443422125601","w",8,6,9],["44443403321403332","w",11,4,9],["5353312320142225332546","d",10,8,9],["25322233012231336445111","d",10,8,9],["044545444012363213322","d",11,8,9],["22342224344152331304431561115","w",7,7,9],["3232522533153205515","w",11,5,9],["30523023351246056110","d",11,8,9],["02235232330411546313","w",9,6,9],["363113134224433121226214445","w",7,7,9],["34252443013403320030","w",9,6,9],["5255125224045331423","w",11,5,9],["113332011203535222352","w",9,6,9],["344222431424533130411","d",11,8,9],["455212151154365646631","d",11,8,9],["323441045342305105254","d",11,8,9],["6401452354112341222233443113","w",7,7,9],["44455316330145521","w",10,5,9],["13023456252301453332","d",11,8,9],["3223244022124353306131","w",9,6,9],["13340253645355453320462","w",9,6,9],["425426431363353411301624","w",9,6,9],["33533033242264456","w",10,5,9],["43622233252245443653034655115","w",7,7,9],["42044124415360211342","d",11,8,9],["11364232435535235222","d",11,8,9],["14422256311235141152233440453","w",7,7,9],["215555263452431335424436304","w",7,7,9],["3432133033526225024","w",9,6,9],["423265522032333463442500","w",9,6,9],["63524363310315103046","d",11,8,9],["3233614523143221434212141","w",9,6,9],["456135645123233111315355444","w",7,7,10],["622221014115332","w",10,5,10],["45542363403343440","w",10,5,10],["34244210431202223445533501131","w",7,7,10],["24325334526112244531113321640","w",7,7,10],["0232352243443545563422450","d",9,9,10],["1212345553454544234103353","d",9,9,10],["4223543553535502300121","w",10,6,10],["202243510224421336040035611","w",8,7,10],["4020014515505411602","w",10,6,10],["621363045524433366553441121","w",8,7,10],["254453414421224525206556","w",8,7,10],["43005345314441","w",11,5,10],["553304214321655336224520511","w",8,7,10],["33335164403362244122411","w",10,6,10],["23435115550331350522001444","w",8,7,10],["332322325432216064","w",7,7,10],["420522232425463443531","w",10,6,10],["11264342361334","w",11,5,10],["534244331440522345255","w",8,7,10],["423533443325625","w",13,4,10],["134124532236323351651","w",10,6,10],["41343433460325501322252","d",10,9,10],["433203312144440355222300455","w",8,7,10],["333243243001362416455046646","w",8,7,10],["444125323343365044163","w",10,6,10],["2365603466325454441133423","w",8,7,10],["264552042031223331052","w",10,6,10],["20044041156154225","w",11,5,10],["3145420244401333522462233","w",8,7,10],["653105425143134421203","d",11,9,10],["513404122245303325025","d",11,9,10],["226032143321331241362","w",9,7,10],["1513633422201151232253444","w",9,7,10],["23455353335524464350611","w",9,7,10],["3443411164334224","w",10,6,10],["04354134113346563443225","w",9,7,10],["5445523430336334","w",10,6,10],["103524530403421332211","w",11,6,10],["234421543442336406103321","w",9,7,10],["36353321533121120155","w",9,7,10],["413312234443312223","w",11,6,10],["0434412103225431134","w",10,7,10],["4443454402231333122","w",10,7,10],["40113222245622333413411","w",10,7,10],["140623543501126343442","w",10,7,10],["5210432433363535415242252","w",8,8,10],["55332435102401225","w",11,6,10],["1132433423656203","w",9,7,10],["4244432443610336666021051","w",8,8,10],["412641234441121220143","w",10,7,10],["3233633645231614466462245","w",8,8,10],["33322232153344022","w",11,6,10],["3415134234531131","w",11,6,10],["23544533415521605054","d",11,10,10],["0441432234334202256425","w",8,8,10],["13045134044240","w",13,5,10],["333222434565340222","w",11,6,10],["554215361423625500513","w",11,7,10],["4203503331042465425536245","w",9,8,10],["3412043233434344111651122","w",9,8,10],["3213435632254360","w",10,7,10],["3043655223540114556066","w",9,8,10],["11322114313323226","w",10,7,10],["23331332442144442","w",12,6,10],["65132242116330461122312","w",9,8,10],["2536410426444132","w",12,6,10],["2353300253432236","w",12,6,10],["32213324146322332561445","w",9,8,10],["262443535333401","w",13,6,10],["523533122414455","w",11,7,10],["542100101333115513","w",9,8,10],["331454565520421","w",13,6,10],["3223656556314532","w",11,7,10],["051241410421113245","w",11,7,10],["24221454424421630620","w",10,8,10],["216134440352034630112","w",11,8,10],["322415613423223540634","w",11,8,10],["2434254435104223553343562","w",9,9,10],["04311333511346354","w",12,7,10],["4415054123123632132323112","w",9,9,10],["23312402334131110","w",12,7,10],["2463552004364355462211525","w",9,9,10],["312031334503304","w",13,7,10],["11353433023245","w",14,7,10],["53133411335622443","w",12,8,10],["15030153505562433523","w",11,9,10],["44402523226141440","w",12,8,10],["1021613414501231","w",13,8,10],["2533626422431032","w",13,8,10],["21124461353621","w",13,8,10],["341420565334421455202","w",11,10,10],["1233442365422334","w",13,9,10],["53214146131335442","w",13,9,10],["325334455453650","w",13,9,10],["4512542453423324350","w",12,10,10],["353133442222531","w",14,9,10],["15132221234544","w",14,10,10],["640650324523433","w",14,12,10],["25445136242256","w",14,12,10]],"starts":{"A":[["4031011146121544",9,6,0],["35233324525531154",4,3,0],["6434654111122213",3,5,0],["31333345444324622",2,6,0],["4311153234224433222",4,3,3],["302326143142304445",4,6,0],["34515003135546524544",3,4,0],["53302442633203340",5,6,0],["3262342224443333",4,6,0],["0215643323554243321",3,7,0],["13031465242244333",5,7,0],["33403221445635223344",4,4,1],["43332135405251255445",7,3,3],["054301632426511432",1,3,0],["2022026342211305455",5,6,0],["26263354105055",10,3,2],["23121233246124441131",5,3,0],["24443301623236154",3,3,0],["31425642445624466521",3,4,0],["132434014563536",6,6,0],["46343433363146612554",3,5,0],["043132331460344063",1,5,0],["42411424333312255246",4,3,0],["33050100544314564255",7,4,0],["26515543355441",2,4,0],["30454633565131305504",6,3,0],["24632340414433321234",3,4,0],["0222323365552530532",3,4,0],["2023334234344434102",5,4,1],["623320540353334",10,6,0],["3505333046424422",3,4,1],["233145334332522100",7,3,0],["2534325623303103",8,6,0],["333345212515510",5,7,0],["4204330236602323440",7,7,0],["4226331362213336210",5,5,1],["343125242233244264",5,6,0],["62343154260033",2,7,0],["31104234563320315244",2,6,0],["432515342334035",2,4,0],["05433035113334461004",4,3,0],["43413155643433",4,4,0],["1343322331222115",9,7,0],["22130532122646243",4,3,2],["61421635132642352552",5,6,1],["453321433444321120",3,5,2],["34304334344350041151",6,5,0],["12256234313303",6,6,0],["1514236122213433",7,6,1],["3154343344134246",5,5,0],["34362054544233",3,3,0],["432354553254433",5,3,0],["15532363345244",3,3,0],["141462552011122",4,6,0],["614534444253335313",3,5,1],["324126134315320553",5,4,0],["453143543563444",7,6,0],["3413432033223546442",2,6,0],["1351244236142324",3,4,2],["21044341133344003301",2,5,0],["11642424434602",2,3,1],["42146245433225255552",2,3,0],["0234303344320324",5,6,0],["231442221134112",4,6,0],["42235101064500",3,4,3],["2213324632234334126",8,4,0],["5330312443326422",3,6,0],["411416422532524335",4,6,1],["52454513045334603",2,3,0],["3214131131354533",6,5,0],["36135542662335544633",4,6,0],["43313203334412540",4,3,0],["144220312122463306",4,4,2],["243420625243512",10,3,0],["5123150053202221",3,5,0],["405440110643232334",8,3,0],["1163215333622521155",6,6,0],["3354314214536552",3,3,2],["3504123341302522",2,3,1],["643442646633450",4,7,0],["46154410235423344336",4,3,0],["361420302422532",5,6,1],["441332542303503",10,6,0],["54632346301243364422",3,7,0],["261362124225114",4,6,1],["3364442601432622440",8,3,0],["2303332462504221243",4,3,0],["33516433133512",3,3,0],["636252144014433346",4,6,0],["530113421222333255",3,7,0],["32241323313360",5,6,0],["55121054311001",4,4,0],["254422316564455150",4,6,0],["423303124221041",9,5,0],["454313562515525",4,3,1],["53234335440655431",4,7,0],["35062143113642",6,7,0],["634153233253123",10,5,0],["120422565164551",3,6,0],["155352405563440",5,3,4],["12425036422444",2,6,0],["1142365444562024",4,7,0],["46453403363664",5,7,0],["50030532135312114",5,7,0],["353224543360204514",2,5,0],["45061011544314350",4,7,0],["3362266441124544",2,6,0],["55514333653113455",3,5,0],["35014334451662201211",7,4,3],["334165253552444",3,4,1],["23343563355445146661",3,6,0],["14216043343453443",5,3,0],["23224352404424246",4,4,0],["33333431524560",7,6,0],["45643134044333322",6,3,0],["1323325341444322465",7,7,0],["413025424443332324",5,6,0],["3044653330452155000",2,7,0],["64313233654566",10,4,3],["51313554330525",4,5,1],["364210102543313244",4,5,0],["2235534146302254",3,4,2],["33522311643133122",5,5,0],["551026614361032",5,7,0],["4253111445532453334",4,7,0],["2233243141411331",2,6,0],["32223565255061444622",5,6,0],["012245343233663",4,3,2],["12432241134444223502",4,5,0],["55422345440034520",3,6,0],["1654316102233412",3,7,0],["32345513344345",9,4,3],["200356623115523133",8,6,0],["2621541452133631",5,5,1],["514341552445134",7,7,0],["34205635525133",5,6,0],["425536254552112244",4,6,0],["32163100263342",6,4,1],["30533364233245",4,3,0],["3114452432431464",4,5,1],["2222226354335310463",4,6,0],["433550202444030",6,5,1],["3442424423143223",2,6,0],["541304460443456",8,6,0],["445153443416130",5,5,0],["241613532432611010",4,5,1],["33333612064122234510",5,6,0],["22111325332041",5,5,2],["401211345622531033",2,3,0],["32611445232442",9,6,0],["36355644422224202544",6,3,0],["03530333104124253",6,6,0],["31041403516653433",6,7,0],["3556124433162343345",5,4,1],["6253431632434406",3,5,0],["01264342036414315",9,3,0],["355412624323433",3,3,1],["02313433341020",3,3,0],["2330321533002102",4,7,0],["03141255305422231141",2,4,3],["226526354103444",2,4,2],["31115055343344",5,5,0],["6343622403323251450",3,3,0],["33324443402133265244",2,5,0],["1434312033144225",3,3,3],["322145516556346",10,3,0],["53511021552561",10,5,0],["24002141611641443422",4,6,0],["5501662614430241",6,3,0],["5462204214151106242",3,5,0],["26223520321454",6,3,2],["33301332052034",4,6,0],["533345320253031",3,6,0],["414223031433403",2,3,0],["322431141113123525",4,3,0],["24234302423223543",4,6,0],["62132355446244454",6,6,0],["33332430424544342155",2,5,0],["443365323254234",5,6,0],["201663221230322",4,4,1],["62416524403445",5,6,1],["52122430333161",3,7,0],["2331355140023335",9,5,0],["5324552555432216240",2,3,2],["11401152543633614",9,7,0],["110032332054453",2,4,2],["33346553022015431",8,3,0],["1634431402633444110",5,4,0],["35214362443252256",6,7,0],["4565332155415333211",2,3,0],["3013422562154434113",6,5,0],["5323401423322613434",2,5,0],["31552445255311222",2,5,0],["135144342162123",10,7,0],["2416221151233436",9,7,0],["65526343310133362226",7,3,2],["332654615035524336",3,3,0],["2331633240334120220",3,3,0],["240161364245211305",5,5,2],["05245544311402644",6,6,0]],"B":[["42234414244662",6,1,0],["5543615111420222",2,2,0],["24303233340443226264",2,2,0],["3535334304211463",10,1,0],["335351145512303",10,1,0],["5553432333342414455",5,2,0],["2334412112232300412",2,2,0],["2553233643341226440",1,2,0],["3332535223462431122",5,1,1],["3553330335215225601",4,1,0],["1421235122253110434",2,1,0],["23410225413423461122",2,1,5],["4150123615222301",5,1,1],["3462233043450222536",4,1,0],["53220044416532",3,1,3],["54320313452333444624",2,1,0],["13203634510206210042",6,2,0],["13102244032331",5,1,0],["13640300220333354",9,2,4],["31544135211545515123",3,2,1],["24042333356222",10,1,1],["311322113133453",2,1,1],["63062235413233",6,1,3],["25454344535401",2,2,0],["4565634344460254",2,1,0],["3033321334265541441",1,1,1],["20603634335244346",4,2,0],["5206523414253151425",4,1,0],["3232563332213244210",3,2,2],["5361203062116642",10,2,0],["5323644436232241625",1,1,0],["14322434434051452",5,1,4],["333533542430544455",6,1,0],["434401032335332",5,1,0],["051546403221443",2,2,0],["1213345324444541",2,2,0],["3413201332414353",4,1,0],["1440560551343463344",4,2,3],["02524354552655334",2,2,0],["33243210531242204235",6,2,0],["32024330333442222",6,2,0],["4333443202341355",8,1,0],["053033213520544134",5,2,0],["632454344253242322",2,1,0],["35425013153366361134",4,2,1],["1442012134301324553",7,1,1],["222041412235211304",3,1,0],["134133513112134",4,2,0],["51333124443542",6,2,0],["234653252231235032",2,1,0],["2343223551464446",2,2,1],["5332522414125552235",8,1,0],["43123235543364",4,1,0],["245634325355554",2,1,0],["6435146320226635231",1,2,0],["33211523641546",5,2,0],["44252243642221115",2,1,1],["25333232332651",5,2,0],["214115436644016",3,1,0],["453312133311234",2,1,0],["31231245445543233542",1,1,0],["32535064265522",3,1,0],["61113552124222",2,2,2],["43541115161142",2,1,1],["53543462125513344011",8,2,3],["03332124312265455",1,1,0],["4313622334543021226",8,1,0],["2153421263614111322",6,2,0],["2443141223416224153",2,1,0],["643352335313550562",2,1,0],["3654646443661443305",4,1,0],["114255234533355",2,2,2],["15422334321133163215",6,2,0],["525255533225132",5,2,3],["32152452435221",9,2,0],["443256013445433",5,1,1],["322243144552341",3,2,1],["043112441403603",2,2,0],["6323346342323125",2,1,0],["64435614213052132",9,2,3],["4203443353256252225",3,2,0],["6221643356025436",10,2,0],["12154123215364222",2,2,0],["24603320453452",4,1,0],["2024315322356552",4,2,1],["4343542020361455300",2,2,0],["2131223265235035",4,1,0],["42244412215213413",2,2,0],["40042144135364543322",2,1,0],["12410512316135333220",2,1,6],["353243354144214",4,2,0],["33254156126256463",2,2,1],["00143236044332",1,2,5],["330421345344312",3,1,0],["0332334325041132525",2,1,0],["033421144213436",2,1,1],["4312365554644333",4,2,5],["4242532536234413423",2,1,0],["42501551144244",3,1,0],["133366022233536",2,2,0],["60153342366452122",2,1,1],["0231445622034153",1,1,0],["62545135214355",1,1,2],["6444543440210225",2,1,0],["43340224421335223",5,1,0],["122526220552054",3,2,1],["523046343333245",5,1,0],["403131152446254344",4,2,0],["36362145333241535",2,1,0],["62433534234233",2,1,0],["3433334222113410",6,2,4],["05553232205200225",3,1,0],["542234326133231263",9,1,0],["44531333443412352",3,1,0],["551323424334311125",5,1,0],["25424264462352413",1,2,0],["134311140331632",10,2,0],["54235236550511641326",2,2,0],["642413344204332",4,2,2],["13213432225112",2,2,0],["15533302440532",10,1,0],["50433533312023546214",1,1,0],["54655321462003",4,2,1],["5202462154123523",1,1,1],["34214253346543",1,1,0],["44004420134425",2,2,0],["533612503233441",2,1,0],["41126035134324442",2,2,0],["51522432344233",7,2,0],["4424535122555240115",3,2,0],["14235023222211",3,1,0],["04445533423421136",2,1,0],["11232261630411",3,2,0],["2424324222403354",6,1,0],["225134225142311",2,1,0],["341543204354540",10,1,2],["342545503540530523",7,2,1],["54335524105342145",4,2,3],["43234221644414326",3,1,1],["5331235432435554422",1,1,5],["52316413300142553453",2,2,0],["1413365341153122313",6,1,0],["164456323212252211",3,1,0],["444455231164145635",2,2,0],["332145364411335501",8,2,0],["412306203241311",2,1,0],["05241366226254544441",2,2,0],["143444625142361513",1,2,0],["4242232104422430435",2,1,0],["5433525523325446",2,2,0],["32124302241242",2,2,0],["124445326054322624",2,2,0],["552622564310332",5,2,0],["412345234422332244",2,1,0],["33313113320622",4,2,2],["325046415523345654",5,2,4],["46134544031411",2,1,1],["15316431335452331255",2,1,0],["32504640344002",4,2,1],["245222461255116",2,1,0],["46230435345512132",9,2,0],["64510135260112143",1,1,1],["25213622642023",3,1,1],["02332423223334204",3,1,2],["2331344332546614406",2,2,0],["5621242233434333445",2,2,0],["53545523220230",3,2,0],["23334524422341",6,1,0],["33323324346142",8,2,0],["215441113234234",2,2,3],["53342515326033",5,1,1],["3435511324433426122",2,1,0],["41244153234334400",3,2,0],["45333512224332444224",3,1,0],["65215034432322",1,1,0],["1323324632422363",10,1,0],["430506233553230022",2,1,0],["6113535421336355",3,1,0],["162314513324124",3,2,1],["232552115313314",3,2,0],["4043226230345222",1,2,2],["44253123341112440641",2,1,1],["113313422044233",3,2,0],["300510524221651551",8,2,0],["34133245342443",8,1,0],["1234451211343314144",2,1,0],["13535503333245552446",2,1,0],["24114324440241",2,1,0],["4534361253335430644",2,1,1],["64532646424423114",3,2,1],["33122526303133222561",5,2,2],["3226134333132022525",3,1,0],["43254450236236",3,2,0],["22322224334541445",5,1,0],["313110433554353",10,1,0],["33422265163123001",9,2,1],["52503223044461603226",1,1,0],["2235352601265345",4,2,0],["242322234335632",1,2,3],["40221334202233155",3,1,0]],"C":[["42442233025635355",0,0,1],["24144530235433521",0,0,2],["52300314344446",0,0,1],["436145442333442",0,0,1],["246323512253334420",0,0,1],["3543125103302135",0,0,1],["54231111354342",0,0,2],["2224205322446646114",0,0,2],["4453214031404422",0,0,1],["33313335221620220",0,0,1],["260344354335132220",0,0,1],["330312331030566",0,0,1],["364605124233213",0,0,1],["303623221441341",0,0,1],["1255265343423210322",0,0,1],["04443142312204",0,0,2],["1135516224342443225",0,0,1],["363443333255122",0,0,1],["5245360244333044",0,0,2],["124220153346522411",0,0,1],["1352312332244562",0,0,1],["03311422043164400",0,0,1],["24113013233212034511",0,0,2],["22513404253241134433",0,0,2],["3223453223332002545",0,0,1],["44444462032532112",0,0,1],["33352665014142055",0,0,1],["54343224432552",0,0,1],["421423420350433",0,0,1],["223364356454452334",0,0,2],["4014131154321320",0,0,1],["426213352332442",0,0,2],["45255341516305201",0,0,2],["21233335120044241",0,0,1],["52223133243224",0,0,1],["12324553641225553",0,0,2],["22314522213243344",0,0,2],["45435531044331222",0,0,1],["444311253334561263",0,0,1],["6133352324304453464",0,0,1],["23325454344233",0,0,1],["561223134452312",0,0,2],["2250633553142234453",0,0,1],["3625633433322540544",0,0,1],["243233231050241542",0,0,2],["3224523154332200244",0,0,1],["3142402244564312",0,0,2],["04531022013311",0,0,1],["043500532164253",0,0,1],["32541533321163442061",0,0,2],["222523463220054",0,0,1],["10542342033522102",0,0,1],["24145262122443",0,0,1],["253341135445362450",0,0,1],["4553325333244612223",0,0,1],["44542344354221",0,0,1],["60131222032544356552",0,0,1],["52335411132425361211",0,0,1],["35252241424431",0,0,1],["1602434344252653316",0,0,1],["10234423043442325433",0,0,1],["4411323511336224",0,0,1],["22401332034631",0,0,2],["43452450326653423",0,0,1],["2643055440333123",0,0,1],["553246503310341",0,0,1],["4623614353335344211",0,0,1],["3421552164463222441",0,0,1],["43225434402305563",0,0,1],["55235343333624665220",0,0,2],["35140202254463",0,0,1],["1224111444306305",0,0,1],["431646234403351",0,0,2],["614362031535255",0,0,1],["36436432332222",0,0,2],["56611236235063",0,0,1],["553221465343443211",0,0,1],["45201332154311",0,0,2],["44363116524452333",0,0,2],["34105223236443300",0,0,2],["212162432214344",0,0,1],["1342214434224011",0,0,1],["300315525364413455",0,0,1],["153252432323341351",0,0,1],["23444633355312553541",0,0,2],["361420345224445342",0,0,1],["2154212224244463",0,0,1],["52624335222451015",0,0,1],["3164351433244335",0,0,1],["34442546431043",0,0,1],["212431343342044",0,0,2],["45152342331554221130",0,0,1],["1443224233442132115",0,0,1],["21223546604426133",0,0,1],["54033215443362",0,0,2],["14235145342606633044",0,0,2],["26122143134003323",0,0,1],["26422144100235033114",0,0,1],["24342131411342",0,0,1],["3102222431236426",0,0,2],["31201523521043",0,0,1],["4420532516536553354",0,0,1],["2026224346342333",0,0,2],["154261611566202422",0,0,1],["434232644354106555",0,0,2],["41322613326522235334",0,0,2],["315364403422130531",0,0,1],["1133424100226532152",0,0,1],["435223265333551",0,0,2],["36144320422423410",0,0,1],["36262133330134",0,0,2],["32254134152322426",0,0,1],["43321245444223",0,0,1],["3210322533522043352",0,0,2],["23306104612566450",0,0,2],["36344143242155331",0,0,2],["2533411233345361",0,0,2],["55665334305644156",0,0,1],["0534423425534044113",0,0,1],["23332513633662225010",0,0,1],["524623042445223",0,0,1],["54350321334466",0,0,1],["320434544411132132",0,0,2],["4623221114011145",0,0,2],["35312103322331144",0,0,2],["14231352254330343",0,0,1],["41336532430253",0,0,1],["416144351140362",0,0,1],["41431433302243",0,0,2],["21152052144224",0,0,2],["133463243241045542",0,0,1],["2251344500255200",0,0,2],["533543324216442",0,0,1],["222334435033351155",0,0,1],["50622436335411432331",0,0,2],["320434420223221",0,0,2],["4404233440033216",0,0,2],["1152232263333104341",0,0,2],["36321243243155323",0,0,1],["23451342342313",0,0,1],["2140453156234453",0,0,1],["26303522214354",0,0,2],["41415523442410421",0,0,2],["43245356550136",0,0,1],["03322325442265434334",0,0,1],["311523423455544",0,0,1],["245421322033324",0,0,2],["452231540314223313",0,0,1],["44252344004002",0,0,2],["3460453104566356",0,0,1],["33216435142334431",0,0,2],["5415541446112443",0,0,2],["332333543265461024",0,0,1],["33351233445641240",0,0,1],["21013433333054",0,0,1],["3134424321144231631",0,0,2],["2303162242354031231",0,0,1],["452663116053313335",0,0,1],["35534144341516",0,0,1],["16524210334223",0,0,2],["344504411110211",0,0,2],["14210333424033441",0,0,2],["330431252443522",0,0,1],["2056143453254364",0,0,1],["2564432244643503",0,0,2],["31336433314112",0,0,2],["244314445110146",0,0,1],["62553433245446",0,0,1],["2333341564264555",0,0,2],["311443342544005",0,0,1],["43205651035564",0,0,1],["23414133656554",0,0,2],["50434323312422153",0,0,1],["46345224344546533",0,0,2],["233430333244256",0,0,1],["32613443522554414",0,0,1],["24624441656640312262",0,0,2],["51431520341334024",0,0,2],["3131623322045524",0,0,1],["41132315111336",0,0,1],["11310236411133",0,0,2],["2534310644400265",0,0,1],["64552053213445106",0,0,1],["6435434211144335246",0,0,2],["230341220422324310",0,0,1],["26315420630514",0,0,2],["244123413055555",0,0,1],["13264553025413322",0,0,1],["0241233241266344311",0,0,2],["45626022333503211",0,0,2],["50156234366463",0,0,2],["316212322515114552",0,0,2],["25254044515622160133",0,0,2],["55013532333355214652",0,0,2],["3032422304652366414",0,0,1],["53441430232533225226",0,0,2],["03222232534526",0,0,1],["3243562455310542543",0,0,1],["145330532542213",0,0,1],["06453412131161",0,0,1]]}};</script>
+<script>'use strict';
+const { HUM, AI, NEU } = Engine;
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CANCEL = { cancel: true };
+
+// ======================================================================= salvataggi
+const KEY = 'catena4_v2';
+let store = { best: 0, bestLevel: 0, reserve: 0, puz: {}, ris: [], risDone: 0, seeded: false };
+function loadStore() { try { const j = localStorage.getItem(KEY); if (j) Object.assign(store, JSON.parse(j)); } catch (e) {} }
+function saveStore() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+
+// ======================================================================= solutore (worker o thread principale)
+const WORKER_CODE = `
+let solver=null;
+onmessage=async(e)=>{const m=e.data;const out={id:m.id};
+try{
+ if(m.op==='init'){const bin=atob(m.b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);const r=await WebAssembly.instantiate(bytes,{});solver=Engine.makeSolver(r.instance.exports);}
+ else if(m.op==='reset')solver.reset();
+ else if(m.op==='scores')out.v=Engine.plainScores(solver,m.state,m.mover);
+ else if(m.op==='flipScores')out.v=Engine.scoresWithFlip(solver,m.state,m.mover);
+ else if(m.op==='grav')out.v=Engine.valueGrav(solver,m.state,m.col,m.mover);
+ else if(m.op==='intr')out.v=Engine.valueIntruder(solver,m.state,m.col,m.mover);
+}catch(err){out.err=String(err&&err.message||err);}
+postMessage(out);};`;
+
+const Solver = (function () {
+  let worker = null, direct = null, nid = 1;
+  const pend = new Map();
+  function bytes() { const bin = atob(WASM_B64); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+  function call(msg) { return new Promise((res, rej) => { const id = nid++; pend.set(id, { res, rej }); worker.postMessage(Object.assign({ id }, msg)); }); }
+  async function init() {
+    try {
+      const src = document.getElementById('engine-src').textContent + '\n' + WORKER_CODE;
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = (e) => { const p = pend.get(e.data.id); if (p) { pend.delete(e.data.id); e.data.err ? p.rej(new Error(e.data.err)) : p.res(e.data.v); } };
+      worker.onerror = () => { for (const p of pend.values()) p.rej(new Error('worker')); pend.clear(); };
+      await Promise.race([call({ op: 'init', b64: WASM_B64 }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout worker')), 5000))]);
+    } catch (err) {
+      worker = null;
+      const r = await WebAssembly.instantiate(bytes(), {});
+      direct = Engine.makeSolver(r.instance.exports);
+    }
+  }
+  const ready = init();
+  function run(op, a) {
+    return ready.then(() => {
+      if (worker) return call(Object.assign({ op }, a));
+      return new Promise((res) => setTimeout(() => {
+        let v;
+        if (op === 'scores') v = Engine.plainScores(direct, a.state, a.mover);
+        else if (op === 'flipScores') v = Engine.scoresWithFlip(direct, a.state, a.mover);
+        else if (op === 'grav') v = Engine.valueGrav(direct, a.state, a.col, a.mover);
+        else if (op === 'intr') v = Engine.valueIntruder(direct, a.state, a.col, a.mover);
+        else if (op === 'reset') direct.reset();
+        res(v);
+      }, 0));
+    });
+  }
+  return {
+    ready: () => ready,
+    mode: () => (worker ? 'worker' : 'diretto'),
+    scores: (state, mover) => run('scores', { state, mover }),
+    flipScores: (state, mover) => run('flipScores', { state, mover }),
+    grav: (state, col, mover) => run('grav', { state, col, mover }),
+    intr: (state, col, mover) => run('intr', { state, col, mover }),
+    reset: () => run('reset', {}),
+  };
+})();
+
+// ======================================================================= scacchiera (vista)
+const Board = (function () {
+  const el = $('board'), layer = $('discs'), colsEl = $('cols'), face = $('face');
+  let els = [[], [], [], [], [], [], []];
+  let g = 0;
+  // faccia con i buchi
+  (function buildFace() {
+    let d = 'M18 0H682A18 18 0 0 1 700 18V582A18 18 0 0 1 682 600H18A18 18 0 0 1 0 582V18A18 18 0 0 1 18 0Z';
+    let rings = '';
+    for (let c = 0; c < 7; c++) for (let r = 0; r < 6; r++) {
+      const cx = c * 100 + 50, cy = r * 100 + 50, R = 43;
+      d += `M${cx + R} ${cy}A${R} ${R} 0 1 0 ${cx - R} ${cy}A${R} ${R} 0 1 0 ${cx + R} ${cy}Z`;
+      rings += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="3"/>`;
+    }
+    face.innerHTML = `<defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4a9c"/><stop offset="1" stop-color="#1b3374"/></linearGradient></defs>
+      <path d="${d}" fill="url(#fg)" fill-rule="evenodd"/>${rings}`;
+    for (let c = 0; c < 7; c++) { const b = document.createElement('button'); b.dataset.c = c; b.setAttribute('aria-label', 'Colonna ' + (c + 1)); colsEl.appendChild(b); }
+  })();
+  const pos = (c, i, gg) => { const sr = gg === 0 ? i : 5 - i; return { left: (c * 100) / 7, top: ((5 - sr) * 100) / 6 }; };
+  function mk(v) { const d = document.createElement('div'); d.className = 'disc ' + (v === HUM ? 'h' : v === AI ? 'a' : 'n'); d.appendChild(document.createElement('i')); return d; }
+  function setState(s) {
+    layer.innerHTML = ''; els = [[], [], [], [], [], [], []]; g = s.g; el.dataset.g = g;
+    for (let c = 0; c < 7; c++) for (let i = 0; i < s.cols[c].length; i++) {
+      const d = mk(s.cols[c][i]); const p = pos(c, i, g);
+      d.style.left = p.left + '%'; d.style.top = p.top + '%';
+      layer.appendChild(d); els[c].push(d);
+    }
+    clearMarks();
+  }
+  function clearMarks() { layer.querySelectorAll('.last,.win').forEach((x) => x.classList.remove('last', 'win')); for (const b of colsEl.children) b.classList.remove('hint'); }
+  function drop(c, i, v, gg) {
+    return new Promise((res) => {
+      layer.querySelectorAll('.last').forEach((x) => x.classList.remove('last'));
+      const d = mk(v); const p = pos(c, i, gg);
+      d.style.left = p.left + '%'; d.style.transition = 'none';
+      const startTop = gg === 0 ? -100 / 6 : 100;
+      d.style.top = startTop + '%';
+      layer.appendChild(d); els[c].push(d);
+      void d.offsetWidth;
+      const dist = Math.abs(p.top - startTop) / (100 / 6);
+      const dur = 0.2 + 0.055 * dist;
+      d.style.transition = `top ${dur}s cubic-bezier(.5,0,.85,.55)`;
+      d.style.top = p.top + '%';
+      d.classList.add('last');
+      setTimeout(res, dur * 1000 + 40);
+    });
+  }
+  function flip(s) {
+    g = s.g; el.dataset.g = g;
+    for (let c = 0; c < 7; c++) {
+      els[c].reverse();
+      for (let i = 0; i < els[c].length; i++) {
+        const d = els[c][i]; const p = pos(c, i, g);
+        d.style.transition = 'top .9s cubic-bezier(.6,0,.35,1)';
+        d.style.left = p.left + '%'; d.style.top = p.top + '%';
+      }
+    }
+    return sleep(980);
+  }
+  function mark(cells) { for (const [c, i] of cells) if (els[c][i]) els[c][i].classList.add('win'); }
+  function hintCols(cols) { for (const c of cols) colsEl.children[c].classList.add('hint'); }
+  function setEnabled(s, on) { for (let c = 0; c < 7; c++) colsEl.children[c].disabled = !on || s.cols[c].length >= 6; }
+  return { setState, drop, flip, mark, hintCols, clearMarks, setEnabled, colsEl, get g() { return g; } };
+})();
+
+// ======================================================================= interfaccia di partita
+const LABEL = {
+  brillante: ['✦', 'Brillante', 100, 40],
+  migliore: ['★', 'Migliore', 100, 20],
+  buona: ['✓', 'Buona', 80, 10],
+  imprecisione: ['?!', 'Imprecisione', 45, 0],
+  svista: ['??', 'Svista', 0, -25],
+};
+const UI = { pending: null, armed: null, used: { grav: false, intr: false }, specialsOn: true, tick: null, clockOn: false, tleft: 0 };
+
+function fmtClock(t) {
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  if (t < 10) return `${s}.${Math.floor((t * 10) % 10)}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+function showClock() {
+  const c = $('clock');
+  if (!UI.clockOn) { c.textContent = '—'; c.className = 'clock off'; return; }
+  c.textContent = fmtClock(UI.tleft);
+  c.className = 'clock' + (UI.tleft < 10 ? ' low' : '');
+}
+function showLives(n) { $('gLives').textContent = n == null ? '' : '♥'.repeat(Math.max(0, n)); }
+function setBanner(t) { $('banner').innerHTML = t || ''; }
+function showBadge(cls, extra) {
+  const b = $('badge');
+  if (!cls) { b.innerHTML = ''; return; }
+  const [ic, name] = LABEL[cls];
+  b.innerHTML = `<span class="pill c-${cls}">${ic} ${name}</span>${extra ? `<small>${extra}</small>` : ''}`;
+}
+function addChip(cls) {
+  const [ic] = LABEL[cls];
+  const d = document.createElement('div'); d.className = 'chip c-' + cls; d.textContent = ic; d.title = LABEL[cls][1];
+  $('chips').appendChild(d);
+}
+function refreshSpecials() {
+  $('spRow').classList.toggle('hide', !UI.specialsOn);
+  const g = $('spGrav'), i = $('spIntr');
+  g.disabled = UI.used.grav || !UI.canArm; i.disabled = UI.used.intr || !UI.canArm;
+  g.classList.toggle('armed', UI.armed === 'grav'); i.classList.toggle('armed', UI.armed === 'intr');
+  $('spGravS').textContent = UI.used.grav ? 'Già usata' : UI.armed === 'grav' ? 'Armata: ora scegli la colonna' : 'Annuncia: dopo la risposta si ribalta';
+  $('spIntrS').textContent = UI.used.intr ? 'Già usato' : UI.armed === 'intr' ? 'Armato: ora scegli la colonna' : 'Una pedina neutra cade a caso';
+  if (UI.armed === 'grav') setBanner('Gravità armata: dopo la risposta avversaria ogni colonna si ribalta. Può creare linee per te <b>e per lui</b>.');
+  else if (UI.armed === 'intr') setBanner('Intruso armato: dopo la tua mossa cade una pedina neutra in una colonna a caso.');
+  else if (!UI.pendingFlip) setBanner(UI.note || '');
+}
+$('spGrav').onclick = () => { if (UI.used.grav) return; UI.armed = UI.armed === 'grav' ? null : 'grav'; refreshSpecials(); };
+$('spIntr').onclick = () => { if (UI.used.intr) return; UI.armed = UI.armed === 'intr' ? null : 'intr'; refreshSpecials(); };
+Board.colsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (UI.pending) { const p = UI.pending; UI.pending = null; p({ col: +b.dataset.c, special: UI.armed }); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key >= '1' && e.key <= '7' && UI.pending) { const p = UI.pending; UI.pending = null; p({ col: +e.key - 1, special: UI.armed }); }
+});
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2200); }
+
+// ---- panel helpers
+function showIntro({ title, goal, list }) {
+  return new Promise((res) => {
+    $('iTitle').textContent = title; $('iGoal').innerHTML = goal;
+    $('iList').innerHTML = list.map((x) => `<li>${x}</li>`).join('');
+    $('intro').classList.add('on');
+    $('iGo').onclick = () => { $('intro').classList.remove('on'); res(); };
+  });
+}
+function showSheet(html, handlers, peek) {
+  return new Promise((res) => {
+    $('sheetBody').innerHTML = html + (peek ? '<button class="btn alt row" id="bPeek">Guarda la scacchiera</button>' : '');
+    $('sheet').classList.add('on'); $('peekBtn').style.display = 'none';
+    const pk = $('sheetBody').querySelector('#bPeek');
+    if (pk) pk.onclick = () => { $('sheet').classList.remove('on'); $('peekBtn').style.display = 'block'; };
+    $('peekBtn').onclick = () => { $('peekBtn').style.display = 'none'; $('sheet').classList.add('on'); };
+    for (const [id, val] of Object.entries(handlers)) { const b = $('sheetBody').querySelector('#' + id); if (b) b.onclick = () => { $('sheet').classList.remove('on'); $('peekBtn').style.display = 'none'; res(val); }; }
+  });
+}
+
+// ======================================================================= la partita
+let matchToken = 0;
+function checkCancel(my) { if (my !== matchToken) throw CANCEL; }
+
+function humanInput(my) {
+  return new Promise((resolve) => {
+    UI.pending = resolve;
+    if (UI.clockOn) {
+      let last = performance.now();
+      clearInterval(UI.tick);
+      UI.tick = setInterval(() => {
+        if (my !== matchToken) { clearInterval(UI.tick); return; }
+        const now = performance.now(); UI.tleft -= (now - last) / 1000; last = now; showClock();
+        if (UI.tleft <= 0) { clearInterval(UI.tick); UI.pending = null; UI.tleft = 0; showClock(); resolve({ timeout: true }); }
+      }, 100);
+    }
+  });
+}
+
+async function rateMove(before, col, special, sc) {
+  const best = Math.max(...sc.filter((v) => v !== null));
+  if (!special) return Engine.classifyPlain(sc, col, before, HUM);
+  if (special === 'grav') { const v = await Solver.grav(before, col, HUM); return { cls: Engine.classifySpecial('grav', best, v), best, chosen: v }; }
+  const v = await Solver.intr(before, col, HUM);
+  return { cls: Engine.classifySpecial('intr', best, v), best, chosen: v.mean };
+}
+
+// cfg: {state, label, blunder, clock:{total,inc}|null, specials, goal, failOnDrop, lives, score}
+async function playMatch(cfg) {
+  const my = ++matchToken;
+  const st = Engine.clone(cfg.state);
+  UI.st = st;
+  Board.setState(st);
+  $('chips').innerHTML = ''; showBadge(null); setBanner(''); $('thinking').textContent = '';
+  UI.used = { grav: !cfg.specials, intr: !cfg.specials }; UI.armed = null; UI.specialsOn = cfg.specials; UI.pendingFlip = false; UI.canArm = false; UI.note = '';
+  UI.clockOn = !!cfg.clock; UI.tleft = cfg.clock ? cfg.clock.total : 0;
+  refreshSpecials(); showClock();
+  const rec = { moves: [], result: null, newRis: 0, tleft: 0, fail: null, usedSpecial: [] };
+  let pendFlip = false;
+  let scP = Solver.scores(st, HUM);
+  try {
+    for (;;) {
+      // ---- turno dell'umano
+      $('thinking').textContent = 'Analizzo la posizione…';
+      Board.setEnabled(st, false);
+      const sc = await scP; checkCancel(my);
+      $('thinking').textContent = '';
+      Board.setEnabled(st, true); UI.canArm = cfg.specials; refreshSpecials();
+      const choice = await humanInput(my); checkCancel(my);
+      clearInterval(UI.tick);
+      Board.setEnabled(st, false); UI.canArm = false;
+      if (choice.timeout) { rec.result = 'timeout'; break; }
+      if (UI.clockOn && cfg.clock.inc) { UI.tleft += cfg.clock.inc; showClock(); }
+      const col = choice.col, special = choice.special;
+      const before = Engine.clone(st);
+      const row = Engine.drop(st, col, HUM);
+      if (special) { UI.used[special] = true; rec.usedSpecial.push(special); }
+      UI.armed = null; UI.note = ''; refreshSpecials(); setBanner('');
+      await Board.drop(col, row, HUM, st.g); checkCancel(my);
+      const winLine = Engine.winAt(st, col, row, HUM) ? Engine.lineCellsAt(st, col, row, HUM) : null;
+      let boardFull = Engine.empties(st) === 0;
+
+      // intruso: cade subito dopo la mossa
+      if (special === 'intr' && !winLine) {
+        const ks = Engine.legal(st);
+        if (ks.length) {
+          const k = ks[Math.floor(Math.random() * ks.length)];
+          UI.note = `◆ Intruso in colonna ${k + 1}`; setBanner(UI.note);
+          const r2 = Engine.drop(st, k, NEU);
+          await Board.drop(k, r2, NEU, st.g); checkCancel(my);
+          boardFull = Engine.empties(st) === 0;
+        }
+      }
+      if (special === 'grav' && !winLine && !boardFull) { pendFlip = true; UI.pendingFlip = true; setBanner('↕ Gravità annunciata: si ribalta dopo la risposta avversaria'); }
+
+      // risposta dell'avversario in calcolo mentre valutiamo la mossa
+      let aiP = null;
+      if (!winLine && !boardFull) aiP = pendFlip ? Solver.flipScores(st, AI) : Solver.scores(st, AI);
+      $('thinking').textContent = special ? 'Valuto la mossa speciale…' : '';
+      const rating = await rateMove(before, col, special, sc); checkCancel(my);
+      $('thinking').textContent = '';
+      rec.moves.push({ cls: rating.cls, col, special, best: rating.best, chosen: rating.chosen });
+      showBadge(rating.cls); addChip(rating.cls);
+      if (!special && (rating.cls === 'imprecisione' || rating.cls === 'svista')) {
+        const g = Engine.gridString(before);
+        if (!store.ris.some((r) => r.g === g && r.gg === before.g)) { store.ris.push({ g, gg: before.g, src: cfg.src || 'inf' }); if (store.ris.length > 60) store.ris.shift(); rec.newRis++; saveStore(); }
+      }
+      if (cfg.failOnDrop && (rating.cls === 'imprecisione' || rating.cls === 'svista')) {
+        const goodCols = []; for (let c = 0; c < 7; c++) if (sc[c] !== null && Engine.sgn(sc[c]) === Engine.sgn(rating.best)) goodCols.push(c);
+        rec.result = 'fail'; rec.fail = { goodCols, played: col }; Board.hintCols(goodCols); break;
+      }
+      if (winLine) { Board.mark(winLine); rec.result = 'win'; break; }
+      if (boardFull) { rec.result = 'draw'; break; }
+
+      // ---- turno dell'avversario
+      $('thinking').textContent = 'L\'avversario pensa…';
+      const t0 = performance.now();
+      const scA = await aiP; checkCancel(my);
+      const col2 = Engine.aiPick(scA, cfg.blunder || 0, Math.random);
+      const wait = 650 - (performance.now() - t0); if (wait > 0) await sleep(wait);
+      checkCancel(my);
+      $('thinking').textContent = '';
+      const row2 = Engine.drop(st, col2, AI);
+      await Board.drop(col2, row2, AI, st.g); checkCancel(my);
+      if (Engine.winAt(st, col2, row2, AI)) { Board.mark(Engine.lineCellsAt(st, col2, row2, AI)); rec.result = 'loss'; break; }
+      if (Engine.empties(st) === 0) { rec.result = 'draw'; break; }
+      if (pendFlip) {
+        pendFlip = false; UI.pendingFlip = false;
+        setBanner('↕ La gravità si inverte!');
+        await sleep(350);
+        Engine.flip(st);
+        await Board.flip(st); checkCancel(my);
+        const ml = Engine.hasLine(st, HUM), ol = Engine.hasLine(st, AI);
+        if (ml) Board.mark(Engine.allLineCells(st, HUM));
+        if (ol) Board.mark(Engine.allLineCells(st, AI));
+        if (ml && ol) { rec.result = 'draw'; setBanner('Il ribaltamento crea linee per entrambi: patta'); break; }
+        if (ml) { rec.result = 'win'; break; }
+        if (ol) { rec.result = 'loss'; break; }
+        if (Engine.empties(st) === 0) { rec.result = 'draw'; break; }
+        setBanner('');
+      }
+      scP = Solver.scores(st, HUM);
+    }
+  } catch (e) {
+    if (e === CANCEL) { rec.result = 'cancel'; return rec; }
+    throw e;
+  }
+  clearInterval(UI.tick); UI.pending = null; Board.setEnabled(st, false); UI.canArm = false; refreshSpecials();
+  rec.tleft = UI.tleft; rec.endState = st;
+  await sleep(rec.result === 'fail' ? 300 : 700);
+  return rec;
+}
+
+function summarizeMoves(rec) {
+  const counts = {}; let pts = 0, acc = 0;
+  for (const m of rec.moves) { counts[m.cls] = (counts[m.cls] || 0) + 1; pts += LABEL[m.cls][3]; acc += LABEL[m.cls][2]; }
+  return { counts, movePts: Math.max(0, pts), accuracy: rec.moves.length ? Math.round(acc / rec.moves.length) : 0 };
+}
+function chipsHtml(rec) { return `<div class="chips">${rec.moves.map((m) => `<div class="chip c-${m.cls}" title="${LABEL[m.cls][1]}">${LABEL[m.cls][0]}</div>`).join('')}</div>`; }
+function countsHtml(counts) {
+  return Object.keys(LABEL).filter((k) => counts[k]).map((k) => `<span class="pill c-${k}" style="padding:3px 9px;font-size:12px">${LABEL[k][0]} ${counts[k]}</span>`).join(' ');
+}
+
+// ======================================================================= Infinity
+function levelCfg(L) {
+  const pool = L <= 3 ? ['A'] : L <= 6 ? ['A', 'B'] : L <= 9 ? ['B'] : L <= 12 ? ['B', 'C'] : ['B', 'C', 'C'];
+  const type = pool[Math.floor(Math.random() * pool.length)];
+  const bl = [0.3, 0.24, 0.18, 0.14, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01];
+  return { type, blunder: L <= 10 ? bl[L - 1] : 0, total: Math.max(28, 80 - 5 * (L - 1)), inc: L <= 4 ? 3 : L <= 8 ? 2 : 1.5, goal: type === 'C' ? 'draw' : 'win' };
+}
+let lastStart = '';
+function pickStart(type, L) {
+  // nei primi livelli le partite sono piu' corte (distanza di vittoria minore)
+  const maxN = L <= 2 ? 8 : L <= 4 ? 10 : 20;
+  const all = DATA.starts[type];
+  const dist = (p) => (p[1] > 0 ? ((42 - p[0].length + 1) >> 1) - p[1] + 1 : 0);
+  let arr = type === 'C' ? all : all.filter((p) => dist(p) <= maxN);
+  if (arr.length < 8) arr = all;
+  let p; do { p = arr[Math.floor(Math.random() * arr.length)]; } while (p[0] === lastStart && arr.length > 1);
+  lastStart = p[0]; return p;
+}
+
+let inRun = false;
+async function runInfinity() {
+  const useRes = Math.min(store.reserve, 2);
+  store.reserve -= useRes; saveStore();
+  const run = { level: 1, lives: 3 + useRes, score: 0, streak: 0, cleared: 0 };
+  inRun = true;
+  go('game');
+  try {
+    for (;;) {
+      const L = run.level, lc = levelCfg(L);
+      const start = pickStart(lc.type, L);
+      const state = Engine.fromMoves(start[0]);
+      $('gLabel').textContent = `Livello ${L}`; showLives(run.lives); $('gScore').textContent = run.score; $('gScoreL').textContent = 'Punti';
+      $('gGoal').innerHTML = lc.goal === 'win' ? 'Obiettivo: <b>vinci</b>' : 'Obiettivo: <b>tieni la patta</b> (o vinci)';
+      Board.setState(state); $('chips').innerHTML = ''; showBadge(null); setBanner(''); UI.clockOn = true; UI.tleft = lc.total; showClock();
+      await showIntro({
+        title: `Livello ${L}`,
+        goal: lc.goal === 'win' ? 'Hai il vantaggio: <b>trasformalo in vittoria</b>.' : 'La posizione è in equilibrio: <b>tieni la patta</b>. Se l\'avversario sbaglia, vinci.',
+        list: [`Orologio: <b>${lc.total} s</b> per tutta la partita, +${lc.inc} s a mossa`, `Avversario: ${lc.blunder === 0 ? 'perfetto' : 'sbaglia circa una mossa su ' + Math.round(1 / lc.blunder)}`, 'Una Gravità e un Intruso a disposizione'],
+      });
+      const rec = await playMatch({ state, blunder: lc.blunder, clock: { total: lc.total, inc: lc.inc }, specials: true, goal: lc.goal, src: 'inf' });
+      if (rec.result === 'cancel') return;
+      const ms = summarizeMoves(rec);
+      let cleared = false, lifeLost = false, replay = true;
+      if (rec.result === 'win') cleared = true;
+      else if (rec.result === 'draw' && lc.goal === 'draw') cleared = true;
+      else if (rec.result === 'loss' || rec.result === 'timeout') lifeLost = true;
+      const rows = []; let total = 0;
+      rows.push([`Mosse (${rec.moves.length}) · precisione ${ms.accuracy}%`, ms.movePts]); total += ms.movePts;
+      let base = 0, timeB = 0, mult = 1;
+      if (cleared) {
+        base = (rec.result === 'win' ? 100 : 60) * L; rows.push([rec.result === 'win' ? `Vittoria (100 × livello ${L})` : `Patta tenuta (60 × livello ${L})`, base]);
+        timeB = rec.result === 'win' ? Math.round(rec.tleft) : 0; if (timeB) rows.push([`Tempo residuo (${Math.round(rec.tleft)} s)`, timeB]);
+        mult = Math.min(3, 1 + 0.25 * run.streak);
+        total = Math.round((total + base + timeB) * mult);
+        if (mult > 1) rows.push([`Serie: ${run.streak} ${run.streak === 1 ? 'livello' : 'livelli'} di fila`, '×' + mult.toFixed(2)]);
+      }
+      run.score += total;
+      if (cleared) { run.streak++; run.cleared++; run.level++; if (run.level % 5 === 1 && run.lives < 5) run.lives++; replay = false; }
+      else { run.streak = 0; if (lifeLost) run.lives--; }
+      if (run.score > store.best) store.best = run.score;
+      if (run.cleared > store.bestLevel) store.bestLevel = run.cleared;
+      saveStore();
+      $('gScore').textContent = run.score; showLives(run.lives);
+      const head = rec.result === 'win' ? ['Vittoria', 'w'] : rec.result === 'timeout' ? ['Tempo scaduto', 'l'] : rec.result === 'loss' ? ['Sconfitta', 'l'] : cleared ? ['Patta tenuta', 'd'] : ['Patta', 'd'];
+      const note = rec.result === 'draw' && !cleared ? 'Livello da rigiocare: serviva vincere. Nessuna vita persa.' : lifeLost ? 'Perdi una vita e rigiochi il livello.' : cleared ? (L % 5 === 0 ? 'Vita bonus guadagnata!' : '') : '';
+      const over = run.lives <= 0;
+      const html = `<h3 class="res-h ${head[1]}">${head[0]}</h3>
+        <div class="acc"><b>${ms.accuracy}%</b><small>precisione</small></div>${chipsHtml(rec)}<div>${countsHtml(ms.counts)}</div>
+        <div class="rows">${rows.map((r) => `<div class="rw"><span>${r[0]}</span><b class="${typeof r[1] === 'number' ? (r[1] > 0 ? 'pos' : '') : ''}">${typeof r[1] === 'number' && r[1] > 0 ? '+' : ''}${r[1]}</b></div>`).join('')}
+        <div class="rw tot"><span>Totale livello</span><b>+${total}</b></div></div>
+        ${rec.newRis ? `<p>📌 ${rec.newRis} ${rec.newRis === 1 ? 'nuovo Riscatto salvato' : 'nuovi Riscatti salvati'}</p>` : ''}
+        ${note ? `<p>${note}</p>` : ''}
+        ${over ? '' : `<button class="btn" id="bNext">${replay ? 'Rigioca il livello' : 'Livello ' + run.level}</button>`}
+        <button class="btn alt row" id="bQuit">${over ? 'Fine serie' : 'Esci dalla serie'}</button>`;
+      const act = await showSheet(html, { bNext: 'next', bQuit: 'quit' }, true);
+      if (over || act === 'quit') {
+        if (over || true) {
+          await showSheet(`<h3 class="res-h ${over ? 'l' : 'd'}">Serie ${over ? 'finita' : 'interrotta'}</h3>
+            <div class="rows"><div class="rw"><span>Livelli superati</span><b>${run.cleared}</b></div><div class="rw"><span>Punti</span><b>${run.score}</b></div>
+            <div class="rw"><span>Record</span><b>${store.best}</b></div></div>
+            <button class="btn" id="bAgain">Nuova serie</button><button class="btn alt row" id="bHome">Home</button>`, { bAgain: 'again', bHome: 'home' }).then((a) => { run.next = a; });
+        }
+        inRun = false;
+        if (run.next === 'again') return runInfinity();
+        go('home'); return;
+      }
+    }
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+
+// ======================================================================= problemi
+function puzCount() { return Object.keys(store.puz).length; }
+function renderPuzzles() {
+  const total = DATA.puzzles.length, done = puzCount();
+  $('pTag').textContent = `${done} / ${total} risolti`;
+  $('pFill').style.width = (done / total) * 100 + '%';
+  const tiers = $('tiers'); tiers.innerHTML = '';
+  for (let t = 1; t <= 10; t++) {
+    const idx = DATA.puzzles.map((p, i) => (p[4] === t ? i : -1)).filter((i) => i >= 0);
+    const d = idx.filter((i) => store.puz[i]).length;
+    const b = document.createElement('button'); b.innerHTML = `<small>Livello</small><b>${t}</b><small>${d}/${idx.length}</small>`;
+    if (t === renderPuzzles.tier) b.classList.add('on');
+    b.onclick = () => { renderPuzzles.tier = t; renderPuzzles(); };
+    tiers.appendChild(b);
+  }
+  const grid = $('pgrid'); grid.innerHTML = '';
+  DATA.puzzles.forEach((p, i) => {
+    if (p[4] !== renderPuzzles.tier) return;
+    const b = document.createElement('button'); b.textContent = i + 1;
+    const s = store.puz[i]; if (s) b.classList.add('s' + s);
+    b.onclick = () => runPuzzle(i);
+    grid.appendChild(b);
+  });
+}
+renderPuzzles.tier = 1;
+
+async function runPuzzle(i) {
+  const [m, kind, n, only, tier] = DATA.puzzles[i];
+  const state = Engine.fromMoves(m);
+  go('game'); $('gLabel').textContent = `Problema ${i + 1} · liv. ${tier}`; showLives(null); $('gScoreL').textContent = 'Risolti'; $('gScore').textContent = puzCount();
+  const E = Engine.empties(state);
+  const total = kind === 'w' ? 14 + 7 * n : 18 + 3 * (E >> 1);
+  UI.clockOn = true; UI.tleft = total; showClock(); Board.setState(state); $('chips').innerHTML = ''; showBadge(null); setBanner('');
+  $('gGoal').innerHTML = kind === 'w' ? `Obiettivo: <b>vinci in ${n} mosse</b>` : 'Obiettivo: <b>tieni la patta</b>';
+  await showIntro({
+    title: `Problema ${i + 1}`,
+    goal: kind === 'w' ? `C'è una sola mossa che conserva la vittoria. Trovala e <b>vinci in ${n} mosse</b>.` : 'Sei in difficoltà: una sola mossa tiene la patta. Trovala e resisti fino alla fine.',
+    list: [`Tempo: <b>${total} s</b>`, 'Una mossa che peggiora il risultato chiude il problema', 'L\'avversario gioca sempre la difesa migliore'],
+  });
+  const rec = await playMatch({ state, blunder: 0, clock: { total, inc: 0 }, specials: false, goal: kind === 'w' ? 'win' : 'draw', failOnDrop: true, src: 'puz' });
+  if (rec.result === 'cancel') return;
+  const ms = summarizeMoves(rec);
+  const solved = (kind === 'w' && rec.result === 'win') || (kind === 'd' && (rec.result === 'draw' || rec.result === 'win'));
+  let stars = 0;
+  if (solved) { stars = ms.counts.buona ? 2 : 3; const prev = store.puz[i] || 0; if (stars > prev) store.puz[i] = stars; saveStore(); $('gScore').textContent = puzCount(); }
+  const head = solved ? ['Risolto', 'w'] : rec.result === 'timeout' ? ['Tempo scaduto', 'l'] : ['Non è la mossa giusta', 'l'];
+  const nxt = DATA.puzzles.findIndex((p, k) => k > i && !store.puz[k]);
+  const html = `<h3 class="res-h ${head[1]}">${head[0]}</h3>
+    ${solved ? `<p style="font-size:26px;margin:2px 0;letter-spacing:4px;color:var(--amber)">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>` : ''}
+    ${chipsHtml(rec)}
+    ${rec.fail ? `<p>La mossa giusta era in colonna <b>${rec.fail.goodCols.map((c) => c + 1).join(' o ')}</b> (evidenziata).</p>` : ''}
+    ${rec.newRis ? `<p>📌 Salvato tra i Riscatti.</p>` : ''}
+    ${solved && nxt >= 0 ? '<button class="btn" id="bNext">Prossimo problema</button>' : ''}
+    <button class="btn ${solved && nxt >= 0 ? 'alt row' : ''}" id="bRetry">${solved ? 'Rigioca' : 'Riprova'}</button>
+    <button class="btn alt row" id="bBack">Torna ai problemi</button>`;
+  const act = await showSheet(html, { bNext: 'next', bRetry: 'retry', bBack: 'back' }, true);
+  if (act === 'next') return runPuzzle(nxt);
+  if (act === 'retry') return runPuzzle(i);
+  go('puzzles');
+}
+
+// ======================================================================= riscatti
+async function runRiscatti() {
+  if (!store.ris.length) { toast('Nessun Riscatto da fare'); return; }
+  go('game'); $('gLabel').textContent = 'Riscatto'; showLives(null); $('gScoreL').textContent = 'Riscattati'; $('gScore').textContent = store.risDone;
+  $('chips').innerHTML = ''; UI.specialsOn = false; refreshSpecials();
+  const my = ++matchToken;
+  let idx = 0;
+  try {
+    while (store.ris.length) {
+      if (idx >= store.ris.length) idx = 0;
+      const r = store.ris[idx];
+      const state = Engine.fromGrid(r.g, r.gg);
+      UI.st = state;
+      Board.setState(state); showBadge(null); setBanner(''); $('gGoal').innerHTML = `Trova la <b>mossa giusta</b> · ${store.ris.length} da fare`;
+      UI.clockOn = true; UI.tleft = 20; showClock(); $('thinking').textContent = 'Analizzo la posizione…'; Board.setEnabled(state, false);
+      const sc = await Solver.scores(state, HUM); checkCancel(my);
+      $('thinking').textContent = '';
+      Board.setEnabled(state, true);
+      const choice = await humanInput(my); checkCancel(my);
+      clearInterval(UI.tick); Board.setEnabled(state, false);
+      const best = Math.max(...sc.filter((v) => v !== null));
+      const goodCols = []; for (let c = 0; c < 7; c++) if (sc[c] !== null && Engine.sgn(sc[c]) === Engine.sgn(best)) goodCols.push(c);
+      let okk = false, cls = null;
+      if (!choice.timeout) { const rt = Engine.classifyPlain(sc, choice.col, state, HUM); cls = rt.cls; okk = cls === 'migliore' || cls === 'brillante' || cls === 'buona'; }
+      Board.hintCols(goodCols);
+      if (cls) showBadge(cls);
+      let msg;
+      if (okk) {
+        store.ris.splice(idx, 1); store.risDone++;
+        if (store.risDone % 3 === 0 && store.reserve < 3) { store.reserve++; msg = 'Riscattato! +1 vita di riserva'; } else msg = 'Riscattato!';
+      } else { msg = choice.timeout ? 'Tempo scaduto' : 'Non ancora: resta tra i Riscatti'; idx++; }
+      saveStore(); $('gScore').textContent = store.risDone;
+      setBanner(`<b>${msg}</b> · colonne giuste evidenziate`);
+      await sleep(okk ? 1300 : 2200); checkCancel(my);
+    }
+    await showSheet(`<h3 class="res-h w">Tutto riscattato</h3><p>Non hai più errori da recuperare. Gioca ancora e torneranno quelli nuovi.</p><button class="btn" id="bOk">Home</button>`, { bOk: 1 });
+    go('home');
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+
+// ======================================================================= navigazione
+function go(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+  if (id === 'home') { matchToken++; clearInterval(UI.tick); UI.pending = null; refreshHome(); }
+  if (id === 'puzzles') { matchToken++; clearInterval(UI.tick); UI.pending = null; renderPuzzles(); }
+  if (id === 'riscatti') { $('rTodo').textContent = store.ris.length; $('rDone').textContent = store.risDone; $('rRes').textContent = store.reserve; }
+  $('intro').classList.remove('on'); $('sheet').classList.remove('on'); $('peekBtn').style.display = 'none';
+}
+function refreshHome() {
+  $('hBest').textContent = store.best; $('hLvl').textContent = store.bestLevel; $('hRes').textContent = store.reserve;
+  $('puzSub').textContent = `${puzCount()} / ${DATA.puzzles.length} risolti`;
+  $('risSub').textContent = store.ris.length ? `${store.ris.length} ${store.ris.length === 1 ? 'errore da riscattare' : 'errori da riscattare'}` : 'Nessuno da fare: gli errori delle partite arrivano qui';
+}
+$('goInf').onclick = () => runInfinity();
+$('goPuz').onclick = () => go('puzzles');
+$('goRis').onclick = () => go('riscatti');
+$('goRules').onclick = () => $('rules').classList.add('on');
+$('rulesOk').onclick = () => $('rules').classList.remove('on');
+$('pBack').onclick = () => go('home');
+$('rBack').onclick = () => go('home');
+$('rStart').onclick = () => runRiscatti();
+$('gBack').onclick = () => {
+  const wasPuz = $('gLabel').textContent.startsWith('Problema');
+  const wasRis = $('gLabel').textContent === 'Riscatto';
+  inRun = false; matchToken++; go(wasPuz ? 'puzzles' : wasRis ? 'riscatti' : 'home');
+};
+$('pNext').onclick = () => { const i = DATA.puzzles.findIndex((p, k) => !store.puz[k]); runPuzzle(i < 0 ? 0 : i); };
+
+// ======================================================================= avvio
+loadStore();
+if (!store.seeded) {
+  // tre Riscatti d'esempio presi dai problemi piu' facili, cosi' la sezione si puo' provare subito
+  const ex = [0, 1, 2].map((i) => DATA.puzzles[i]);
+  for (const p of ex) { const s = Engine.fromMoves(p[0]); store.ris.push({ g: Engine.gridString(s), gg: 0, src: 'demo' }); }
+  store.seeded = true; saveStore();
+}
+refreshHome();
+window.__c4 = { Engine, Solver, Board, UI, store, runInfinity, runPuzzle, runRiscatti, go, playMatch,
+  tap: (c, special) => { if (UI.pending) { if (special) { UI.armed = special; } const p = UI.pending; UI.pending = null; p({ col: c, special: UI.armed }); return true; } return false; },
+  waiting: () => !!UI.pending };
+</script>
+</body>
+</html>

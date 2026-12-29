@@ -1,0 +1,33 @@
+# Catena 4 — note per Claude Code
+
+Gioco mobile (Unity + Firebase opzionale): Forza 4 "da allenamento" con voti alle mosse stile scacchi, orologio, Problemi, Riscatti e la serie Infinity.
+Scrivi e rispondi in italiano.
+
+## Regola d'oro
+`Assets/Scripts/Core` e' il motore: C# puro, nessun `using UnityEngine`, verificato con 62 test. **Non riscriverlo e non duplicarne le regole nel layer Game.**
+Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Window > General > Test Runner > EditMode > Run All). Tutto deve restare verde.
+
+## Mappa
+- `Core/Solver.cs` solutore esatto (bitboard, alfa-beta, tabella di trasposizione). Istanza per thread: ~18 MB ciascuna.
+- `Core/State.cs` posizione "dal muro" (Piece.Hum=1 tu, Ai=2, Neu=3 pedina neutra). `Flip()` = Gravita'.
+- `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista) e valore delle mosse speciali.
+- `Core/SearchAi.cs` ricerca euristica a profondita' limitata che conosce gli eventi in coda.
+- `Core/Analyzer.cs` sceglie esatto/euristico (`Judgement.Estimated`), da' i punteggi, vota le mosse (`Rate`), sceglie la mossa dell'IA (`AiMove`).
+- `Core/Events.cs` eventi (Gravita', Intruso, Turbo) annunciati 4 mosse prima; `EventFx` e' l'unico posto che li applica.
+- `Core/MatchEngine.cs` una partita: `Play(col, special)` ritorna i `Step` da animare. `FromPosition` per Problemi e Riscatti.
+- `Core/Retention.cs` catena di mosse (`Combo`), problema del giorno (`Daily`), serie con scudi (`DailyStreak`), rating (`PuzzleRating`), missioni, gemme, cosmetici.
+- `Core/Progress.cs` `PlayerProgress`: l'unico punto da chiamare per rating, serie, missioni, gemme. `Core/MatchRecord.cs` registra e rigioca una partita.
+- `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
+- `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
+- `Game/` interfaccia uGUI costruita da codice (`UiKit`, `Catena4Bootstrap`). Qui si lavora.
+- `Resources/catena_data.json` 1000 problemi gia' verificati.
+- `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
+
+## Vincoli tecnici
+- `Analyzer`, `Solver`, `SearchAi` NON sono thread-safe e non vanno chiamati dal thread principale per le mosse dell'IA e per i voti nell'apertura (fino a ~300 ms).
+  Usa `Task.Run` con un `Analyzer` per ruolo (uno per l'IA, uno per i voti), continua sul thread principale con `await`.
+- `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
+- Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
+- Un Riscatto si salva solo se il voto NON e' `Estimated`.
+- Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
+- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati. Prima della pubblicazione serve un nome diverso.

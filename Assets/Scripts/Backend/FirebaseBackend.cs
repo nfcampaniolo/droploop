@@ -1,0 +1,102 @@
+// Attivo solo dopo aver importato l'SDK Firebase e aggiunto CATENA_FIREBASE
+// in Project Settings > Player > Scripting Define Symbols.
+#if CATENA_FIREBASE
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Firebase;
+using Firebase.Analytics;
+using Firebase.Auth;
+using Firebase.Firestore;
+using Firebase.RemoteConfig;
+
+namespace Catena4.Backend
+{
+    public sealed class FirebaseBackend : IBackend
+    {
+        public const string RulesKey = "rules_json";   // chiave in Remote Config
+        public const string ScoresCollection = "scores"; // un documento per giocatore: scores/{uid}
+
+        FirebaseAuth _auth;
+        FirebaseFirestore _db;
+        FirebaseRemoteConfig _rc;
+
+        public string UserId { get; private set; }
+        public string DisplayName { get; private set; }
+
+        public async Task InitAsync()
+        {
+            DependencyStatus status = await FirebaseApp.CheckAndFixDependenciesAsync();
+            if (status != DependencyStatus.Available)
+                throw new Exception("Firebase non disponibile: " + status);
+
+            // Account anonimo: nessun login, ma ogni installazione ha un uid stabile per classifica e salvataggi
+            _auth = FirebaseAuth.DefaultInstance;
+            if (_auth.CurrentUser == null) await _auth.SignInAnonymouslyAsync();
+            UserId = _auth.CurrentUser.UserId;
+            DisplayName = "Giocatore" + UserId.Substring(0, 4).ToUpperInvariant();
+
+            _db = FirebaseFirestore.DefaultInstance;
+            _rc = FirebaseRemoteConfig.DefaultInstance;
+        }
+
+        public async Task<string> FetchRulesJsonAsync()
+        {
+            await _rc.SetDefaultsAsync(new Dictionary<string, object> { { RulesKey, "" } });
+            // Intervallo di cache 1 ora: il tetto dei fetch in produzione è limitato. In sviluppo usa TimeSpan.Zero.
+            await _rc.FetchAsync(TimeSpan.FromHours(1));
+            await _rc.ActivateAsync();
+            return _rc.GetValue(RulesKey).StringValue;
+        }
+
+        public async Task SubmitScoreAsync(int score, int levelsCleared)
+        {
+            var data = new Dictionary<string, object>
+            {
+                { "score", score },
+                { "levels", levelsCleared },
+                { "name", DisplayName },
+                { "updatedAt", FieldValue.ServerTimestamp },
+            };
+            await _db.Collection(ScoresCollection).Document(UserId).SetAsync(data);
+        }
+
+        public async Task<List<ScoreEntry>> TopScoresAsync(int count)
+        {
+            QuerySnapshot snap = await _db.Collection(ScoresCollection)
+                .OrderByDescending("score").Limit(count).GetSnapshotAsync();
+            var list = new List<ScoreEntry>();
+            foreach (DocumentSnapshot doc in snap.Documents)
+            {
+                Dictionary<string, object> d = doc.ToDictionary();
+                list.Add(new ScoreEntry
+                {
+                    Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "?",
+                    Score = d.ContainsKey("score") ? Convert.ToInt32(d["score"]) : 0,
+                    Levels = d.ContainsKey("levels") ? Convert.ToInt32(d["levels"]) : 0,
+                });
+            }
+            return list;
+        }
+
+        public void LogEvent(string name, Dictionary<string, object> parameters)
+        {
+            try
+            {
+                if (parameters == null || parameters.Count == 0) { FirebaseAnalytics.LogEvent(name); return; }
+                var list = new List<Parameter>();
+                foreach (var kv in parameters)
+                {
+                    if (kv.Value is int) list.Add(new Parameter(kv.Key, (long)(int)kv.Value));
+                    else if (kv.Value is long) list.Add(new Parameter(kv.Key, (long)kv.Value));
+                    else if (kv.Value is float) list.Add(new Parameter(kv.Key, (double)(float)kv.Value));
+                    else if (kv.Value is double) list.Add(new Parameter(kv.Key, (double)kv.Value));
+                    else list.Add(new Parameter(kv.Key, Convert.ToString(kv.Value)));
+                }
+                FirebaseAnalytics.LogEvent(name, list.ToArray());
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("Analytics: " + e.Message); }
+        }
+    }
+}
+#endif
