@@ -44,7 +44,7 @@ namespace Catena4.Game
             Destroy(label.gameObject);
             App = new App(gameObject, root, save, backend, data.puzzles);
             App.Log("app_open");
-            App.Home();
+            App.Start();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if (Bench.Requested)
             {

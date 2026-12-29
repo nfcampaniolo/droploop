@@ -20,10 +20,15 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
 - `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
 - `Game/` interfaccia uGUI costruita da codice, nessun prefab. `App` (navigazione, servizi), `Flows` (Infinity, Problemi, Riscatti), `MatchScreen` (ciclo della partita),
-  `BoardView` (tavola), `Pages` (Home, elenco, negozio, regole), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
+  `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
 - `Notifications/Reminders.cs` promemoria locali (asmdef a parte, attivo solo col pacchetto Mobile Notifications). `Editor/Catena4Setup.cs` menu "Catena 4": scena, impostazioni, APK.
+- `Editor/Catena4Shots.cs` prova in Play da riga di comando (`-executeMethod Catena4.EditorTools.Catena4Shots.Run`): tocca i pulsanti veri e salva le schermate in `Builds/shots`.
 - `Resources/catena_data.json` 1000 problemi gia' verificati.
 - `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
+
+## Stile
+Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco Infinity della Home.
+Poche parole per schermata: un titolo, al massimo un dato, un'azione principale. Le spiegazioni stanno nel tutorial e nelle Regole. Suoni brevi e naturali (pietra, koto, campana, bambu').
 
 ## Vincoli tecnici
 - `Analyzer`, `Solver`, `SearchAi` NON sono thread-safe e non vanno chiamati dal thread principale per le mosse dell'IA e per i voti nell'apertura (fino a ~300 ms).

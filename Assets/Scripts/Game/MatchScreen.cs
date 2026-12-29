@@ -39,7 +39,7 @@ namespace Catena4.Game
     public sealed class MatchScreen
     {
         const int Timeout = -2, Abandon = -3, None = -1;
-        const float ContentHeight = 1560f;
+        const float ContentHeight = 1560f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
 
         public readonly RectTransform Root;
         public readonly BoardView Board;
@@ -47,9 +47,9 @@ namespace Catena4.Game
         public Action ExitRequested;
 
         readonly App _app;
-        readonly Text _title, _clock, _score, _scoreLabel, _goal, _status, _chainText;
+        readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
         readonly RectTransform _lives, _banners, _badge, _strip, _specials;
-        readonly Image _chainPill;
+        readonly Image _chainPill, _turnLine;
         readonly SpecialButton _gravity, _intruder;
 
         MatchConfig _cfg;
@@ -57,9 +57,10 @@ namespace Catena4.Game
         double _left;
         int _chosen = None, _lastTick, _stripCount;
         bool _waiting, _abandon, _confirming, _playing;
+        int _turnShown;                 // chi indica la linea del turno; 0 = nessuno
         CancellationToken _ct;
 
-        sealed class SpecialButton { public Button B; public Image Ring; public Text Note; }
+        sealed class SpecialButton { public Button B; public Image Ring; public CanvasGroup Group; }
 
         public MatchScreen(App app, Transform parent)
         {
@@ -78,20 +79,23 @@ namespace Catena4.Game
             box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f); box.sizeDelta = new Vector2(1080f, ContentHeight);
             box.anchoredPosition = new Vector2(0f, -50f);
 
-            _clock = UiKit.At(UiKit.MakeLabel(box, "Clock", "", 104, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 50f, 0f, 420f, 116f);
+            _clock = UiKit.At(UiKit.MakeLabel(box, "Clock", "", 100, UiKit.Fg, TextAnchor.MiddleLeft), 46f, 0f, 420f, 116f);
             _scoreLabel = UiKit.At(UiKit.MakeLabel(box, "ScoreLabel", "", 28, UiKit.Muted, TextAnchor.MiddleRight), 620f, 4f, 410f, 36f);
             _score = UiKit.At(UiKit.MakeLabel(box, "Score", "", 56, UiKit.Fg, TextAnchor.MiddleRight, FontStyle.Bold), 620f, 42f, 410f, 70f);
             _goal = UiKit.At(UiKit.MakeLabel(box, "Goal", "", 34, UiKit.Muted, TextAnchor.MiddleLeft), 50f, 122f, 600f, 46f);
-            _banners = UiKit.At(UiKit.NewRect("Banners", box), 50f, 176f, 980f, 76f);
+            _banners = UiKit.At(UiKit.NewRect("Banners", box), 50f, 188f, 980f, 68f);
 
             Board = new BoardView(box);
             UiKit.At(Board.Root, 50f, 292f, BoardView.Width, BoardView.Height);
             Board.ColumnClicked += c => { if (_waiting) _chosen = c; };
+            Board.Landed += (row, piece) => app.Sfx.Drop(row, piece);
 
             _badge = UiKit.At(UiKit.NewRect("Badge", box), 50f, 1150f, 470f, 68f);
-            _status = UiKit.At(UiKit.MakeLabel(box, "Status", "", 32, UiKit.Muted, TextAnchor.MiddleRight), 660f, 122f, 370f, 46f);
-            _chainPill = UiKit.At(UiKit.MakePill(box, "Chain", UiKit.Alpha(UiKit.Me, 0.18f)), 760f, 1152f, 270f, 64f);
-            _chainText = UiKit.MakeLabel(_chainPill.transform, "Text", "", 34, UiKit.Me, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _you = UiKit.At(UiKit.MakeLabel(box, "You", "Tu", 32, UiKit.Muted, TextAnchor.MiddleCenter, FontStyle.Bold), YouX, 118f, YouW, 46f);
+            _foe = UiKit.At(UiKit.MakeLabel(box, "Foe", "Avversario", 32, UiKit.Muted, TextAnchor.MiddleCenter, FontStyle.Bold), FoeX, 118f, FoeW, 46f);
+            _turnLine = UiKit.At(UiKit.MakePanel(box, "TurnLine", UiKit.Me), YouX, 166f, YouW, 4f);
+            _chainPill = UiKit.At(UiKit.MakePill(box, "Chain", UiKit.Alpha(UiKit.Best, 0.12f)), 760f, 1152f, 270f, 64f);
+            _chainText = UiKit.MakeLabel(_chainPill.transform, "Text", "", 32, UiKit.Best, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.Place(_chainText.rectTransform, 0.04f, 0f, 0.96f, 1f);
             _strip = UiKit.At(UiKit.NewRect("Strip", box), 50f, 1234f, 980f, 50f);
 
@@ -104,11 +108,11 @@ namespace Catena4.Game
         SpecialButton MakeSpecial(SpecialKind kind, string name, Sprite icon, float x)
         {
             var s = new SpecialButton();
-            var card = UiKit.At(UiKit.Card(_specials, name, UiKit.Panel, UiKit.Line), x, 0f, 480f, 170f);
+            var card = UiKit.At(UiKit.Card(_specials, name, UiKit.Panel, UiKit.Line), x, 0f, 480f, 112f);
+            s.Group = card.gameObject.AddComponent<CanvasGroup>();
             s.Ring = card.transform.GetChild(0).GetComponent<Image>();
-            UiKit.At(UiKit.MakeIcon(card.transform, icon, UiKit.Bonus), 26f, 24f, 48f, 48f);
-            UiKit.At(UiKit.MakeLabel(card.transform, "Name", name, 38, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 90f, 20f, 370f, 56f);
-            s.Note = UiKit.At(UiKit.MakeLabel(card.transform, "Note", "", 28, UiKit.Muted, TextAnchor.UpperLeft), 26f, 84f, 430f, 76f);
+            UiKit.At(UiKit.MakeIcon(card.transform, icon, UiKit.Bonus), 30f, 34f, 44f, 44f);
+            UiKit.At(UiKit.MakeLabel(card.transform, "Name", name, 38, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 96f, 0f, 360f, 112f);
             s.B = UiKit.Tappable(card, () => Arm(kind));
             return s;
         }
@@ -118,14 +122,42 @@ namespace Catena4.Game
         /// <summary>Prepara la schermata; lives < 0 nasconde i cuori.</summary>
         public void Setup(string title, string goal, int lives, string scoreLabel, int score, double seconds)
         {
-            _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = App.Num(score);
+            _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = score < 0 ? "" : App.Num(score);
             App.Clear(_lives);
             for (int i = 0; i < lives; i++)
                 UiKit.At(UiKit.MakeIcon(_lives, Icons.Heart, UiKit.Opp), 312f - (i + 1) * 60f, 0f, 52f, 52f);
             App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); _stripCount = 0;
-            _status.text = ""; SetChain(0, false);
+            SetChain(0, false); ShowTurn(0);
             _left = seconds; _playing = false; ShowClock(1.0);
             _specials.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// La linea del turno: scivola sotto chi deve muovere e, mentre l'avversario pensa, respira piano.
+        /// Ogni chiamata sostituisce l'animazione precedente.
+        /// </summary>
+        async void ShowTurn(int piece)
+        {
+            if (_turnShown == piece && piece != 0) return;
+            _turnShown = piece;
+            bool foe = piece == Piece.Ai;
+            _you.color = piece == Piece.Hum ? UiKit.Fg : UiKit.Muted;
+            _foe.color = foe ? UiKit.Fg : UiKit.Muted;
+            _turnLine.gameObject.SetActive(piece != 0);
+            if (piece == 0) return;
+            var rt = _turnLine.rectTransform;
+            Vector2 p0 = rt.anchoredPosition, s0 = rt.sizeDelta; Color c0 = _turnLine.color;
+            float x = foe ? FoeX : YouX, w = foe ? FoeW : YouW;
+            Vector2 p1 = new Vector2(x + w * 0.5f, p0.y), s1 = new Vector2(w, s0.y); Color c1 = foe ? UiKit.Opp : UiKit.Me;
+            for (float t = 0f; _turnShown == piece && rt != null; t += Anim.Dt)
+            {
+                float k = Anim.EaseOut(Mathf.Clamp01(t / 0.32f));
+                rt.anchoredPosition = Vector2.LerpUnclamped(p0, p1, k);
+                rt.sizeDelta = Vector2.LerpUnclamped(s0, s1, k);
+                _turnLine.color = UiKit.Alpha(Color.Lerp(c0, c1, k), foe && t > 0.32f ? 0.675f + 0.325f * Mathf.Cos((t - 0.32f) * 4f) : 1f);
+                if (!foe && t >= 0.32f) return;
+                await Task.Yield();
+            }
         }
 
         void ShowClock(double speed)
@@ -150,47 +182,46 @@ namespace Catena4.Game
             App.Clear(_banners);
             var lines = new List<KeyValuePair<Sprite, string>>();
             int intruder = -1;
-            if (_armed == SpecialKind.Gravity) lines.Add(Line(Icons.UpDown, "Gravità armata: scegli la colonna. Si ribalta dopo la risposta"));
-            if (_armed == SpecialKind.Intruder) lines.Add(Line(Icons.Diamond, "Intruso armato: scegli la colonna. Poi cade una pedina neutra"));
+            if (_armed == SpecialKind.Gravity) lines.Add(Line(Icons.UpDown, "Gravità: scegli la colonna"));
+            if (_armed == SpecialKind.Intruder) lines.Add(Line(Icons.Diamond, "Intruso: scegli la colonna"));
             foreach (var ev in e.Pending)
             {
                 string when = InMoves(ev.Remaining(e.Ply));
-                if (ev.Kind == EventKind.Gravity) lines.Add(Line(Icons.UpDown, "Gravità " + when + ": la tavola si ribalta"));
-                else if (ev.Kind == EventKind.Turbo) lines.Add(Line(Icons.Bolt, "Turbo " + when + ": orologio doppio"));
+                if (ev.Kind == EventKind.Gravity) lines.Add(Line(Icons.UpDown, "Gravità " + when));
+                else if (ev.Kind == EventKind.Turbo) lines.Add(Line(Icons.Bolt, "Turbo " + when));
                 else
                 {
                     intruder = EventScheduler.IntruderColumn(e.S, ev.Col);
-                    lines.Add(Line(Icons.Diamond, "Intruso " + when + " in colonna " + (intruder + 1)));
+                    lines.Add(Line(Icons.Diamond, "Intruso " + when));
                 }
             }
-            if (e.ClockSpeed > 1.0) lines.Add(Line(Icons.Bolt, "Turbo: orologio doppio ancora per " + Moves(e.TurboUntilPly - e.Ply)));
+            if (e.ClockSpeed > 1.0) lines.Add(Line(Icons.Bolt, "Turbo · " + Moves(e.TurboUntilPly - e.Ply)));
             Board.SetIntruderColumn(intruder);
             int n = Math.Min(lines.Count, 2);
             float w = n == 0 ? 0f : (980f - (n - 1) * 16f) / n;
             for (int i = 0; i < n; i++)
             {
-                var p = UiKit.At(UiKit.Card(_banners, "Banner", UiKit.Hex(0x2A2412), UiKit.Alpha(UiKit.Bonus, 0.6f)), i * (w + 16f), 0f, w, 76f);
-                UiKit.At(UiKit.MakeIcon(p.transform, lines[i].Key, UiKit.Bonus), 18f, 18f, 40f, 40f);
-                UiKit.At(UiKit.MakeLabel(p.transform, "Text", lines[i].Value, 30, UiKit.Bonus, TextAnchor.MiddleLeft, FontStyle.Bold), 72f, 4f, w - 88f, 68f);
+                var p = UiKit.At(UiKit.Card(_banners, "Banner", UiKit.Hex(0xF7F0E1), UiKit.Hex(0xE2CFA6)), i * (w + 16f), 0f, w, 68f);
+                UiKit.At(UiKit.MakeIcon(p.transform, lines[i].Key, UiKit.Bonus), 20f, 16f, 36f, 36f);
+                UiKit.At(UiKit.MakeLabel(p.transform, "Text", lines[i].Value, 30, UiKit.Bonus, TextAnchor.MiddleLeft, FontStyle.Bold), 72f, 2f, w - 88f, 64f);
             }
         }
         static KeyValuePair<Sprite, string> Line(Sprite s, string t) { return new KeyValuePair<Sprite, string>(s, t); }
         static string Moves(int n) { return n == 1 ? "1 mossa" : n + " mosse"; }
-        static string InMoves(int n) { return n <= 1 ? "alla prossima mossa" : "tra " + n + " mosse"; }
+        static string InMoves(int n) { return n <= 1 ? "tra 1 mossa" : "tra " + n + " mosse"; }
 
         void RefreshSpecials()
         {
             _specials.gameObject.SetActive(_cfg.Specials);
-            Refresh(_gravity, SpecialKind.Gravity, _cfg.Engine.UsedGravity, "Si ribalta dopo la risposta avversaria");
-            Refresh(_intruder, SpecialKind.Intruder, _cfg.Engine.UsedIntruder, "Cade subito una pedina neutra a caso");
+            Refresh(_gravity, SpecialKind.Gravity);
+            Refresh(_intruder, SpecialKind.Intruder);
         }
-        void Refresh(SpecialButton s, SpecialKind kind, bool used, string note)
+        void Refresh(SpecialButton s, SpecialKind kind)
         {
             bool can = _waiting && _cfg.Engine.CanArm(kind);
             s.B.interactable = can;
+            s.Group.alpha = (kind == SpecialKind.Gravity ? _cfg.Engine.UsedGravity : _cfg.Engine.UsedIntruder) ? 0.35f : 1f;      // spenta = gia' usata
             s.Ring.color = _armed == kind ? UiKit.Bonus : UiKit.Line;
-            s.Note.text = used ? "Già " + (kind == SpecialKind.Gravity ? "usata" : "usato") + " in questa partita" : _armed == kind ? "Ora tocca una colonna" : note;
-            s.Note.color = _armed == kind ? UiKit.Bonus : UiKit.Muted;
         }
 
         void Arm(SpecialKind kind)
@@ -265,9 +296,8 @@ namespace Catena4.Game
                 {
                     if (e.Turn == Piece.Hum)
                     {
-                        _status.text = "Tocca a te";
+                        ShowTurn(Piece.Hum);
                         int col = await WaitHumanAsync(ct);
-                        _status.text = "";
                         if (col == Timeout) 
                         {
                             o.Result = MatchResult.Timeout;
@@ -303,7 +333,7 @@ namespace Catena4.Game
                     }
                     else
                     {
-                        _status.text = "L'avversario pensa…";
+                        ShowTurn(Piece.Ai);
                         if (ai == null) ai = StartAi(e.Ply);
                         float from = Time.unscaledTime;
                         int col = await Anim.Await(ai, ct);
@@ -311,7 +341,6 @@ namespace Catena4.Game
                         await Anim.Wait(0.6f - (Time.unscaledTime - from), ct);
                         var rep = e.Play(col, SpecialKind.None);
                         if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
-                        _status.text = "";
                         await AnimateAsync(rep, 0, rep.Steps.Count, null, ct);
                     }
                     if (e.Over) { o.Result = e.Result; break; }
@@ -319,11 +348,11 @@ namespace Catena4.Game
                 }
                 o.SecondsLeft = _left;
                 _playing = false;
-                App.Clear(_banners); _status.text = "";
+                App.Clear(_banners); ShowTurn(0);
                 await Anim.Wait(o.Result == MatchResult.Fail ? 1.1f : 0.6f, ct);
                 return o;
             }
-            finally { _playing = false; _waiting = false; }
+            finally { _playing = false; _waiting = false; ShowTurn(0); }
         }
 
         /// <summary>Evidenzia le colonne che conservavano l'esito migliore.</summary>
@@ -348,13 +377,11 @@ namespace Catena4.Game
                 {
                     case StepKind.Drop:
                         await Board.DropAsync(s.Col, s.Row, s.Piece, slow, ct);
-                        _app.Sfx.Drop();
                         break;
                     case StepKind.Intruder:
                         RefreshEvents();
                         _app.Sfx.Event();
                         await Board.DropAsync(s.Col, s.Row, s.Piece, null, ct);
-                        _app.Sfx.Drop();
                         break;
                     case StepKind.Flip:
                         _app.Sfx.Flip();
@@ -382,16 +409,13 @@ namespace Catena4.Game
             var color = RatingUi.ColorOf(j.Cls);
 
             App.Clear(_badge);
-            var pill = UiKit.At(UiKit.MakePill(_badge, "Pill", UiKit.Alpha(color, j.Estimated ? 0.08f : 0.2f)), 0f, 0f, j.Estimated ? 420f : 330f, 68f);
-            var icon = UiKit.At(UiKit.NewRect("Icon", pill.transform), 18f, 10f, 48f, 48f);
-            RatingUi.Symbol(icon, j.Cls, color, 36);
-            UiKit.At(UiKit.MakeLabel(pill.transform, "Name", RatingUi.Name(j.Cls) + (j.Estimated ? "  <size=26>~ stima</size>" : ""), 36, color, TextAnchor.MiddleLeft, FontStyle.Bold),
-                     76f, 0f, j.Estimated ? 335f : 245f, 68f);
-            Anim.Pop(pill.transform, 1.12f, 0.22f);
+            var seal = UiKit.At(RatingUi.Chip(_badge, j.Cls, j.Estimated), 0f, 0f, 68f, 68f);
+            Anim.Stamp(seal.transform, 0.16f);
+            UiKit.At(UiKit.MakeLabel(_badge, "Name", RatingUi.Name(j.Cls), 38, color, TextAnchor.MiddleLeft, FontStyle.Bold),
+                     88f, 0f, 380f, 68f);
 
             const float step = 46.6f;                                     // 21 voti, il massimo per partita, stanno in una riga
-            var chip = UiKit.At(RatingUi.Chip(_strip, j.Cls, j.Estimated), _stripCount * step, 2f, 43f, 43f);
-            Anim.Pop(chip.transform, 1.3f, 0.25f);
+            UiKit.At(RatingUi.Chip(_strip, j.Cls, j.Estimated), _stripCount * step, 2f, 40f, 40f);
             _stripCount++;
 
             SetChain(chain, chain > before);

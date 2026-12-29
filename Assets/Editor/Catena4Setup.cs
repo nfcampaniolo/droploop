@@ -31,6 +31,36 @@ namespace Catena4.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.example.catena4");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            Icons();
+            // avvio: niente logo, solo il fondo carta
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.SplashScreen.backgroundColor = UiKit.Bg;
+        }
+
+        /// <summary>Icona da Assets/Art: intera per tutti, a due strati (fondo e disegno) dove il telefono la ritaglia.</summary>
+        static void Icons()
+        {
+            Texture2D full = Art("icon"), front = Art("icon_front"), back = Art("icon_back");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { full }, IconKind.Any);
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var i in icons) if (i.minLayerCount >= 2) i.SetTextures(back, front); else i.SetTextures(full);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+        }
+
+        static Texture2D Art(string name)
+        {
+            string path = "Assets/Art/" + name + ".png";
+            var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (imp.textureCompression != TextureImporterCompression.Uncompressed || imp.mipmapEnabled)
+            {
+                imp.textureCompression = TextureImporterCompression.Uncompressed; imp.mipmapEnabled = false; imp.alphaIsTransparency = true;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         [MenuItem("Catena 4/Build Android (APK di prova)")]

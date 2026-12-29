@@ -7,21 +7,23 @@ namespace Catena4.Game
     /// <summary>Piccoli costruttori di uGUI da codice: nessun prefab, nessuna scena da montare a mano.</summary>
     public static class UiKit
     {
-        public static readonly Color Bg = Hex(0x0E0F1F);
-        public static readonly Color Panel = Hex(0x171935);
-        public static readonly Color BoardColor = Hex(0x2B2E7A);
-        public static readonly Color Hole = Hex(0x080915);
-        public static readonly Color Line = Hex(0x2D3060);
-        public static readonly Color Me = Hex(0x3EE6B4);
-        public static readonly Color Opp = Hex(0xFF5B8D);
-        public static readonly Color Bonus = Hex(0xFFC65A);
-        public static readonly Color Ink = Hex(0x03231A);
-        public static readonly Color Fg = Hex(0xEEF0FF);
-        public static readonly Color Muted = Hex(0xA0A5D6);
-        public static readonly Color Neutral = Hex(0xA3ACC0);
-        public static readonly Color Cyan = Hex(0x6FE3FF);
-        public static readonly Color Good = Hex(0x9AD98A);
-        public static readonly Color Red = Hex(0xFF5D6C);
+        // Carta, inchiostro e due soli colori forti: indaco (ai) per il giocatore, vermiglio (shu) per l'avversario.
+        // I voti usano tinte tradizionali scure, leggibili sul fondo chiaro.
+        public static readonly Color Bg = Hex(0xF5F5F1);
+        public static readonly Color Panel = Hex(0xFFFFFF);
+        public static readonly Color Hole = Hex(0xE6E7E3);
+        public static readonly Color Line = Hex(0xDADBD6);
+        public static readonly Color Me = Hex(0x26437A);
+        public static readonly Color Opp = Hex(0xCF4429);
+        public static readonly Color Bonus = Hex(0x8F5D0B);
+        public static readonly Color OnFill = Hex(0xFFFFFF);     // testo sopra un colore pieno
+        public static readonly Color Fg = Hex(0x1B2130);
+        public static readonly Color Muted = Hex(0x646A76);
+        public static readonly Color Neutral = Hex(0x969B9D);
+        public static readonly Color Violet = Hex(0x6A4A94);
+        public static readonly Color Best = Hex(0x2D6A50);
+        public static readonly Color Good = Hex(0x5F7D2C);
+        public static readonly Color Red = Hex(0xA3213A);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
 
         public static Color Hex(int rgb)
@@ -31,21 +33,22 @@ namespace Catena4.Game
 
         static Sprite _rounded;
         static Sprite _circle;
-        static Font _font;
+        static Font _font, _bold;
 
         /// <summary>Rettangolo ad angoli tondi, 9-slice (usare Image.Type.Sliced).</summary>
-        public static Sprite Rounded { get { if (_rounded == null) _rounded = MakeRounded(64, 22); return _rounded; } }
+        public static Sprite Rounded { get { if (_rounded == null) _rounded = MakeRounded(48, 12); return _rounded; } }
         /// <summary>Cerchio pieno.</summary>
         public static Sprite Circle { get { if (_circle == null) _circle = MakeRounded(128, 64); return _circle; } }
 
-        public static Font DefaultFont
+        /// <summary>Zen Kaku Gothic New (Resources/Fonts, licenza OFL), ridotto ai caratteri latini.</summary>
+        public static Font FontOf(bool bold)
         {
-            get
+            if (_font == null)
             {
-                if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Helvetica" }, 16);
-                return _font;
+                _font = Resources.Load<Font>("Fonts/ZenKaku-Regular");
+                _bold = Resources.Load<Font>("Fonts/ZenKaku-Bold");
             }
+            return bold ? _bold : _font;
         }
 
         static Sprite MakeRounded(int size, int radius)
@@ -106,12 +109,11 @@ namespace Catena4.Game
         {
             var rt = NewRect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = DefaultFont;
+            t.font = FontOf(style == FontStyle.Bold);
             t.text = text;
             t.fontSize = size;
             t.color = color;
             t.alignment = anchor;
-            t.fontStyle = style;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
             t.resizeTextForBestFit = true;
@@ -129,10 +131,10 @@ namespace Catena4.Game
             b.targetGraphic = img;
             b.onClick.AddListener(onClick);
             var colors = b.colors;
-            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
             colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
             b.colors = colors;
-            labelText = MakeLabel(img.transform, "Label", label, 46, fg, TextAnchor.MiddleCenter, FontStyle.Bold);
+            labelText = MakeLabel(img.transform, "Label", label, 40, fg, TextAnchor.MiddleCenter, FontStyle.Bold);
             Place(labelText.rectTransform, 0.03f, 0f, 0.97f, 1f);
             return b;
         }
@@ -141,7 +143,7 @@ namespace Catena4.Game
 
         static Sprite _ring;
         /// <summary>Solo il bordo del rettangolo arrotondato (9-slice).</summary>
-        public static Sprite Ring { get { if (_ring == null) _ring = MakeRing(64, 22, 3f); return _ring; } }
+        public static Sprite Ring { get { if (_ring == null) _ring = MakeRing(48, 12, 2f); return _ring; } }
 
         static Sprite MakeRing(int size, int radius, float width)
         {
@@ -190,6 +192,16 @@ namespace Catena4.Game
             return img;
         }
 
+        /// <summary>Pulsante principale (pieno, indaco) o secondario (bianco con filo).</summary>
+        public static Button MakeAction(Transform parent, string name, string label, bool primary, UnityAction onClick, out Text labelText)
+        {
+            var b = MakeButton(parent, name, label, primary ? Me : Panel, primary ? OnFill : Fg, onClick, out labelText);
+            if (primary) return b;
+            var ring = MakePanel(b.transform, "Border", Line);
+            ring.sprite = Ring; ring.type = Image.Type.Sliced; Place(ring.rectTransform, 0, 0, 1, 1);
+            return b;
+        }
+
         /// <summary>Rende toccabile un pannello intero (schede della Home).</summary>
         public static Button Tappable(Image img, UnityAction onClick)
         {
@@ -197,7 +209,7 @@ namespace Catena4.Game
             var b = img.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
             var colors = b.colors;
-            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
             colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
             b.colors = colors;
             b.onClick.AddListener(onClick);

@@ -248,15 +248,15 @@ namespace Catena4.Core
         public static readonly CosmeticItem[] All =
         {
             new CosmeticItem("disc_classic", "Classiche", "disc", 0),
-            new CosmeticItem("disc_neon", "Neon", "disc", 40),
+            new CosmeticItem("disc_neon", "Lacca", "disc", 40),
             new CosmeticItem("disc_glass", "Vetro", "disc", 80),
             new CosmeticItem("disc_gold", "Oro", "disc", 160),
-            new CosmeticItem("board_midnight", "Mezzanotte", "board", 0),
+            new CosmeticItem("board_midnight", "Carta", "board", 0),
             new CosmeticItem("board_wood", "Legno", "board", 60),
-            new CosmeticItem("board_circuit", "Circuito", "board", 120),
+            new CosmeticItem("board_circuit", "Onde", "board", 120),
             new CosmeticItem("fx_classic", "Caduta classica", "fx", 0),
-            new CosmeticItem("fx_spark", "Scintille", "fx", 50),
-            new CosmeticItem("fx_comet", "Cometa", "fx", 100),
+            new CosmeticItem("fx_spark", "Petali", "fx", 50),
+            new CosmeticItem("fx_comet", "Inchiostro", "fx", 100),
         };
         public static CosmeticItem Find(string id) { foreach (var c in All) if (c.Id == id) return c; return null; }
     }

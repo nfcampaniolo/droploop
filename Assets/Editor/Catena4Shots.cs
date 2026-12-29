@@ -1,0 +1,118 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using Catena4.Game;
+
+namespace Catena4.EditorTools
+{
+    /// <summary>
+    /// Prova da riga di comando: entra in Play, gioca con i pulsanti veri e salva le schermate in Builds/shots.
+    /// Unity -batchmode -projectPath . -executeMethod Catena4.EditorTools.Catena4Shots.Run
+    /// Si ferma se nell'editor c'e' gia' un salvataggio, per non toccarlo.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class Catena4Shots
+    {
+        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/";
+        static IEnumerator _run; static RenderTexture _rt; static Camera _cam; static int _bad;
+
+        static Catena4Shots()
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            Application.logMessageReceived += (m, stack, type) =>
+            {
+                if (type == LogType.Exception && stack.Contains("Catena4")) { _bad++; Note(m + "\n" + stack); }
+            };
+            EditorApplication.update += Tick;
+        }
+
+        public static void Run()
+        {
+            if (PlayerPrefs.HasKey(Save)) { Debug.LogError("C'e' un salvataggio nell'editor: mi fermo."); EditorApplication.Exit(3); return; }
+            if (Directory.Exists(Out)) Directory.Delete(Out, true);
+            Directory.CreateDirectory(Out);
+            SessionState.SetBool(Key, true);
+            EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
+            EditorApplication.EnterPlaymode();
+        }
+
+        static void Note(string s) { File.AppendAllText(Out + "note.txt", s + "\n"); }
+
+        static void Tick()
+        {
+            if (!EditorApplication.isPlaying) return;
+            if (_run == null) _run = Script();
+            try { if (Step(_run)) return; } catch (Exception e) { _bad++; Note(e.ToString()); }
+            EditorApplication.update -= Tick;
+            PlayerPrefs.DeleteKey(Save); PlayerPrefs.Save();
+            Note("errori " + _bad);
+            EditorApplication.Exit(_bad == 0 ? 0 : 2);
+        }
+
+        static bool Step(IEnumerator it)
+        {
+            var inner = it.Current as IEnumerator;
+            if (inner != null && Step(inner)) return true;
+            return it.MoveNext();
+        }
+
+        static Button Find(string name) { return UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name == name && b.interactable && b.isActiveAndEnabled); }
+        static IEnumerator Wait(float s) { double t = EditorApplication.timeSinceStartup + s; while (EditorApplication.timeSinceStartup < t) yield return null; }
+        static IEnumerator Until(Func<bool> f, float max) { double t = EditorApplication.timeSinceStartup + max; while (!f() && EditorApplication.timeSinceStartup < t) yield return null; if (!f()) { _bad++; Note("attesa scaduta"); } }
+        static void Tap(string name) { var b = Find(name); if (b == null) { _bad++; Note("manca " + name); } else b.onClick.Invoke(); }
+
+        static void Shot(string name)
+        {
+            Canvas.ForceUpdateCanvases(); _cam.Render();
+            var old = RenderTexture.active; RenderTexture.active = _rt;
+            var t = new Texture2D(_rt.width, _rt.height, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0); t.Apply(); RenderTexture.active = old;
+            File.WriteAllBytes(Out + name + ".png", t.EncodeToPNG()); UnityEngine.Object.Destroy(t);
+        }
+
+        static IEnumerator Script()
+        {
+            yield return Until(() => Find("Skip") != null, 20f);
+            _rt = new RenderTexture(1080, 2280, 24);
+            _cam = UnityEngine.Object.FindFirstObjectByType<Camera>(); _cam.cullingMask = -1; _cam.targetTexture = _rt;
+            var canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = _cam;
+            var app = UnityEngine.Object.FindFirstObjectByType<Catena4Bootstrap>().App;
+            app.Tutorial(); yield return Wait(0.6f); Shot("00_a");
+            Tap("Column4"); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_b"); Tap("TutorialNext");
+            yield return Wait(0.3f); Shot("00_c"); Tap("Column3"); yield return Until(() => Find("TutorialNext") != null, 8f); Tap("TutorialNext");
+            yield return Wait(1f); Shot("00_d"); Tap("TutorialNext"); yield return Wait(0.3f); Shot("00_e"); Tap("TutorialNext");
+            yield return Wait(0.2f); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_f"); Tap("Skip");
+            yield return Wait(1f); Shot("01_home");
+            foreach (string page in new[] { "Puzzles", "Riscatti", "Profile", "Missions", "Shop", "Settings", "Rules" })
+            {
+                if (page == "Missions" || page == "Shop") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
+                yield return Wait(0.3f); Tap(page); yield return Wait(0.4f); Shot("02_" + page.ToLowerInvariant());
+            }
+            app.Home(); yield return Wait(0.3f);
+            Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi"); Tap("go");
+            yield return Until(() => Find("Column0") != null, 10f); Tap("Column0");
+            yield return Until(() => Find("retry") != null || Find("back") != null, 30f); yield return Wait(1f); Shot("04_errore");
+            app.Home(); yield return Wait(0.3f);
+            Tap("Infinity");
+            int n = 0;
+            foreach (int c in new[] { 3, 3, 2, 4, 1, 5, 6, 0, 2, 4, 3, 1, 5, 6, 0, 2, 4, 1, 5, 6, 0 })
+            {
+                yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null, 20f);
+                if (Find("next") != null) break;
+                if (n == 2) Tap("Gravità");
+                if (n == 3) Shot("06_partita");
+                if (Find("Column" + c) == null) continue;
+                Tap("Column" + c); n++; yield return Wait(0.1f);
+                if (n == 3) { yield return Wait(0.32f); Shot("07_caduta"); }
+            }
+            yield return Until(() => Find("next") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
+            Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
+            Tap("Infinity"); yield return Until(() => Find("Column3") != null || Find("Column0") != null, 20f); yield return Wait(0.3f); Shot("11_continua");
+        }
+    }
+}

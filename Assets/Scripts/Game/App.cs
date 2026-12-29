@@ -27,6 +27,7 @@ namespace Catena4.Game
         CancellationTokenSource _flow = new CancellationTokenSource();
         GameObject _page;
         Action _back;
+        string _kind;
         bool _toasting, _disposed;
 
         public PlayerProgress Prog { get { return Save.Data.prog; } }
@@ -64,25 +65,42 @@ namespace Catena4.Game
 
         public void Dispose() { _disposed = true; _flow.Cancel(); }
 
-        RectTransform NewPage(Action back)
+        RectTransform NewPage(Action back, string kind)
         {
+            bool same = _page != null && _kind == kind; _kind = kind;
             _flow.Cancel(); Clear(_overlay);
             if (_page != null) UnityEngine.Object.Destroy(_page);
             Match.Root.gameObject.SetActive(false);
             var rt = UiKit.NewRect("Page", _screens); UiKit.Place(rt, 0, 0, 1, 1);
             _page = rt.gameObject; _back = back;
+            if (!same) Anim.Appear(rt, rt, 28f, 0.22f);        // riaprire la stessa pagina (aggiornamento) non anima
             return rt;
         }
 
-        public void Home() { BeginDay(); _pages.Home(NewPage(null)); }
-        public void PuzzleList(int tier) { _pages.PuzzleList(NewPage(Home), tier); }
-        public void Riscatti() { _pages.Riscatti(NewPage(Home)); }
-        public void Shop() { _pages.Shop(NewPage(Home)); }
-        public void Rules() { _pages.Rules(NewPage(Home)); }
+        public void Home() { BeginDay(); _pages.Home(NewPage(null, "Home")); }
+        public void PuzzleList(int tier) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), tier); }
+        public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
+        public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
+        public void Shop() { _pages.Shop(NewPage(Profile, "Shop")); }
+        public void MissionsPage() { _pages.Missions(NewPage(Profile, "Missions")); }
+        public void Settings() { _pages.Settings(NewPage(Home, "Settings")); }
+        public void Rules() { _pages.Rules(NewPage(Settings, "Rules")); }
+
+        /// <summary>Al primo avvio si impara a giocare, poi si va sempre alla Home.</summary>
+        public void Start() { if (Save.Data.tutorialSeen) Home(); else Tutorial(); }
+        public void Tutorial()
+        {
+            BeginDay();
+            var page = NewPage(EndTutorial, "Tutorial");
+            var t = new Tutorial(this, page);
+            Run(t.PlayAsync);
+        }
+        public void TutorialSeen() { Save.Data.tutorialSeen = true; Save.Save(); }
+        public void EndTutorial() { TutorialSeen(); Home(); }
 
         public void ShowMatch(Action exit)
         {
-            if (_page != null) UnityEngine.Object.Destroy(_page);
+            if (_page != null) { _page.SetActive(false); UnityEngine.Object.Destroy(_page); }
             _page = null; _back = Match.OnBack; Match.ExitRequested = exit;
             Match.Root.gameObject.SetActive(true);
         }
@@ -94,7 +112,7 @@ namespace Catena4.Game
         public void Resume()
         {
             BeginDay();
-            if (_page != null && _back == null) _pages.Home(NewPage(null));
+            if (_page != null && _back == null) _pages.Home(NewPage(null, "Home"));
         }
 
         void BeginDay() { Prog.BeginDay(Today); Commit(); }
@@ -113,9 +131,9 @@ namespace Catena4.Game
 
         public void MakeBack(Transform parent, UnityEngine.Events.UnityAction onClick)
         {
-            var card = UiKit.At(UiKit.Card(parent, "Back", UiKit.Panel, UiKit.Line), 50f, 24f, 92f, 88f);
-            UiKit.Place(UiKit.MakeIcon(card.transform, Icons.Back, UiKit.Fg).rectTransform, 0.25f, 0.25f, 0.75f, 0.75f);
-            UiKit.Tappable(card, () => { Sfx.Tap(); onClick(); });
+            var hit = UiKit.At(UiKit.MakePanel(parent, "Back", UiKit.Bg, true), 30f, 20f, 100f, 96f);
+            UiKit.Place(UiKit.MakeIcon(hit.transform, Icons.Back, UiKit.Fg).rectTransform, 0.24f, 0.24f, 0.76f, 0.76f);
+            UiKit.Tappable(hit, () => { Sfx.Tap(); onClick(); });
         }
 
         public void Log(string name, params object[] pairs)
@@ -145,10 +163,10 @@ namespace Catena4.Game
             while (_toasts.Count > 0 && _overlay != null)
             {
                 string msg = _toasts.Dequeue();
-                var p = UiKit.Card(_overlay.parent, "Toast", UiKit.Hex(0x1C2538), UiKit.Bonus);
+                var p = UiKit.Card(_overlay.parent, "Toast", UiKit.Fg, UiKit.Fg);
                 var rt = p.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.sizeDelta = new Vector2(900f, 104f);
-                var t = UiKit.MakeLabel(rt, "Text", msg, 34, UiKit.Fg, TextAnchor.MiddleCenter, FontStyle.Bold);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.sizeDelta = new Vector2(860f, 92f);
+                var t = UiKit.MakeLabel(rt, "Text", msg, 32, UiKit.OnFill, TextAnchor.MiddleCenter, FontStyle.Bold);
                 UiKit.Place(t.rectTransform, 0.04f, 0f, 0.96f, 1f);
                 for (float e = 0f; e < 2.4f; e += Anim.Dt)
                 {
@@ -161,24 +179,27 @@ namespace Catena4.Game
             _toasting = false;
         }
 
-        /// <summary>Festa per un record: stelline che cadono dietro la scheda.</summary>
+        /// <summary>Festa per un record: petali che scendono piano dietro la scheda.</summary>
         public async void Confetti()
         {
+            const int n = 22;
             var layer = UiKit.NewRect("Confetti", _overlay); UiKit.Place(layer, 0, 0, 1, 1);
-            var rnd = new System.Random(); var bits = new RectTransform[36]; var from = new Vector2[36]; var speed = new float[36];
-            var colors = new[] { UiKit.Me, UiKit.Opp, UiKit.Bonus, UiKit.Cyan };
-            for (int i = 0; i < bits.Length; i++)
+            var rnd = new System.Random(); var bits = new RectTransform[n]; var from = new Vector2[n]; var speed = new float[n];
+            var colors = new[] { UiKit.Opp, UiKit.Hex(0xE59A8C), UiKit.Hex(0xEFC4BA) };
+            for (int i = 0; i < n; i++)
             {
-                var img = UiKit.MakeIcon(layer, i % 3 == 0 ? Icons.Star : Icons.Sparkle, colors[i % 4]);
-                bits[i] = img.rectTransform; float s = 30f + (float)rnd.NextDouble() * 40f;
+                bits[i] = UiKit.MakeIcon(layer, Icons.Petal, colors[i % 3]).rectTransform; float s = 30f + (float)rnd.NextDouble() * 22f;
                 bits[i].anchorMin = bits[i].anchorMax = new Vector2((float)rnd.NextDouble(), 1f); bits[i].sizeDelta = new Vector2(s, s);
-                from[i] = new Vector2(0f, 60f + (float)rnd.NextDouble() * 500f); speed[i] = 700f + (float)rnd.NextDouble() * 600f;
+                from[i] = new Vector2(0f, 60f + (float)rnd.NextDouble() * 700f); speed[i] = 420f + (float)rnd.NextDouble() * 260f;
             }
-            for (float t = 0f; t < 3.4f; t += Anim.Dt)
+            for (float t = 0f; t < 6f; t += Anim.Dt)
             {
                 if (layer == null) return;
-                for (int i = 0; i < bits.Length; i++)
-                    bits[i].anchoredPosition = from[i] + new Vector2(Mathf.Sin(t * 3f + i) * 40f, -speed[i] * t);
+                for (int i = 0; i < n; i++)
+                {
+                    bits[i].anchoredPosition = from[i] + new Vector2(Mathf.Sin(t * 1.6f + i) * 70f, -speed[i] * t);
+                    bits[i].localEulerAngles = new Vector3(0f, 0f, i * 40f + Mathf.Sin(t * 1.3f + i) * 60f);
+                }
                 await Task.Yield();
             }
             if (layer != null) UnityEngine.Object.Destroy(layer.gameObject);

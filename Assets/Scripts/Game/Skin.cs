@@ -6,9 +6,9 @@ namespace Catena4.Game
     /// <summary>Aspetto di pedine, tavola e caduta. Legge i cosmetici indossati (prog.Disc/Board/Fx).</summary>
     public sealed class Skin
     {
-        public Color Me, Opp, Neutral, BoardTop, BoardBottom, Hole;
-        public Sprite Disc;
-        public bool Sparks;
+        public Color Me, Opp, Neutral, Board, Edge, Hole;
+        public Sprite MeDisc, OppDisc;
+        public bool Petals;
 
         /// <summary>Cosmetici gia' disegnati; gli altri del catalogo sono mostrati "in arrivo" e non si comprano.</summary>
         public static bool Available(string id)
@@ -19,43 +19,41 @@ namespace Catena4.Game
 
         public static Skin From(PlayerProgress p)
         {
-            var s = new Skin { Neutral = UiKit.Neutral, Me = UiKit.Me, Opp = UiKit.Opp, Hole = UiKit.Hole };
-            bool neon = p.Disc == "disc_neon";
-            if (neon) { s.Me = UiKit.Hex(0x2BFFC6); s.Opp = UiKit.Hex(0xFF3FA4); }
-            s.Disc = DiscSprite(neon);
-            bool wood = p.Board == "board_wood";
-            s.BoardTop = UiKit.Hex(wood ? 0x9A6A3C : 0x2A4A9C);
-            s.BoardBottom = UiKit.Hex(wood ? 0x6B4423 : 0x1B3374);
-            s.Sparks = p.Fx == "fx_spark";
-            return s;
+            bool lacquer = p.Disc == "disc_neon", wood = p.Board == "board_wood";
+            return new Skin
+            {
+                Neutral = UiKit.Neutral,
+                Me = lacquer ? UiKit.Hex(0x37322F) : UiKit.Me, Opp = lacquer ? UiKit.Hex(0xB3262A) : UiKit.Opp,
+                MeDisc = DiscSprite(lacquer ? 2 : 0), OppDisc = DiscSprite(lacquer ? 3 : 1),
+                Board = wood ? UiKit.Hex(0xE2C69B) : UiKit.Panel, Edge = wood ? UiKit.Hex(0xC9A671) : UiKit.Line, Hole = wood ? UiKit.Hex(0xC4A06B) : UiKit.Hole,
+                Petals = p.Fx == "fx_spark",
+            };
         }
 
-        static readonly Sprite[] Discs = new Sprite[2];
+        static readonly Sprite[] Discs = new Sprite[4];
 
-        /// <summary>Pedina in scala di grigi, colorata dall'Image: sfumata (classica) oppure anello luminoso (neon).</summary>
-        static Sprite DiscSprite(bool neon)
+        /// <summary>Pedine piatte. Quella dell'avversario ha un anello inciso: si distinguono anche senza vedere i colori. 2 e 3 = laccate, con riflesso.</summary>
+        static Sprite DiscSprite(int kind)
         {
-            int k = neon ? 1 : 0;
-            if (Discs[k] != null) return Discs[k];
-            const int n = 128;
+            if (Discs[kind] != null) return Discs[kind];
+            const int n = 160;
+            bool ring = kind % 2 == 1, gloss = kind >= 2;
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float dx = (x + 0.5f) / n - 0.5f, dy = (y + 0.5f) / n - 0.5f;
-                    float d = Mathf.Sqrt(dx * dx + dy * dy) * 2f, v;
-                    float a = Mathf.Clamp01((1f - d) * n * 0.5f);
-                    if (neon) v = d > 0.8f ? 1f : d > 0.68f ? 0.3f : Mathf.Lerp(0.75f, 0.42f, d / 0.68f);
-                    else
+                    float d = Mathf.Sqrt(dx * dx + dy * dy) * 2f, v = gloss ? 0.8f : 1f;
+                    if (ring) v *= 1f - 0.2f * Mathf.Clamp01((0.05f - Mathf.Abs(d - 0.56f)) * n * 0.25f);
+                    if (gloss)
                     {
-                        float hx = dx + 0.14f, hy = dy - 0.18f;               // luce in alto a sinistra
-                        v = Mathf.Lerp(1f, 0.62f, Mathf.Clamp01(Mathf.Sqrt(hx * hx + hy * hy) * 1.45f));
-                        if (d > 0.62f && d < 0.7f) v *= 0.88f;
+                        float hx = dx + 0.1f, hy = dy - 0.16f;
+                        v += 0.2f * Mathf.Clamp01(1f - (hx * hx * 14f + hy * hy * 60f));
                     }
                     byte g = (byte)(v * 255f);
-                    px[y * n + x] = new Color32(g, g, g, (byte)(a * 255f));
+                    px[y * n + x] = new Color32(g, g, g, (byte)(Mathf.Clamp01((1f - d) * n * 0.5f) * 255f));
                 }
-            return Discs[k] = UiKit.ToSprite(px, n, n, 0);
+            return Discs[kind] = UiKit.ToSprite(px, n, n, 0);
         }
     }
 }

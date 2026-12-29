@@ -11,7 +11,7 @@ namespace Catena4.Game
     /// <summary>Le schermate fuori dalla partita. Ogni apertura le ricostruisce dai dati salvati: niente stato da tenere allineato.</summary>
     public sealed class Pages
     {
-        const float W = 980f, X = 50f;
+        const float W = 980f, X = 50f, RowH = 168f;
         readonly App _app;
         public Pages(App app) { _app = app; }
 
@@ -34,181 +34,223 @@ namespace Catena4.Game
         Button Btn(Transform p, string name, string text, bool primary, float x, float y, float w, float h, Action onClick)
         {
             Text t;
-            var b = UiKit.MakeButton(p, name, text, primary ? UiKit.Me : UiKit.Line, primary ? UiKit.Ink : UiKit.Fg, () => { _app.Sfx.Tap(); onClick(); }, out t);
-            t.resizeTextMaxSize = t.fontSize = h < 90f ? 32 : 44;
+            var b = UiKit.MakeAction(p, name, text, primary, () => { _app.Sfx.Tap(); onClick(); }, out t);
+            t.resizeTextMaxSize = t.fontSize = h < 90f ? 30 : 40;
             return UiKit.At(b, x, y, w, h);
         }
 
-        Image TapCard(Transform p, string name, float y, float h, Action onClick, float x = X, float w = W)
+        /// <summary>Riga di menu: un nome, al massimo un dato, un filo sotto.</summary>
+        Transform MenuRow(Transform p, string name, string title, string value, Color valueColor, float y, Action onClick)
         {
-            var c = UiKit.At(UiKit.Card(p, name, UiKit.Panel, UiKit.Line), x, y, w, h);
-            UiKit.Tappable(c, () => { _app.Sfx.Tap(); onClick(); });
-            return c;
+            var row = UiKit.At(UiKit.MakePanel(p, name, UiKit.Bg), X, y, W, RowH);
+            UiKit.Tappable(row, () => { _app.Sfx.Tap(); onClick(); });
+            Label(row.transform, title, 46, UiKit.Fg, 0f, 0f, 560f, RowH, TextAnchor.MiddleLeft, true);
+            Label(row.transform, value, 38, valueColor, 560f, 0f, 420f, RowH, TextAnchor.MiddleRight);
+            if (value == "") UiKit.At(UiKit.MakeIcon(row.transform, Icons.Next, UiKit.Muted), W - 40f, RowH / 2f - 20f, 40f, 40f).gameObject.name = "Chevron";
+            UiKit.At(UiKit.MakePanel(row.transform, "Rule", UiKit.Line), 0f, RowH - 2f, W, 2f);
+            return row.transform;
         }
 
-        static void Badge(Transform p, Sprite icon, Color color, string text, float x, float y, float w)
-        {
-            var pill = UiKit.At(UiKit.MakePill(p, "Badge", UiKit.Alpha(color, 0.16f)), x, y, w, 60f);
-            UiKit.At(UiKit.MakeIcon(pill.transform, icon, color), 16f, 11f, 38f, 38f);
-            Label(pill.transform, text, 30, color, 62f, 0f, w - 74f, 60f, TextAnchor.MiddleLeft, true);
-        }
+        static void Rule(Transform p, float y) { UiKit.At(UiKit.MakePanel(p, "Rule", UiKit.Line), X, y, W, 2f); }
 
         static void Bar(Transform p, float x, float y, float w, float fraction, Color color)
         {
-            UiKit.At(UiKit.MakePill(p, "Track", UiKit.Line), x, y, w, 14f);
-            if (fraction > 0f) UiKit.At(UiKit.MakePill(p, "Fill", color), x, y, Mathf.Max(14f, w * Mathf.Clamp01(fraction)), 14f);
+            UiKit.At(UiKit.MakePill(p, "Track", UiKit.Line), x, y, w, 6f);
+            if (fraction > 0f) UiKit.At(UiKit.MakePill(p, "Fill", color), x, y, Mathf.Max(6f, w * Mathf.Clamp01(fraction)), 6f);
         }
 
-        void Header(Transform c, string title)
+        void Header(Transform c, string title, Action back = null)
         {
-            _app.MakeBack(c, _app.Home);
-            Label(c, title, 48, UiKit.Fg, 166f, 24f, 560f, 88f, TextAnchor.MiddleLeft, true);
+            _app.MakeBack(c, () => (back ?? _app.Home)());
+            Label(c, title, 46, UiKit.Fg, 146f, 24f, 560f, 88f, TextAnchor.MiddleLeft, true);
         }
 
         // ================================================================ Home
 
+        /// <summary>Barra (profilo, marchio, impostazioni), Infinity a un tocco, tre icone. Si adatta all'altezza del telefono, senza scorrere.</summary>
         public void Home(RectTransform page)
         {
-            const float height = 1890f;
-            var c = Column(UiKit.MakeScroll(page, height), height);
-            int today = _app.Today; var save = _app.Save; var data = save.Data;
+            Canvas.ForceUpdateCanvases();
+            float height = Mathf.Max(1700f, page.rect.height);
+            var c = Column(page, height);
+            int today = _app.Today; var data = _app.Save.Data;
 
-            Label(c, "Catena <color=#3EE6B4>4</color>", 80, UiKit.Fg, X, 24f, 520f, 100f, TextAnchor.MiddleLeft, true);
-            Badge(c, Icons.Gem, UiKit.Cyan, App.Num(Prog.Gems), 700f, 44f, 210f);
-            var gear = UiKit.At(UiKit.Card(c, "Settings", UiKit.Panel, UiKit.Line), 938f, 30f, 92f, 88f);
-            UiKit.Place(UiKit.MakeIcon(gear.transform, Icons.Gear, UiKit.Muted).rectTransform, 0.22f, 0.22f, 0.78f, 0.78f);
-            UiKit.Tappable(gear, () => { _app.Sfx.Tap(); _app.Run(SettingsAsync); });
+            bool claim = false;
+            for (int i = 0; i < 3; i++) claim |= Prog.Missions.IsDone(i) && !Prog.Missions.Claimed[i];
+            Badge(BarIcon(c, "Profile", Icons.Person, 50f, _app.Profile), claim ? "" : null, 66f, 2f);
+            BarIcon(c, "Settings", Icons.Gear, 942f, _app.Settings);
+            Label(c, "Catena 4", 42, UiKit.Fg, 290f, 32f, 500f, 88f, TextAnchor.MiddleCenter, true);
 
-            float y = 150f;
-            y += DailyCard(c, y, today) + 24f;
-            y += Missions(c, y) + 24f;
-
-            var run = save.LoadRun();
-            var inf = TapCard(c, "Infinity", y, 176f, () => _app.Run(_app.Flows.InfinityEntryAsync));
-            inf.color = UiKit.Hex(0x1F2350);
-            Label(inf.transform, "Infinity", 50, UiKit.Fg, 36f, 24f, 560f, 64f, TextAnchor.MiddleLeft, true);
-            Label(inf.transform, run != null ? "Riprendi: livello " + run.Level + " · " + App.Plural(run.Lives, "vita", "vite") + " · " + App.Num(run.Score) + " punti"
-                                             : "Partite sempre più dure, una dopo l'altra", 32, run != null ? UiKit.Bonus : UiKit.Muted, 36f, 94f, 900f, 50f);
-            y += 200f;
-
-            int solved = 0; foreach (int s in data.puzzleStars) if (s > 0) solved++;
-            var puz = TapCard(c, "Puzzles", y, 160f, () => _app.PuzzleList(0));
-            Label(puz.transform, "Problemi", 44, UiKit.Fg, 36f, 20f, 440f, 60f, TextAnchor.MiddleLeft, true);
-            Label(puz.transform, solved + " / " + _app.Puzzles.Length + " risolti", 32, UiKit.Muted, 36f, 86f, 440f, 46f);
-            Label(puz.transform, Prog.Rating.ToString(), 52, UiKit.Me, 560f, 18f, 384f, 64f, TextAnchor.MiddleRight, true);
-            Label(puz.transform, PuzzleRating.Rank(Prog.Rating), 32, UiKit.Muted, 560f, 86f, 384f, 46f, TextAnchor.MiddleRight);
-            y += 184f;
-
-            var ris = TapCard(c, "Riscatti", y, 160f, _app.Riscatti);
-            Label(ris.transform, "Riscatto", 44, UiKit.Fg, 36f, 20f, 440f, 60f, TextAnchor.MiddleLeft, true);
-            Label(ris.transform, data.riscatti.Count > 0 ? "I tuoi errori, trasformati in problemi" : "Gli errori delle partite arrivano qui", 32, UiKit.Muted, 36f, 86f, 700f, 46f);
-            if (data.riscatti.Count > 0)
+            // l'unico blocco pieno: indaco, con le onde seigaiha appena visibili
+            const float top = 176f, icons = 250f, foot = 130f;
+            float free = height - top - icons - foot, h = Mathf.Clamp(free - 150f, 760f, 1240f), gap = (free - h) / 2f;
+            var run = _app.Save.LoadRun(); Color white = UiKit.OnFill, soft = UiKit.Hex(0xC6D0E6);
+            var card = UiKit.At(UiKit.MakePanel(c, "Hero", UiKit.Me, true), X, top, W, h);
+            var waves = UiKit.At(UiKit.MakePanel(card.transform, "Waves", UiKit.Alpha(white, 0.07f)), 12f, 12f, W - 24f, h - 24f);
+            waves.sprite = Icons.Waves; waves.type = Image.Type.Tiled;
+            Label(card.transform, "Infinity", 92, white, 56f, 48f, 700f, 120f, TextAnchor.MiddleLeft, true);
+            Label(card.transform, run != null ? "Livello " + run.Level : _app.Save.Best > 0 ? "Record " + App.Num(_app.Save.Best) : "Fin dove arrivi?", 42, soft, 56f, 166f, 700f, 60f);
+            // quattro in fila, l'ultimo e' il sigillo
+            const float disc = 150f; float rise = Mathf.Min(86f, (h - 250f - 230f - disc) / 3f), low = 250f + (h - 250f - 230f + rise * 3f - disc) / 2f;
+            for (int i = 0; i < 4; i++)
             {
-                var n = UiKit.At(UiKit.MakePill(ris.transform, "Count", UiKit.Bonus), 836f, 44f, 108f, 72f);
-                Label(n.transform, data.riscatti.Count.ToString(), 40, UiKit.Ink, 0f, 0f, 108f, 72f, TextAnchor.MiddleCenter, true);
+                var d = UiKit.At(UiKit.MakeIcon(card.transform, UiKit.Circle, i == 3 ? UiKit.Opp : white), 106f + i * 206f, low - i * rise, disc, disc);
+                Anim.Pop(d.transform, 1.08f, 0.3f + i * 0.12f);
             }
-            y += 184f;
-
-            Btn(c, "Shop", "Negozio", false, X, y, 478f, 104f, _app.Shop);
-            Btn(c, "Rules", "Regole", false, X + 502f, y, 478f, 104f, _app.Rules);
-            y += 128f;
-
-            string[] names = { "Record", "Livelli superati", "Vite di riserva" };
-            string[] values = { App.Num(save.Best), save.BestLevels.ToString(), data.reserve + " / " + Backend.SaveStore.MaxReserve };
-            for (int i = 0; i < 3; i++)
+            Text t;
+            var play = UiKit.MakeButton(card.transform, "Infinity", run != null ? "Continua" : "Gioca", white, UiKit.Me, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityPlayAsync); }, out t);
+            t.resizeTextMaxSize = t.fontSize = 52;
+            UiKit.At(play, 44f, h - 194f, W - 88f, 150f);
+            if (run != null)
             {
-                var s = UiKit.At(UiKit.Card(c, "Stat", UiKit.Panel, UiKit.Line), X + i * 332f, y, 316f, 116f);
-                Label(s.transform, names[i], 26, UiKit.Muted, 24f, 12f, 268f, 36f);
-                Label(s.transform, values[i], 42, UiKit.Fg, 24f, 50f, 268f, 54f, TextAnchor.MiddleLeft, true);
+                var again = UiKit.At(UiKit.MakePanel(card.transform, "NewRun", UiKit.Me, true), 844f, 56f, 96f, 96f);
+                UiKit.Place(UiKit.MakeIcon(again.transform, Icons.Again, soft).rectTransform, 0.2f, 0.2f, 0.8f, 0.8f);
+                UiKit.Tappable(again, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityNewAsync); });
             }
-        }
 
-        float DailyCard(Transform c, float y, int today)
-        {
+            float y = top + h + gap;
+            Tile(c, "Puzzles", "Problemi", Icons.Target, null, 0, y, () => _app.PuzzleList(0));
+            Tile(c, "Riscatti", "Riscatto", Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 1, y, _app.Riscatti);
             bool done = Prog.DailyDone(today);
-            int alive = Prog.Streak.AliveCount(today);
-            float h = done ? 250f : 350f;
-            var card = UiKit.At(UiKit.Card(c, "Daily", UiKit.Hex(done ? 0x171935 : 0x17352F), done ? UiKit.Line : UiKit.Hex(0x2A5A4D)), X, y, W, h);
-            Label(card.transform, "Problema del giorno", 46, UiKit.Fg, 36f, 24f, 600f, 62f, TextAnchor.MiddleLeft, true);
-            var p = _app.Puzzles[_app.Flows.DailyIndex];
+            Tile(c, "Daily", "Oggi", done ? Icons.Check : Icons.Calendar, done ? null : "", 2, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
 
-            Badge(card.transform, Icons.Flame, alive > 0 ? UiKit.Bonus : UiKit.Muted, alive.ToString(), 660f, 26f, 136f);
-            Badge(card.transform, Icons.Shield, Prog.Streak.Shields > 0 ? UiKit.Cyan : UiKit.Muted, Prog.Streak.Shields + "/" + DailyStreak.MaxShields, 808f, 26f, 140f);
-
-            if (done)
-            {
-                for (int i = 0; i < 3; i++)
-                    UiKit.At(UiKit.MakeIcon(card.transform, Icons.Star, i < Prog.DailyStars ? UiKit.Bonus : UiKit.Line), 36f + i * 62f, 116f, 54f, 54f);
-                Label(card.transform, "Fatto. Domani ce n'è uno nuovo", 32, UiKit.Muted, 36f, 182f, 560f, 46f);
-                if (_app.Save.Data.dailyShareDay == today)
-                    Btn(card.transform, "Share", "Condividi", false, 640f, 130f, 304f, 88f, () => _app.Share(_app.Save.Data.dailyShare));
-                return h;
-            }
-            Label(card.transform, Flows.GoalOf(p) + " · livello " + p.t, 34, UiKit.Muted, 36f, 92f, 560f, 48f);
-            bool shieldNeeded = alive > 0 && Prog.Streak.LastDay < today - 1;
-            if (alive > 0)
-                Label(card.transform, shieldNeeded ? "Risolvilo oggi: uno scudo tiene viva la serie" : "Risolvilo oggi per arrivare a " + (alive + 1) + " giorni di fila",
-                      32, UiKit.Bonus, 36f, 144f, 908f, 46f, TextAnchor.MiddleLeft, true);
-            Btn(card.transform, "PlayDaily", "Gioca il problema di oggi", true, 36f, 204f, 908f, 118f, () => _app.Run(_app.Flows.DailyAsync));
-            return h;
+            var how = UiKit.At(UiKit.MakePanel(c, "HowTo", UiKit.Bg), 290f, height - foot, 500f, 96f);
+            Label(how.transform, "Come si gioca", 36, UiKit.Muted, 0f, 0f, 500f, 96f, TextAnchor.MiddleCenter);
+            UiKit.Tappable(how, () => { _app.Sfx.Tap(); _app.Tutorial(); });
         }
 
-        float Missions(Transform c, float y)
+        Transform BarIcon(Transform p, string name, Sprite icon, float x, Action onClick)
         {
-            const float h = 366f;
-            var m = Prog.Missions;
-            var card = UiKit.At(UiKit.Card(c, "Missions", UiKit.Panel, UiKit.Line), X, y, W, h);
-            Label(card.transform, "Missioni di oggi", 38, UiKit.Fg, 36f, 18f, 560f, 56f, TextAnchor.MiddleLeft, true);
-            int ready = 0;
-            for (int i = 0; i < 3; i++)
-            {
-                var kind = (MissionKind)m.Kinds[i]; int target = MissionBoard.TargetOf(kind);
-                bool done = m.IsDone(i); float ry = 92f + i * 88f;
-                if (done && !m.Claimed[i]) ready++;
-                var color = m.Claimed[i] ? UiKit.Muted : done ? UiKit.Me : UiKit.Fg;
-                Label(card.transform, MissionBoard.Text(kind).Replace("Gravita'", "Gravità"), 31, color, 36f, ry, 760f, 46f);
-                if (m.Claimed[i]) UiKit.At(UiKit.MakeIcon(card.transform, Icons.Check, UiKit.Me), 896f, ry, 48f, 48f);
-                else Label(card.transform, m.Progress[i] + " / " + target, 31, color, 800f, ry, 144f, 46f, TextAnchor.MiddleRight, true);
-                Bar(card.transform, 36f, ry + 52f, 908f, m.Progress[i] / (float)target, m.Claimed[i] ? UiKit.Muted : UiKit.Me);
-            }
-            if (ready > 0)
-                Btn(card.transform, "Claim", "Ritira +" + ready * Rewards.MissionGems, true, 644f, 12f, 300f, 70f, () =>
-                {
-                    int gems = Prog.ClaimMissions();
-                    _app.Log("mission_claimed", "gems", gems);
-                    _app.Commit(); _app.Home();
-                    _app.Sfx.Coin(); _app.Toast("+" + gems + " gemme");
-                });
-            else Label(card.transform, "+" + Rewards.MissionGems + " gemme l'una", 28, UiKit.Muted, 600f, 18f, 344f, 56f, TextAnchor.MiddleRight);
-            return h;
+            var hit = UiKit.At(UiKit.MakePanel(p, name, UiKit.Panel), x, 32f, 88f, 88f);
+            hit.sprite = UiKit.Circle;
+            UiKit.Place(UiKit.MakeIcon(hit.transform, icon, UiKit.Fg).rectTransform, 0.26f, 0.26f, 0.74f, 0.74f);
+            UiKit.Tappable(hit, () => { _app.Sfx.Tap(); onClick(); });
+            return hit.transform;
         }
 
-        // ================================================================ impostazioni
+        /// <summary>Icona con il nome sotto, come sulla schermata del telefono. badge: null niente, "" un punto, altrimenti un numero.</summary>
+        void Tile(Transform p, string name, string title, Sprite icon, string badge, int slot, float y, Action onClick)
+        {
+            var hit = UiKit.At(UiKit.MakePanel(p, name, UiKit.Bg, true), X + slot * 340f, y, 300f, 250f);
+            var disc = UiKit.At(UiKit.MakeIcon(hit.transform, UiKit.Circle, UiKit.Panel), 69f, 0f, 162f, 162f);
+            UiKit.Place(UiKit.MakeIcon(disc.transform, icon, UiKit.Me).rectTransform, 0.29f, 0.29f, 0.71f, 0.71f);
+            Badge(disc.transform, badge, 118f, 4f);
+            Label(hit.transform, title, 38, UiKit.Fg, 0f, 178f, 300f, 60f, TextAnchor.MiddleCenter, true);
+            UiKit.Tappable(hit, () => { _app.Sfx.Tap(); onClick(); });
+        }
 
-        async Task SettingsAsync(CancellationToken ct)
+        static void Badge(Transform p, string text, float x, float y)
+        {
+            if (text == null) return;
+            float size = text == "" ? 24f : 48f;
+            var b = UiKit.At(UiKit.MakeIcon(p, UiKit.Circle, UiKit.Opp), x, y, size, size);
+            if (text != "") Label(b.transform, text, 26, UiKit.OnFill, 0f, 0f, size, size, TextAnchor.MiddleCenter, true);
+        }
+
+        /// <summary>Il problema di oggi e' gia' fatto: stelle, serie, condivisione.</summary>
+        async Task DailyDoneAsync(CancellationToken ct)
         {
             var d = _app.Save.Data;
             while (true)
             {
-                var s = _app.NewSheet().Title("Impostazioni", UiKit.Fg)
-                    .Button("sound", "Suoni: " + (d.soundOff ? "spenti" : "accesi"), false)
-                    .Button("haptics", "Vibrazione: " + (d.hapticsOff ? "spenta" : "accesa"), false)
-                    .Button("reminders", "Promemoria: " + (d.reminders ? "attivo" : "spento"), false);
-                if (d.reminders) s.Button("hour", "Ora del promemoria: " + d.reminderHour + ":00", false);
-                s.Text(_app.AiLane.MaxMs > 0.0 ? "Mossa dell'avversario: ultima " + (int)_app.AiLane.LastMs + " ms, massima " + (int)_app.AiLane.MaxMs + " ms"
-                                               : "I tempi dell'avversario compaiono qui dopo una partita.", UiKit.Muted, 28);
-                string r = await s.Button("close", "Chiudi", true).ShowAsync(ct);
-                if (r == "close") { _app.Commit(); return; }
-                if (r == "sound") d.soundOff = !d.soundOff;
-                if (r == "haptics") d.hapticsOff = !d.hapticsOff;
-                if (r == "hour") d.reminderHour = d.reminderHour >= 22 ? 8 : d.reminderHour + 1;
-                if (r == "reminders")
-                {
-                    d.reminders = !d.reminders; d.remindersAsked = true;
-                    if (d.reminders) Notifications.Reminders.RequestPermission();
-                }
-                _app.Commit();
+                var s = _app.NewSheet().Title("Oggi", UiKit.Fg).Stars(Prog.DailyStars)
+                    .Row("Giorni di fila", Prog.Streak.AliveCount(_app.Today).ToString(), UiKit.Fg);
+                if (d.dailyShareDay == _app.Today) s.Button("share", "Condividi", true);
+                if (await s.Button("close", "Chiudi", false).ShowAsync(ct) != "share") return;
+                _app.Share(d.dailyShare);
             }
+        }
+
+        // ================================================================ Profilo
+
+        public void Profile(RectTransform page)
+        {
+            var c = Column(page, 1500f);
+            Header(c, "Profilo");
+            Label(c, PuzzleRating.Rank(Prog.Rating), 72, UiKit.Fg, X, 180f, W, 100f, TextAnchor.MiddleLeft, true);
+            string[] names = { "Rating", "Record", "Giorni di fila", "Gemme" };
+            string[] values = { Prog.Rating.ToString(), App.Num(_app.Save.Best), Prog.Streak.AliveCount(_app.Today).ToString(), App.Num(Prog.Gems) };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = X + i % 2 * 490f, y = 330f + i / 2 * 180f;
+                Label(c, values[i], 64, i == 0 ? UiKit.Me : UiKit.Fg, x, y, 470f, 80f);
+                Label(c, names[i], 32, UiKit.Muted, x, y + 82f, 470f, 44f);
+            }
+            Rule(c, 710f);
+            int done = 0, ready = 0;
+            for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
+            MenuRow(c, "Missions", "Missioni", ready > 0 ? "Da ritirare" : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
+            MenuRow(c, "Shop", "Negozio", "", UiKit.Muted, 712f + RowH, _app.Shop);
+        }
+
+        // ================================================================ Impostazioni
+
+        public void Settings(RectTransform page)
+        {
+            var c = Column(page, 1500f); var d = _app.Save.Data;
+            Header(c, "Impostazioni");
+            float y = 150f;
+            Switch(c, "Sound", "Suoni", !d.soundOff, ref y, () => d.soundOff = !d.soundOff);
+            Switch(c, "Haptics", "Vibrazione", !d.hapticsOff, ref y, () => d.hapticsOff = !d.hapticsOff);
+            Switch(c, "Reminders", "Promemoria", d.reminders, ref y, () =>
+            {
+                d.reminders = !d.reminders; d.remindersAsked = true;
+                if (d.reminders) Notifications.Reminders.RequestPermission();
+            });
+            if (d.reminders)
+            {
+                MenuRow(c, "Hour", "Ora", d.reminderHour + ":00", UiKit.Me, y, () => { d.reminderHour = d.reminderHour >= 22 ? 8 : d.reminderHour + 1; _app.Commit(); _app.Settings(); });
+                y += RowH;
+            }
+            MenuRow(c, "Tutorial", "Come si gioca", "", UiKit.Muted, y, _app.Tutorial); y += RowH;
+            MenuRow(c, "Rules", "Regole", "", UiKit.Muted, y, _app.Rules);
+        }
+
+        void Switch(Transform c, string name, string title, bool on, ref float y, Action flip)
+        {
+            var row = MenuRow(c, name, title, "", UiKit.Muted, y, () => { flip(); _app.Commit(); _app.Settings(); });
+            UnityEngine.Object.Destroy(row.Find("Chevron").gameObject);
+            var track = UiKit.At(UiKit.MakePill(row, "Track", on ? UiKit.Me : UiKit.Neutral), 862f, 50f, 118f, 68f);
+            UiKit.FitPill(track, 68f);
+            UiKit.At(UiKit.MakeIcon(track.transform, UiKit.Circle, UiKit.OnFill), on ? 56f : 6f, 6f, 56f, 56f);
+            y += RowH;
+        }
+
+        // ================================================================ Missioni
+
+        public void Missions(RectTransform page)
+        {
+            const float y = 170f;
+            var c = Column(page, 1200f);
+            Header(c, "Missioni", _app.Profile);
+            Gems(c);
+            var m = Prog.Missions;
+            int ready = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                var kind = (MissionKind)m.Kinds[i]; int target = MissionBoard.TargetOf(kind);
+                bool done = m.IsDone(i); float ry = y + i * 150f;
+                if (done && !m.Claimed[i]) ready++;
+                var color = m.Claimed[i] ? UiKit.Muted : done ? UiKit.Best : UiKit.Fg;
+                Label(c, MissionBoard.Text(kind).Replace("Gravita'", "Gravità"), 34, color, X, ry, 820f, 60f);
+                if (m.Claimed[i]) UiKit.At(UiKit.MakeIcon(c, Icons.Check, UiKit.Best), X + W - 40f, ry + 10f, 40f, 40f);
+                else Label(c, m.Progress[i] + " / " + target, 34, color, X + W - 140f, ry, 140f, 60f, TextAnchor.MiddleRight);
+                Bar(c, X, ry + 78f, W, m.Progress[i] / (float)target, m.Claimed[i] ? UiKit.Muted : UiKit.Best);
+            }
+            if (ready > 0)
+                Btn(c, "Claim", "Ritira " + ready * Rewards.MissionGems + " gemme", true, X, y + 470f, W, 116f, () =>
+                {
+                    int gems = Prog.ClaimMissions();
+                    _app.Log("mission_claimed", "gems", gems);
+                    _app.Commit(); _app.MissionsPage();
+                    _app.Sfx.Coin(); _app.Toast("+" + gems + " gemme");
+                });
+        }
+
+        void Gems(Transform c)
+        {
+            UiKit.At(UiKit.MakeIcon(c, Icons.Gem, UiKit.Violet), 1030f - 46f - App.Num(Prog.Gems).Length * 22f, 51f, 36f, 36f);
+            Label(c, App.Num(Prog.Gems), 36, UiKit.Fg, 730f, 24f, 300f, 88f, TextAnchor.MiddleRight, true);
         }
 
         // ================================================================ Problemi
@@ -221,22 +263,21 @@ namespace Catena4.Game
             const float height = 1880f;
             var c = Column(UiKit.MakeScroll(page, height), height);
             Header(c, "Problemi");
-            Label(c, Prog.Rating.ToString(), 48, UiKit.Me, 740f, 18f, 290f, 58f, TextAnchor.MiddleRight, true);
-            Label(c, PuzzleRating.Rank(Prog.Rating), 30, UiKit.Muted, 740f, 74f, 290f, 42f, TextAnchor.MiddleRight);
+            Label(c, PuzzleRating.Rank(Prog.Rating) + "  " + Prog.Rating, 36, UiKit.Fg, 600f, 24f, 430f, 88f, TextAnchor.MiddleRight, true);
+            
 
             var count = new int[11]; var done = new int[11]; int all = 0;
             for (int i = 0; i < puzzles.Length; i++) { count[puzzles[i].t]++; if (stars[i] > 0) { done[puzzles[i].t]++; all++; } }
-            Label(c, all + " / " + puzzles.Length + " risolti", 32, UiKit.Muted, X, 136f, W, 44f);
             Bar(c, X, 190f, W, all / (float)puzzles.Length, UiKit.Me);
             if (next >= 0)
-                Btn(c, "Next", "Prossimo: problema " + (next + 1) + " · livello " + puzzles[next].t, true, X, 230f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
+                Btn(c, "Next", "Prossimo problema", true, X, 230f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
 
             for (int t = 1; t <= 10; t++)
             {
                 int tt = t; float x = X + (t - 1) % 5 * 199f, y = 378f + (t - 1) / 5 * 126f;
                 var tab = UiKit.At(UiKit.Card(c, "Tier" + t, UiKit.Panel, t == tier ? UiKit.Me : UiKit.Line), x, y, 184f, 112f);
-                Label(tab.transform, "Livello " + t, 30, t == tier ? UiKit.Me : UiKit.Fg, 8f, 12f, 168f, 46f, TextAnchor.MiddleCenter, true);
-                Label(tab.transform, done[t] + "/" + count[t], 26, UiKit.Muted, 8f, 60f, 168f, 38f, TextAnchor.MiddleCenter);
+                Label(tab.transform, t.ToString(), 38, t == tier ? UiKit.Me : UiKit.Fg, 8f, 0f, 168f, 104f, TextAnchor.MiddleCenter, true);
+                Bar(tab.transform, 24f, 92f, 136f, done[t] / (float)Math.Max(1, count[t]), UiKit.Me);
                 UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.PuzzleList(tt); });
             }
 
@@ -245,9 +286,9 @@ namespace Catena4.Game
             {
                 if (puzzles[i].t != tier) continue;
                 int index = i, s = stars[i];
-                var b = UiKit.At(UiKit.MakePanel(c, "P" + i, s == 0 ? UiKit.Panel : s == 3 ? UiKit.Hex(0x26654F) : UiKit.Hex(0x1D4A3D), true), X + k % 10 * cell + 4f, top + k / 10 * 114f, 90f, 104f);
-                Label(b.transform, (i + 1).ToString(), 30, s == 0 ? UiKit.Muted : UiKit.Fg, 2f, 12f, 86f, 48f, TextAnchor.MiddleCenter, s > 0);
-                for (int j = 0; j < s; j++) UiKit.At(UiKit.MakeIcon(b.transform, Icons.Star, UiKit.Bonus), 45f - s * 12f + j * 24f, 66f, 24f, 24f);
+                var b = UiKit.At(UiKit.MakePanel(c, "P" + i, s == 0 ? UiKit.Panel : s == 3 ? UiKit.Me : UiKit.Hex(0x7A8CB3), true), X + k % 10 * cell + 4f, top + k / 10 * 114f, 90f, 104f);
+                Label(b.transform, (i + 1).ToString(), 30, s == 0 ? UiKit.Muted : UiKit.OnFill, 2f, 12f, 86f, 48f, TextAnchor.MiddleCenter, s > 0);
+                for (int j = 0; j < s; j++) UiKit.At(UiKit.MakeIcon(b.transform, Icons.Star, UiKit.OnFill), 45f - s * 12f + j * 24f, 66f, 24f, 24f);
                 UiKit.Tappable(b, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.PuzzleAsync(index, -1, ct)); });
                 k++;
             }
@@ -259,20 +300,17 @@ namespace Catena4.Game
         {
             var c = Column(page, 1000f); var d = _app.Save.Data;
             Header(c, "Riscatto");
-            string text = "Le posizioni in cui hai sbagliato tornano qui. Trova la mossa giusta in 20 secondi: se ci riesci, l'errore esce dall'elenco.";
-            Label(c, text, 34, UiKit.Muted, X, 150f, W, 140f, TextAnchor.UpperLeft);
+            Label(c, "I tuoi errori. Trova la mossa giusta in 20 secondi.", 34, UiKit.Muted, X, 150f, W, 60f);
             string[] names = { "Da fare", "Riscattati", "Vite di riserva" };
             string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString(), d.reserve + " / " + Backend.SaveStore.MaxReserve };
             for (int i = 0; i < 3; i++)
             {
-                var s = UiKit.At(UiKit.Card(c, "Stat", UiKit.Panel, UiKit.Line), X + i * 332f, 310f, 316f, 130f);
-                Label(s.transform, names[i], 28, UiKit.Muted, 24f, 14f, 268f, 40f);
-                Label(s.transform, values[i], 48, UiKit.Fg, 24f, 56f, 268f, 62f, TextAnchor.MiddleLeft, true);
+                var s = UiKit.At(UiKit.NewRect("Stat", c), X + i * 332f, 250f, 316f, 150f);
+                Label(s.transform, names[i], 30, UiKit.Muted, 0f, 84f, 316f, 44f);
+                Label(s.transform, values[i], 64, UiKit.Fg, 0f, 0f, 316f, 84f);
             }
-            Label(c, "Ogni 3 Riscatti riusciti: una vita di riserva per Infinity.\nOgni " + Rewards.RiscattiPerShield + ": uno scudo per la serie giornaliera (massimo " + DailyStreak.MaxShields + ").",
-                  32, UiKit.Muted, X, 470f, W, 110f, TextAnchor.UpperLeft);
-            if (d.riscatti.Count > 0) Btn(c, "Start", "Inizia", true, X, 610f, W, 124f, () => _app.Run(_app.Flows.RiscattiAsync));
-            else Label(c, "Nessun errore da riscattare. Gioca a Infinity o ai Problemi: quelli nuovi compaiono qui.", 36, UiKit.Fg, X, 610f, W, 110f, TextAnchor.UpperLeft);
+            if (d.riscatti.Count > 0) Btn(c, "Start", "Inizia", true, X, 450f, W, 124f, () => _app.Run(_app.Flows.RiscattiAsync));
+            else Label(c, "Niente da riscattare, per ora.", 38, UiKit.Fg, X, 450f, W, 70f);
         }
 
         // ================================================================ Negozio
@@ -281,9 +319,8 @@ namespace Catena4.Game
         {
             const float height = 1880f;
             var c = Column(UiKit.MakeScroll(page, height), height);
-            Header(c, "Negozio");
-            Badge(c, Icons.Gem, UiKit.Cyan, App.Num(Prog.Gems), 820f, 38f, 210f);
-            Label(c, "Le gemme si guadagnano giocando: problema del giorno, missioni, livelli.", 32, UiKit.Muted, X, 126f, W, 50f);
+            Header(c, "Negozio", _app.Profile);
+            Gems(c);
             string[] kinds = { "disc", "board", "fx" }; string[] titles = { "Pedine", "Tavola", "Caduta" };
             float y = 196f;
             for (int k = 0; k < 3; k++)
@@ -306,12 +343,12 @@ namespace Catena4.Game
             var row = UiKit.At(UiKit.Card(c, item.Id, UiKit.Panel, on ? UiKit.Me : UiKit.Line), X, y, W, 116f);
             // anteprima: l'oggetto applicato all'aspetto attuale
             var look = Skin.From(new PlayerProgress { Disc = item.Kind == "disc" ? item.Id : Prog.Disc, Board = item.Kind == "board" ? item.Id : Prog.Board, Fx = item.Id });
-            if (item.Kind == "board") UiKit.At(UiKit.MakePanel(row.transform, "Swatch", ready ? look.BoardTop : UiKit.Line, true), 28f, 20f, 122f, 76f);
+            if (item.Kind == "board") UiKit.At(UiKit.MakePanel(row.transform, "Swatch", ready ? look.Hole : UiKit.Line, true), 28f, 20f, 122f, 76f);
             else
                 for (int i = 0; i < 2; i++)
                 {
-                    var d = UiKit.At(UiKit.MakeIcon(row.transform, look.Disc, ready ? (i == 0 ? look.Me : look.Opp) : UiKit.Line), 24f + i * 62f, 24f, 68f, 68f);
-                    if (item.Kind == "fx") { d.sprite = look.Sparks ? Icons.Sparkle : UiKit.Circle; }
+                    var d = UiKit.At(UiKit.MakeIcon(row.transform, i == 0 ? look.MeDisc : look.OppDisc, ready ? (i == 0 ? look.Me : look.Opp) : UiKit.Line), 24f + i * 62f, 24f, 68f, 68f);
+                    if (item.Kind == "fx") { d.sprite = look.Petals ? Icons.Petal : Icons.Ring; }
                 }
             Label(row.transform, item.Name, 38, ready ? UiKit.Fg : UiKit.Muted, 180f, 0f, 420f, 116f, TextAnchor.MiddleLeft, true);
             if (on) Label(row.transform, "In uso", 34, UiKit.Me, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight, true);
@@ -336,7 +373,7 @@ namespace Catena4.Game
         {
             var scroll = UiKit.MakeScroll(page, 100f);
             var c = Column(scroll, 100f);
-            Header(c, "Regole");
+            Header(c, "Regole", _app.Settings);
             float y = 140f;
             Action<string> head = t => { Label(c, t, 42, UiKit.Fg, X, y, W, 60f, TextAnchor.MiddleLeft, true); y += 68f; };
             Action<string> text = t =>
@@ -344,7 +381,7 @@ namespace Catena4.Game
                 float h = UiKit.EstimateLines(t, 33, W) * 42f;
                 Label(c, t, 33, UiKit.Muted, X, y, W, h, TextAnchor.UpperLeft); y += h + 20f;
             };
-            text("Metti in fila quattro pedine prima dell'avversario. Hai un orologio per tutta la partita: scorre solo nel tuo turno e recupera qualche secondo a ogni mossa.");
+            text("Quattro in fila vincono. Il tuo tempo scorre solo nel tuo turno.");
             head("Il voto alle mosse");
             string[] notes = { "l'unica mossa che tiene il risultato, e non è ovvia", "la mossa ottima", "stesso risultato, ma meno precisa", "il risultato peggiora di un gradino", "butti via la partita" };
             for (int i = 0; i < 5; i++)
@@ -356,19 +393,19 @@ namespace Catena4.Game
                 y += 64f;
             }
             y += 8f;
-            text("Il segno «~ stima» indica un voto calcolato per approssimazione: capita in apertura e quando sta per arrivare un evento.");
+            text("Timbro vuoto: voto stimato.");
             head("Catena");
-            text("Le mosse Migliori e Brillanti di fila formano una catena: ogni anello vale +10% sui punti della mossa, fino al doppio. Una Buona la mantiene, un errore la spezza.");
+            text("Mosse Migliori e Brillanti di fila: +10% di punti ciascuna, fino al doppio. Un errore la spezza.");
             head("Infinity");
-            text("Partite una dopo l'altra, da tavola vuota, contro avversari sempre più forti. Se vinci passi di livello, se pareggi rigiochi, se perdi o scade il tempo perdi una vita. Ne hai 3, più fino a 2 di riserva; ogni 5 livelli ne guadagni una.");
+            text("Vinci e sali di livello. Perdi, o finisci il tempo, e va via una vita. Ogni 5 livelli ne guadagni una.");
             head("Eventi, dal livello 2");
-            text("Sono annunciati 4 mosse prima: 2 tue e 2 dell'avversario.\nGravità: la tavola si ribalta. Se nascono linee per entrambi è patta.\nIntruso: cade una pedina neutra nella colonna evidenziata.\nTurbo: l'orologio corre il doppio per 6 mosse.");
-            head("Le tue mosse speciali");
-            text("Una Gravità e un Intruso a partita. Tocca il pulsante, poi la colonna. La tua Gravità scatta dopo la risposta avversaria, il tuo Intruso cade subito in una colonna a caso.");
-            head("Problemi e Riscatto");
-            text("Nei Problemi una sola mossa conserva il risultato. Risolverli fa salire il rating.\nI tuoi errori con voto esatto diventano Riscatti: ogni 3 risolti una vita di riserva, ogni 4 uno scudo.");
-            head("Problema del giorno");
-            text("È lo stesso per tutti e diventa più difficile da lunedì a domenica. Risolverlo ogni giorno allunga la serie; uno scudo la salva se salti un giorno.");
+            text("Annunciati 4 mosse prima.\nGravità: la tavola si ribalta.\nIntruso: cade una pedina neutra.\nTurbo: tempo doppio per 6 mosse.");
+            head("Mosse speciali");
+            text("Una Gravità e un Intruso a partita. La Gravità scatta dopo la risposta avversaria, l'Intruso cade subito in una colonna a caso.");
+            head("Riscatto");
+            text("I tuoi errori tornano come problemi. Ogni 3 risolti una vita di riserva, ogni 4 uno scudo.");
+            head("Oggi");
+            text("Un problema al giorno, uguale per tutti. Uno scudo salva la serie se salti un giorno.");
             var size = new Vector2(0f, y + 40f);
             scroll.sizeDelta = size; c.sizeDelta = new Vector2(1080f, size.y);
         }

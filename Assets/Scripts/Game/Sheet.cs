@@ -13,7 +13,7 @@ namespace Catena4.Game
         const float W = 960f, Pad = 48f, Inner = W - Pad * 2f;
         readonly RectTransform _root, _content;
         readonly Image _panel, _dim;
-        static readonly Color Shade = new Color(0.024f, 0.035f, 0.055f, 0.84f);
+        static readonly Color Shade = new Color(0.106f, 0.129f, 0.188f, 0.42f);
         readonly Sfx _sfx;
         float _y = Pad;
         string _result;
@@ -35,7 +35,7 @@ namespace Catena4.Game
 
         public Sheet Title(string text, Color color)
         {
-            UiKit.At(UiKit.MakeLabel(_content, "Title", text, 60, color, TextAnchor.MiddleLeft, FontStyle.Bold), Pad, _y, Inner, 74f);
+            UiKit.At(UiKit.MakeLabel(_content, "Title", text, 54, color, TextAnchor.MiddleLeft, FontStyle.Bold), Pad, _y, Inner, 74f);
             _y += 86f; return this;
         }
 
@@ -78,7 +78,7 @@ namespace Catena4.Game
         /// <summary>I voti della partita, in fila.</summary>
         public Sheet Moves(IList<MoveClass> moves)
         {
-            const float size = 54f, step = 60f; int perRow = (int)(Inner / step);
+            const float size = 50f, step = 60f; int perRow = (int)(Inner / step);
             for (int i = 0; i < moves.Count; i++)
                 UiKit.At(RatingUi.Chip(_content, moves[i], false), Pad + i % perRow * step, _y + i / perRow * step, size, size);
             _y += ((moves.Count + perRow - 1) / perRow) * step + 12f; return this;
@@ -87,7 +87,7 @@ namespace Catena4.Game
         public Sheet Button(string id, string label, bool primary)
         {
             Text t;
-            var b = UiKit.MakeButton(_content, id, label, primary ? UiKit.Me : UiKit.Line, primary ? UiKit.Ink : UiKit.Fg,
+            var b = UiKit.MakeAction(_content, id, label, primary,
                                      () => { _sfx.Tap(); _result = id; }, out t);
             _y += 8f;
             UiKit.At(b, Pad, _y, Inner, primary ? 116f : 100f);
@@ -98,11 +98,11 @@ namespace Catena4.Game
         public Sheet Peek()
         {
             Text t;
-            var back = UiKit.MakeButton(_root, "PeekBack", "Torna al risultato", UiKit.Me, UiKit.Ink, () => SetPeek(false), out t);
+            var back = UiKit.MakeAction(_root, "PeekBack", "Torna al risultato", true, () => SetPeek(false), out t);
             var rt = (RectTransform)back.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f); rt.sizeDelta = new Vector2(W, 110f); rt.anchoredPosition = new Vector2(0f, 90f);
             _peekBar = back.gameObject; _peekBar.SetActive(false);
-            var b = UiKit.MakeButton(_content, "Peek", "Guarda la tavola", UiKit.Line, UiKit.Fg, () => SetPeek(true), out t);
+            var b = UiKit.MakeAction(_content, "Peek", "Tavola", false, () => SetPeek(true), out t);
             _y += 8f; UiKit.At(b, Pad, _y, Inner, 100f); _y += 108f;
             return this;
         }
@@ -142,6 +142,7 @@ namespace Catena4.Game
             _content.pivot = new Vector2(0.5f, 0.5f);
             _content.sizeDelta = new Vector2(W, _y + Pad - 16f);
             _content.anchoredPosition = Vector2.zero;
+            Anim.Appear(_root, _content, 40f, 0.24f);
         }
 
         void Close() { if (_root != null) Object.Destroy(_root.gameObject); }
@@ -156,8 +157,8 @@ namespace Catena4.Game
         {
             switch (c)
             {
-                case MoveClass.Brillante: return UiKit.Cyan;
-                case MoveClass.Migliore: return UiKit.Me;
+                case MoveClass.Brillante: return UiKit.Violet;
+                case MoveClass.Migliore: return UiKit.Best;
                 case MoveClass.Buona: return UiKit.Good;
                 case MoveClass.Imprecisione: return UiKit.Bonus;
                 default: return UiKit.Red;
@@ -170,22 +171,18 @@ namespace Catena4.Game
         public static void Symbol(Transform parent, MoveClass c, Color color, int size)
         {
             var icon = Icons.Of(c);
-            if (icon != null) { UiKit.Place(UiKit.MakeIcon(parent, icon, color).rectTransform, 0.14f, 0.14f, 0.86f, 0.86f); return; }
+            if (icon != null) { UiKit.Place(UiKit.MakeIcon(parent, icon, color).rectTransform, 0.22f, 0.22f, 0.78f, 0.78f); return; }
             var t = UiKit.MakeLabel(parent, "Symbol", c == MoveClass.Svista ? "??" : "?!", size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiKit.Place(t.rectTransform, 0, 0, 1, 1);
+            UiKit.Place(t.rectTransform, 0.08f, 0.08f, 0.92f, 0.92f);
         }
 
-        /// <summary>Quadratino del voto. Una stima ha solo il bordo, un voto esatto e' pieno.</summary>
+        /// <summary>Il voto come timbro (hanko): pieno se esatto, solo contorno se e' una stima.</summary>
         public static Image Chip(Transform parent, MoveClass c, bool estimated)
         {
             var col = ColorOf(c);
-            var img = UiKit.MakePanel(parent, "Chip", UiKit.Alpha(col, estimated ? 0.06f : 0.26f), true);
-            if (estimated)
-            {
-                var ring = UiKit.MakePanel(img.transform, "Ring", UiKit.Alpha(col, 0.45f));
-                ring.sprite = UiKit.Ring; ring.type = Image.Type.Sliced; UiKit.Place(ring.rectTransform, 0, 0, 1, 1);
-            }
-            Symbol(img.transform, c, UiKit.Alpha(col, estimated ? 0.75f : 1f), 30);
+            var img = UiKit.MakePanel(parent, "Chip", estimated ? UiKit.Alpha(col, 0.55f) : col);
+            img.sprite = estimated ? Icons.Ring : UiKit.Circle;
+            Symbol(img.transform, c, estimated ? col : UiKit.OnFill, 34);
             return img;
         }
     }

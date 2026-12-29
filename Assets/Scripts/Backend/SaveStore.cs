@@ -31,6 +31,7 @@ namespace Catena4.Backend
         public int runRecordScore;
         public int dailyShareDay = -1;   // giorno a cui si riferisce dailyShare
         public string dailyShare;   // testo da condividere del problema del giorno
+        public bool tutorialSeen;   // «Come si gioca» gia' mostrato
         public bool soundOff, hapticsOff;
         public bool reminders;      // promemoria attivi
         public bool remindersAsked; // gia' proposti (una volta sola, dopo il primo problema risolto)
