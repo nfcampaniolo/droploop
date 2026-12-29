@@ -156,10 +156,19 @@ namespace Catena4.Tests
         {
             var stars = new int[4];
             Assert.AreEqual(0, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 0)); Assert.IsFalse(PuzzlePath.Open(stars, 1));
-            stars[0] = 2; stars[2] = 3;                 // il 3 risolto fuori ordine (problema del giorno): resta aperto e poi si salta
-            Assert.AreEqual(1, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 0)); Assert.IsTrue(PuzzlePath.Open(stars, 2)); Assert.IsFalse(PuzzlePath.Open(stars, 3));
+            stars[0] = 2; stars[2] = 3;                 // il 3 risolto fuori ordine (vecchi salvataggi): chiuso finche' non si supera il 2
+            Assert.AreEqual(1, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 0)); Assert.IsTrue(PuzzlePath.Open(stars, 1)); Assert.IsFalse(PuzzlePath.Open(stars, 2)); Assert.IsFalse(PuzzlePath.Open(stars, 3));
             stars[1] = 1; Assert.AreEqual(3, PuzzlePath.Next(stars));
-            stars[3] = 1; Assert.AreEqual(-1, PuzzlePath.Next(stars));
+            stars[3] = 1; Assert.AreEqual(-1, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 3));
+        }
+
+        [Test]
+        public void LeaguesGoFromWoodToDiamond()
+        {
+            int last = 1; var names = new HashSet<string>();
+            for (int t = 1; t <= 10; t++) { int l = PuzzlePath.League(P(t)); Assert.IsTrue(l == last || l == last + 1); last = l; names.Add(PuzzlePath.LeagueName(l)); }
+            Assert.AreEqual(PuzzlePath.Leagues, last); Assert.AreEqual(PuzzlePath.Leagues, names.Count);
+            Assert.AreEqual("Wood", PuzzlePath.LeagueName(1)); Assert.AreEqual("Diamond", PuzzlePath.LeagueName(PuzzlePath.Leagues));
         }
 
         [Test]

@@ -135,8 +135,8 @@ namespace Catena4.Game
             {
                 bool daily = dailyDay >= 0;
                 var p = _app.Puzzles[index];
-                int seconds = Progression.PuzzleSeconds(p), tier = p.t;
-                Action exit = daily ? (Action)_app.Home : () => _app.PuzzleList(tier);
+                int seconds = Progression.PuzzleSeconds(p);
+                Action exit = daily ? (Action)_app.Home : () => _app.PuzzleList(PuzzlePath.League(p));
                 _app.ShowMatch(exit);
                 var start = State.FromMoves(p.m);
                 _app.Match.Setup(daily ? T("Today") : T("Puzzle {0}", index + 1), GoalOf(p), "", -1, seconds);
@@ -159,7 +159,7 @@ namespace Catena4.Game
 
                 bool solved = o.Result == MatchResult.Win || (p.k == "d" && o.Result == MatchResult.Draw);
                 int stars = !solved ? 0 : o.Moves.Contains(MoveClass.Buona) ? 2 : 3;
-                bool wasSolved = _app.Save.Stars(index) > 0;
+                bool wasSolved = daily ? _app.Prog.DailyDone(dailyDay) : _app.Save.Stars(index) > 0;
                 // un problema gia' risolto si rigioca per le stelle: non muove il rating, che altrimenti salirebbe all'infinito
                 PuzzleOutcome? rating = null;
                 if (!wasSolved)
@@ -169,8 +169,9 @@ namespace Catena4.Game
                     if (rated) rating = outcome;
                     Data.ratedPuzzle = index + 1;
                 }
-                if (solved) _app.Save.SetStars(index, stars);
-                int path = solved && !wasSolved ? _app.Save.PuzzlesSolved : 0, pathGems = path > 0 ? _app.Prog.PathAdvanced(path) : 0;
+                // il problema del giorno e' a parte: non apre ne' segna niente sul percorso, che va in ordine
+                if (solved && !daily) _app.Save.SetStars(index, stars);
+                bool step = solved && !wasSolved && !daily; int pathGems = step ? _app.Prog.PathAdvanced(index + 1) : 0;
                 _app.Log("puzzle_end", "tier", p.t, "solved", solved ? 1 : 0, "stars", stars);
 
                 DailyReward? reward = null;
@@ -188,13 +189,15 @@ namespace Catena4.Game
 
                 int next = PuzzlePath.Next(Data.puzzleStars);
                 if (next == index) next = -1;                          // non superato: si riprova questo
+                if (step) { await Anim.Wait(0.5f, ct); await PathView.ShowAsync(_app.Overlay, index, PuzzlePath.League(p), pathGems, Skin.From(_app.Prog), _app.Sfx, ct); }
+                int opened = step && next >= 0 && PuzzlePath.League(_app.Puzzles[next]) != PuzzlePath.League(p) ? PuzzlePath.League(_app.Puzzles[next]) : 0;
                 string choice;
                 while (true)
                 {
-                    choice = await PuzzleSheetAsync(o, solved, stars, rating, reward, daily, next, path, pathGems, ct);
+                    choice = await PuzzleSheetAsync(o, solved, stars, rating, reward, daily, next, opened, pathGems, ct);
                     if (choice != "share") break;
                     _app.Share(Data.dailyShare);
-                    rating = null; path = 0;                                     // riaprendo la scheda il numero non riparte
+                    rating = null;                                     // riaprendo la scheda il numero non riparte
                 }
                 if (solved) await OfferRemindersAsync(ct);
                 if (choice == "retry") { retry = true; continue; }
@@ -203,12 +206,12 @@ namespace Catena4.Game
             }
         }
 
-        Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int path, int pathGems, CancellationToken ct)
+        Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int opened, int pathGems, CancellationToken ct)
         {
             var s = _app.NewSheet().Title(solved ? T("Solved") : o.Result == MatchResult.Timeout ? T("Time's up") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
             if (solved) s.Stars(stars);
             s.Moves(o.Moves);
-            if (path > 0) s.Path(path, Skin.From(_app.Prog));
+            if (opened > 0) s.Text(T("Unlocked: {0}", PuzzlePath.LeagueName(opened)), PathView.ColorOf(opened), 44);
             if (pathGems > 0) s.Row(T("Stage complete"), T("+{0} gems", pathGems), UiKit.Violet);
             if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
             if (rating.HasValue)

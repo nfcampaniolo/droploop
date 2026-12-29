@@ -94,6 +94,14 @@ namespace Catena4.Game
                 default: return Get("c_7", () => Fill((x, y) => Dots(x, y, 6, 0.32f, 0.125f, 0.125f)));                   // sette astri
             }
         }
+        /// <summary>Lucchetto: problema ancora chiuso.</summary>
+        public static Sprite Lock { get { return Get("lock", () => Fill((x, y) =>
+            {
+                float dx = Mathf.Abs(x - 0.5f);
+                if (y < 0.56f) return y > 0.06f && dx < 0.35f && !(dx < 0.05f && y > 0.2f && y < 0.4f);
+                float d = y < 0.68f ? dx : Mathf.Sqrt(dx * dx + (y - 0.68f) * (y - 0.68f));
+                return d < 0.26f && d > 0.16f;
+            })); } }
         /// <summary>Podio: la classifica.</summary>
         public static Sprite Podium { get { return Get("podium", () => Fill((x, y) =>
             {

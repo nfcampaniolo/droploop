@@ -1,79 +1,127 @@
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 
 namespace Catena4.Game
 {
-    /// <summary>Il percorso dei Problemi: dieci pietre lungo un sentiero e una gemma in fondo. La pedina del giocatore salta sulla pietra appena conquistata.</summary>
-    public static class PathView
+    /// <summary>
+    /// Il percorso dei Problemi a tutto schermo, dopo un problema superato: un sentiero di dieci pietre numerate, dal basso in alto.
+    /// La pedina salta sulla pietra conquistata, poi si apre il lucchetto della successiva. Un tocco salta l'animazione.
+    /// </summary>
+    public sealed class PathView
     {
-        public const float Height = 250f;
-        const int Dots = 5;                      // puntini tra una pietra e l'altra
+        const int N = PuzzlePath.StageLength, Dots = 4;
+        const float W = 1080f, H = 1800f, Stone = 104f, Goal = 156f, Disc = 132f;
 
-        static Vector2 At(float i, float width)
+        static readonly Color[] Colors =
         {
-            return new Vector2(44f + (width - 88f) * i / PuzzlePath.StageLength, 142f - 58f * Mathf.Sin(i * Mathf.PI / 2.5f));
+            UiKit.Hex(0x7A5230), UiKit.Hex(0x5E646B), UiKit.Hex(0xB06A2C), UiKit.Hex(0x7E8C99), UiKit.Hex(0xB48A14), UiKit.Hex(0x3F8583), UiKit.Hex(0x2F7FCB),
+        };
+        public static Color ColorOf(int league) { return Colors[league - 1]; }
+
+        /// <summary>Lucchetto chiuso al centro di una casella.</summary>
+        public static Image Lock(Transform parent, Vector2 center, float size, Color color)
+        {
+            return UiKit.At(UiKit.MakeIcon(parent, Icons.Lock, color), center.x - size / 2f, center.y - size / 2f, size, size);
         }
 
-        static Image Disc(Transform p, Sprite sprite, Color color, Vector2 center, float size)
+        static Vector2 At(float i) { return new Vector2(W * 0.5f + 270f * Mathf.Sin(i * 0.95f + 0.4f), 1690f - i * 137f); }
+
+        static Image Circle(Transform p, Color color, Vector2 center, float size)
         {
-            return UiKit.At(UiKit.MakeIcon(p, sprite, color), center.x - size / 2f, center.y - size / 2f, size, size);
+            return UiKit.At(UiKit.MakeIcon(p, UiKit.Circle, color), center.x - size / 2f, center.y - size / 2f, size, size);
         }
 
-        /// <summary>solved: problemi risolti in tutto, compreso quello appena finito. L'animazione parte da sola e non va attesa.</summary>
-        public static void Add(RectTransform parent, float x, float y, float width, int solved, Skin skin, Sfx sfx)
+        /// <summary>index: il problema appena superato (da 0); gems: premio di fine tappa, 0 se non e' la decima pietra.</summary>
+        public static async Task ShowAsync(Transform parent, int index, int league, int gems, Skin skin, Sfx sfx, CancellationToken ct)
         {
-            var box = UiKit.At(UiKit.NewRect("Path", parent), x, y, width, Height);
-            int step = PuzzlePath.Step(solved), n = PuzzlePath.StageLength;
-            var fresh = new Image[Dots];
-            for (int i = 0; i < n; i++)
-                for (int d = 0; d < Dots; d++)
+            int step = PuzzlePath.Step(index + 1), first = index + 1 - step;           // first: problemi prima di questa tappa
+            var color = ColorOf(league); bool skip = false;
+            var root = UiKit.NewRect("PathShow", parent); UiKit.Place(root, 0, 0, 1, 1);
+            try
+            {
+                var bg = UiKit.MakePanel(root, "PathSkip", UiKit.Bg, false, true); UiKit.Place(bg.rectTransform, 0, 0, 1, 1);
+                bg.rectTransform.offsetMin = new Vector2(-600f, -600f); bg.rectTransform.offsetMax = new Vector2(600f, 600f);
+                UiKit.Tappable(bg, () => skip = true).transition = Selectable.Transition.None;
+                var box = UiKit.NewRect("Box", root);
+                box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f); box.sizeDelta = new Vector2(W, H); box.anchoredPosition = Vector2.zero;
+                UiKit.At(UiKit.MakeLabel(box, "League", PuzzlePath.LeagueName(league), 72, color, TextAnchor.MiddleLeft, FontStyle.Bold), 50f, 10f, 640f, 100f);
+                var count = UiKit.At(UiKit.MakeLabel(box, "Count", step - 1 + " / " + N, 48, UiKit.Muted, TextAnchor.MiddleRight), 700f, 10f, 330f, 100f);
+
+                var trail = new Image[Dots];
+                for (int i = 0; i < N; i++)
+                    for (int d = 0; d < Dots; d++)
+                    {
+                        var dot = Circle(box, i < step - 1 ? color : UiKit.Line, At(i + (d + 1f) / (Dots + 1f)), 14f);
+                        if (i == step - 1) trail[d] = dot;
+                    }
+                var stones = new Image[N + 1]; var numbers = new Text[N + 1]; var locks = new Image[N + 1];
+                for (int i = 0; i <= N; i++)
                 {
-                    var dot = Disc(box, UiKit.Circle, i < step - 1 ? UiKit.Me : UiKit.Line, At(i + (d + 1f) / (Dots + 1f), width), 7f);
-                    if (i == step - 1) fresh[d] = dot;
+                    bool done = i < step; float size = i == N ? Goal : i == 0 ? 56f : Stone;
+                    stones[i] = Circle(box, done ? color : UiKit.Hole, At(i), size);
+                    if (i == 0) continue;
+                    var mid = new Vector2(size / 2f, size / 2f);
+                    if (i == N) UiKit.Place(UiKit.MakeIcon(stones[i].transform, Icons.Gem, UiKit.Violet).rectTransform, 0.25f, 0.23f, 0.75f, 0.73f);
+                    else if (i <= step)
+                    {
+                        numbers[i] = UiKit.MakeLabel(stones[i].transform, "Number", (first + i).ToString(), 40, done ? UiKit.OnFill : UiKit.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                        UiKit.Place(numbers[i].rectTransform, 0.05f, 0f, 0.95f, 1f);
+                    }
+                    else locks[i] = Lock(stones[i].transform, mid, 46f, UiKit.Neutral);
                 }
-            Image target = null, gem = null;
-            for (int i = 0; i <= n; i++)
-            {
-                bool goal = i == n;
-                var stone = Disc(box, UiKit.Circle, i < step ? UiKit.Me : goal ? UiKit.Alpha(UiKit.Violet, 0.14f) : UiKit.Hole, At(i, width), goal ? 82f : i == 0 ? 26f : 44f);
-                if (goal) { gem = UiKit.MakeIcon(stone.transform, Icons.Gem, UiKit.Violet); UiKit.Place(gem.rectTransform, 0.24f, 0.24f, 0.76f, 0.76f); }
-                if (i == step) target = stone;
-            }
-            var ring = Disc(box, Icons.Ring, UiKit.Clear, At(step, width), 60f);
-            var me = Disc(box, skin.MeDisc, skin.Me, At(step - 1, width), 60f);
-            Hop(me.rectTransform, target, ring, fresh, At(step - 1, width), At(step, width), step, sfx);
-        }
+                Vector2 a = At(step - 1), b = At(step);
+                var ring = UiKit.At(UiKit.MakeIcon(box, Icons.Ring, UiKit.Clear), b.x - Disc / 2f, b.y - Disc / 2f, Disc, Disc);
+                var me = UiKit.At(UiKit.MakeIcon(box, skin.MeDisc, skin.Me), a.x - Disc / 2f, a.y - Disc / 2f, Disc, Disc).rectTransform;
+                Vector2 home = me.anchoredPosition;
+                Anim.Appear(root, box, 0f, 0.25f);
 
-        static async void Hop(RectTransform me, Image target, Image ring, Image[] dots, Vector2 a, Vector2 b, int step, Sfx sfx)
-        {
-            Vector2 home = me.anchoredPosition;
-            for (float t = 0f; t < 0.55f; t += Anim.Dt) { await Task.Yield(); if (me == null) return; }      // prima si legge il titolo
-            const float air = 0.55f;
-            for (float t = 0f; t < air; t += Anim.Dt)
-            {
-                float k = Anim.Smooth(t / air), arc = 4f * k * (1f - k);
-                me.anchoredPosition = home + new Vector2((b.x - a.x) * k, -(b.y - a.y) * k + 74f * arc);
-                me.localScale = Vector3.one * (1f + 0.14f * arc);
-                for (int d = 0; d < dots.Length; d++) if (k > (d + 1f) / (dots.Length + 1f)) dots[d].color = UiKit.Me;
-                await Task.Yield();
-                if (me == null) return;
+                System.Func<float, System.Action<float>, Task> run = async (seconds, f) =>
+                {
+                    for (float t = 0f; t < seconds && !skip; t += Anim.Dt) { f(t / seconds); await Anim.Frame(ct); }
+                    f(1f);
+                };
+                await run(0.7f, k => { });
+                await run(0.95f, k =>
+                {
+                    float e = Anim.Smooth(k), arc = 4f * e * (1f - e);
+                    me.anchoredPosition = home + new Vector2((b.x - a.x) * e, -(b.y - a.y) * e + 130f * arc);
+                    me.localScale = Vector3.one * (1f + 0.25f * arc);
+                    for (int d = 0; d < Dots; d++) if (e > (d + 1f) / (Dots + 1f)) trail[d].color = color;
+                });
+                bool goal = step == N;
+                stones[step].color = goal ? UiKit.Violet : color;
+                count.text = step + " / " + N; count.color = color;
+                if (goal) sfx.Coin(); else sfx.Chain(step);
+                if (goal && gems > 0)
+                {
+                    var prize = UiKit.At(UiKit.MakeLabel(box, "Prize", T("+{0} gems", gems), 60, UiKit.Violet, TextAnchor.MiddleCenter, FontStyle.Bold), b.x - 260f, b.y + 84f, 520f, 90f);
+                    Anim.Pop(prize.transform, 1.3f, 0.4f);
+                }
+                float reach = goal ? 3.2f : 2.4f;
+                await run(0.6f, k =>
+                {
+                    float e = Anim.EaseOut(k), squash = Mathf.Sin(k * Mathf.PI) * 0.16f;
+                    ring.transform.localScale = Vector3.one * Mathf.Lerp(1f, reach, e); ring.color = UiKit.Alpha(goal ? UiKit.Violet : color, 1f - e);
+                    me.localScale = Vector3.one * (1f + squash);
+                });
+                if (!goal && step + 1 < N)
+                {
+                    // il lucchetto del prossimo trema, sparisce e resta il numero
+                    var lk = locks[step + 1]; var next = stones[step + 1];
+                    await run(0.35f, k => lk.transform.localEulerAngles = new Vector3(0f, 0f, 16f * Mathf.Sin(k * Mathf.PI * 4f)));
+                    if (!skip) sfx.Tap();
+                    lk.gameObject.SetActive(false); next.color = UiKit.Alpha(color, 0.22f);
+                    var n = UiKit.MakeLabel(next.transform, "Number", (first + step + 1).ToString(), 40, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    UiKit.Place(n.rectTransform, 0.05f, 0f, 0.95f, 1f);
+                    Anim.Pop(next.transform, 1.25f, 0.35f);
+                }
+                await run(goal ? 1.5f : 1.1f, k => { });
             }
-            me.anchoredPosition = home + new Vector2(b.x - a.x, -(b.y - a.y)); me.localScale = Vector3.one;
-            bool goal = step == PuzzlePath.StageLength;
-            target.color = goal ? UiKit.Violet : UiKit.Me;
-            Anim.Pop(me, 1.18f, 0.28f);
-            if (goal) sfx.Coin(); else sfx.Chain(step);
-            Color c = goal ? UiKit.Violet : UiKit.Me; float reach = goal ? 2.6f : 1.8f;
-            for (float t = 0f; t < 0.6f; t += Anim.Dt)                                                          // un cerchio nell'acqua
-            {
-                if (ring == null) return;
-                float k = Anim.EaseOut(t / 0.6f);
-                ring.transform.localScale = Vector3.one * Mathf.Lerp(1f, reach, k); ring.color = UiKit.Alpha(c, 1f - k);
-                await Task.Yield();
-            }
-            if (ring != null) ring.color = UiKit.Clear;
+            finally { if (root != null) Object.Destroy(root.gameObject); }
         }
     }
 }

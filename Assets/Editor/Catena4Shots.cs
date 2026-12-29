@@ -167,25 +167,27 @@ namespace Catena4.EditorTools
                 if (k == 0) { Tap("next"); yield return Wait(0.4f); }
             }
 
-            // percorso dei Problemi: un passo a meta' tappa, poi quello che la chiude
-            foreach (int have in new[] { 3, 9 })
+            // percorso dei Problemi: un passo a meta' tappa, poi l'ultimo del legno (tappa chiusa, si apre la pietra)
+            foreach (int at in new[] { pi, 99 })
             {
                 var stars = app.Save.Data.puzzleStars; Array.Clear(stars, 0, stars.Length);
-                for (int i = 0, k = 0; k < have; i++) if (i != pi) { stars[i] = 3; k++; }
+                for (int i = 0; i < at; i++) stars[i] = 1 + i % 3;
                 int gems = app.Prog.Gems;
-                app.Run(ct => app.Flows.PuzzleAsync(pi, -1, ct)); yield return Wait(0.4f); Tap("go"); yield return Wait(0.3f);
+                app.Run(ct => app.Flows.PuzzleAsync(at, -1, ct)); yield return Wait(0.4f); Tap("go"); yield return Wait(0.3f);
                 for (int mine = 0; mine < 10; mine++)
                 {
-                    yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("next") != null || Find("retry") != null, 20f);
-                    if (Find("next") != null || Find("retry") != null) break;
+                    yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || GameObject.Find("PathShow") != null || Find("retry") != null, 20f);
+                    if (GameObject.Find("PathShow") != null || Find("retry") != null) break;
                     var sc = best.Scores(((MatchConfig)cfg.GetValue(app.Match)).Engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
                     Tap("Column" + Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First()); yield return Wait(0.1f);
                 }
-                yield return Wait(0.8f); Shot("15_percorso_salto_" + have); yield return Wait(1.6f); Shot("16_percorso_" + have);
-                if (GameObject.Find("Path") == null || app.Save.PuzzlesSolved != have + 1) { _bad++; Note("percorso non avanzato"); }
-                if (have == 9 && app.Prog.Gems < gems + Catena4.Core.PuzzlePath.StageGems) { _bad++; Note("tappa senza premio"); }
+                yield return Wait(1.1f); Shot("15_percorso_salto_" + at); yield return Wait(1.7f); Shot("16_percorso_" + at);
+                yield return Until(() => Find("next") != null, 8f); yield return Wait(1f); Shot("16_scheda_" + at);
+                if (app.Save.PuzzlesSolved != at + 1) { _bad++; Note("percorso non avanzato"); }
+                if (at == 99 && app.Prog.Gems < gems + Catena4.Core.PuzzlePath.StageGems) { _bad++; Note("tappa senza premio"); }
             }
-            app.PuzzleList(1); yield return Wait(0.5f); Shot("17_problemi");
+            foreach (int league in new[] { 1, 2, 7 }) { app.PuzzleList(league); yield return Wait(0.5f); Shot("17_problemi_" + league); }
+            if (Find("P999") != null) { _bad++; Note("il diamante e' aperto"); }
 
             // le altre lingue
             foreach (string code in new[] { "it", "es", "pt", "ja" })

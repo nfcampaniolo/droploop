@@ -79,7 +79,8 @@ namespace Catena4.Game
         }
 
         public void Home() { BeginDay(); _pages.Home(NewPage(null, "Home")); }
-        public void PuzzleList(int tier) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), tier); }
+        /// <summary>league 0: la pagina del prossimo problema.</summary>
+        public void PuzzleList(int league) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), league); }
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
         public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
@@ -132,6 +133,7 @@ namespace Catena4.Game
 
         // ---- servizi per le schermate ----
 
+        public Transform Overlay { get { return _overlay; } }
         public Sheet NewSheet() { return new Sheet(_overlay, Sfx); }
 
         public void MakeBack(Transform parent, UnityEngine.Events.UnityAction onClick)

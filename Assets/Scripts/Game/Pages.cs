@@ -340,42 +340,56 @@ namespace Catena4.Game
 
         // ================================================================ Problemi
 
-        public void PuzzleList(RectTransform page, int tier)
+        /// <summary>Una pagina per colore, dal legno al diamante. Si va in ordine: tutto cio' che viene dopo il prossimo problema ha il lucchetto.</summary>
+        public void PuzzleList(RectTransform page, int league)
         {
             var puzzles = _app.Puzzles; var stars = _app.Save.Data.puzzleStars;
-            int next = PuzzlePath.Next(stars);
-            if (tier < 1) tier = next >= 0 ? puzzles[next].t : 1;
-            const float height = 2320f;
+            int next = PuzzlePath.Next(stars), reached = next >= 0 ? PuzzlePath.League(puzzles[next]) : PuzzlePath.Leagues;
+            if (league < 1) league = reached;
+            int total = 0, done = 0;
+            for (int i = 0; i < puzzles.Length; i++) if (PuzzlePath.League(puzzles[i]) == league) { total++; if (stars[i] > 0) done++; }
+            const float cell = 98f, rowH = 114f, top = 590f;
+            float height = top + (total + 9) / 10 * rowH + 80f;
             var c = Column(UiKit.MakeScroll(page, height), height);
             Header(c, T("Puzzles"));
             Label(c, PuzzleRating.Rank(Prog.Rating) + "  " + Prog.Rating, 36, UiKit.Fg, 600f, 24f, 430f, 88f, TextAnchor.MiddleRight, true);
-            
-
-            var count = new int[11]; var done = new int[11]; int all = 0;
-            for (int i = 0; i < puzzles.Length; i++) { count[puzzles[i].t]++; if (stars[i] > 0) { done[puzzles[i].t]++; all++; } }
-            Bar(c, X, 190f, W, all / (float)puzzles.Length, UiKit.Me);
             if (next >= 0)
-                Btn(c, "Next", T("Next puzzle"), true, X, 230f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
+                Btn(c, "Next", T("Puzzle {0}", next + 1), true, X, 150f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
 
-            for (int t = 1; t <= 10; t++)
+            const float tabW = W / PuzzlePath.Leagues;
+            for (int l = 1; l <= PuzzlePath.Leagues; l++)
             {
-                int tt = t; float x = X + (t - 1) % 5 * 199f, y = 378f + (t - 1) / 5 * 126f;
-                var tab = UiKit.At(UiKit.Card(c, "Tier" + t, UiKit.Panel, t == tier ? UiKit.Me : UiKit.Line), x, y, 184f, 112f);
-                Label(tab.transform, t.ToString(), 38, t == tier ? UiKit.Me : UiKit.Fg, 8f, 0f, 168f, 104f, TextAnchor.MiddleCenter, true);
-                Bar(tab.transform, 24f, 92f, 136f, done[t] / (float)Math.Max(1, count[t]), UiKit.Me);
-                UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.PuzzleList(tt); });
+                int ll = l; bool closed = l > reached;
+                var tab = UiKit.At(UiKit.MakePanel(c, "League" + l, UiKit.Bg), X + (l - 1) * tabW, 296f, tabW, 146f);
+                var medal = UiKit.At(UiKit.MakeIcon(tab.transform, UiKit.Circle, UiKit.Alpha(PathView.ColorOf(l), closed ? 0.4f : 1f)), tabW / 2f - 42f, 6f, 84f, 84f);
+                if (closed) PathView.Lock(medal.transform, new Vector2(42f, 42f), 40f, UiKit.OnFill);
+                else UiKit.Place(UiKit.MakeIcon(medal.transform, l < reached || next < 0 ? Icons.Check : Icons.Star, UiKit.OnFill).rectTransform, 0.24f, 0.24f, 0.76f, 0.76f);
+                Label(tab.transform, PuzzlePath.LeagueName(l), 25, l == league ? PathView.ColorOf(l) : UiKit.Muted, 2f, 94f, tabW - 4f, 40f, TextAnchor.MiddleCenter, l == league);
+                if (l == league) UiKit.At(UiKit.MakePanel(tab.transform, "Line", PathView.ColorOf(l)), 16f, 140f, tabW - 32f, 5f);
+                UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.PuzzleList(ll); });
             }
+            var color = PathView.ColorOf(league);
+            Label(c, PuzzlePath.LeagueName(league), 52, color, X, 470f, 600f, 72f, TextAnchor.MiddleLeft, true);
+            Label(c, done + " / " + total, 38, UiKit.Muted, 700f, 470f, 330f, 72f, TextAnchor.MiddleRight);
+            Bar(c, X, 554f, W, done / (float)total, color);
 
-            int k = 0; const float cell = 98f, top = 656f;
+            int k = 0;
             for (int i = 0; i < puzzles.Length; i++)
             {
-                if (puzzles[i].t != tier) continue;
+                if (PuzzlePath.League(puzzles[i]) != league) continue;
                 int index = i, s = stars[i]; bool open = PuzzlePath.Open(stars, i);
-                var b = UiKit.At(i == next ? UiKit.Card(c, "P" + i, UiKit.Panel, UiKit.Me) : UiKit.MakePanel(c, "P" + i, s == 0 ? UiKit.Alpha(UiKit.Hole, 0.5f) : s == 3 ? UiKit.Me : UiKit.Hex(0x7A8CB3), true), X + k % 10 * cell + 4f, top + k / 10 * 114f, 90f, 104f);
-                Label(b.transform, (i + 1).ToString(), 30, i == next ? UiKit.Me : s == 0 ? UiKit.Neutral : UiKit.OnFill, 2f, s == 0 ? 28f : 12f, 86f, 48f, TextAnchor.MiddleCenter, open);
-                for (int j = 0; j < s; j++) UiKit.At(UiKit.MakeIcon(b.transform, Icons.Star, UiKit.OnFill), 45f - s * 12f + j * 24f, 66f, 24f, 24f);
-                if (open) UiKit.Tappable(b, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.PuzzleAsync(index, -1, ct)); });
-                k++;
+                float x = X + k % 10 * cell + 4f, y = top + k / 10 * rowH; k++;
+                var b = UiKit.At(open && s == 0 ? UiKit.Card(c, "P" + i, UiKit.Panel, color) : UiKit.MakePanel(c, "P" + i, open ? color : UiKit.Hole, true), x, y, 90f, 104f);
+                string number = (i + 1).ToString();
+                if (!open)
+                {
+                    PathView.Lock(b.transform, new Vector2(45f, 42f), 42f, UiKit.Neutral);
+                    Label(b.transform, number, 22, UiKit.Neutral, 2f, 66f, 86f, 32f, TextAnchor.MiddleCenter);
+                    continue;
+                }
+                Label(b.transform, number, s == 0 ? 36 : 30, s == 0 ? color : UiKit.OnFill, 2f, s == 0 ? 28f : 12f, 86f, 48f, TextAnchor.MiddleCenter, true);
+                if (s > 0) for (int j = 0; j < 3; j++) UiKit.At(UiKit.MakeIcon(b.transform, Icons.Star, UiKit.Alpha(UiKit.OnFill, j < s ? 1f : 0.35f)), 9f + j * 24f, 66f, 24f, 24f);
+                UiKit.Tappable(b, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.PuzzleAsync(index, -1, ct)); });
             }
         }
 

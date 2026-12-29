@@ -117,6 +117,12 @@ namespace Catena4.Core
 
             // Riscatto
             new[] { "Stage complete", "Tappa completata", "Etapa completada", "Etapa concluída", "ステージ達成" },
+            new[] { "Unlocked: {0}", "Sbloccato: {0}", "Desbloqueado: {0}", "Desbloqueado: {0}", "解放：{0}" },
+            new[] { "Diamond", "Diamante", "Diamante", "Diamante", "金剛石" },
+            new[] { "Platinum", "Platino", "Platino", "Platina", "白金" },
+            new[] { "Silver", "Argento", "Plata", "Prata", "銀" },
+            new[] { "Bronze", "Bronzo", "Bronce", "Bronze", "銅" },
+            new[] { "Stone", "Pietra", "Piedra", "Pedra", "石材" },
             new[] { "Win from here", "Vinci da qui", "Gana desde aquí", "Vença daqui", "ここから勝とう" },
             new[] { "Play your mistakes again, to the end.", "Rigioca i tuoi errori, fino alla fine.", "Vuelve a jugar tus errores, hasta el final.", "Jogue seus erros de novo, até o fim.", "ミスした局面を最後まで打ち直そう。" },
             new[] { "To do", "Da fare", "Pendientes", "Pendentes", "未挑戦" },

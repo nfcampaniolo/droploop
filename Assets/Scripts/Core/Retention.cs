@@ -232,8 +232,26 @@ namespace Catena4.Core
 
         /// <summary>I problemi si fanno in ordine, dal piu' facile, uno per volta: e' aperto il primo non ancora risolto. -1 se sono finiti.</summary>
         public static int Next(int[] stars) { for (int i = 0; i < stars.Length; i++) if (stars[i] == 0) return i; return -1; }
-        /// <summary>Si puo' giocare: gia' risolto (si rifa' per le stelle) oppure il prossimo.</summary>
-        public static bool Open(int[] stars, int index) { return stars[index] > 0 || index == Next(stars); }
+        /// <summary>Un problema si apre solo quando si e' superato il precedente. Quelli gia' fatti si rigiocano per le stelle.</summary>
+        public static bool Open(int[] stars, int index) { int n = Next(stars); return n < 0 || index <= n; }
+
+        // colori del percorso, dal piu' facile: 1 legno, 2 pietra, 3 bronzo, 4 argento, 5 oro, 6 platino, 7 diamante
+        public const int Leagues = 7;
+        static readonly int[] LeagueByTier = { 1, 2, 3, 4, 4, 5, 5, 6, 6, 7 };
+        public static int League(PuzzleEntry p) { return LeagueByTier[p.t - 1]; }
+        public static string LeagueName(int league)
+        {
+            switch (league)
+            {
+                case 1: return Loc.T("Wood");
+                case 2: return Loc.T("Stone");
+                case 3: return Loc.T("Bronze");
+                case 4: return Loc.T("Silver");
+                case 5: return Loc.T("Gold");
+                case 6: return Loc.T("Platinum");
+                default: return Loc.T("Diamond");
+            }
+        }
     }
 
     /// <summary>Strumenti: si comprano con le gemme e si consumano, solo in dropLoop, al massimo uno per tipo a partita (lo garantisce MatchEngine).</summary>

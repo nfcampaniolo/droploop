@@ -33,7 +33,7 @@ Aperto e compilato con Unity 6000.3.31f1: test verdi nell'editor, build Android 
 ## Ritorno quotidiano e ricompense
 
 Nel Core (testati) c'e' tutto il necessario per far tornare il giocatore, senza trucchi scorretti:
-- **Percorso dei Problemi**: si fanno in ordine, dal piu' facile, uno per volta (quelli superati si rigiocano per le stelle; al rating conta solo il primo tentativo); ogni problema risolto per la prima volta fa avanzare la pedina di una pietra (animazione nella scheda «Risolto», `Game/PathView.cs`); ogni 10 una tappa da 10 gemme.
+- **Percorso dei Problemi**: 1000 problemi in ordine, uno per volta: ognuno si apre solo superando il precedente (quelli fatti si rigiocano per le stelle; al rating conta solo il primo tentativo). Sette pagine colorate: legno, pietra, bronzo (100 problemi l'una), argento, oro, platino (200), diamante (100). A ogni problema superato la pedina avanza sul sentiero a tutto schermo (`Game/PathView.cs`); ogni 10 una tappa da 10 gemme. Il problema del giorno e' separato e non apre niente.
 - **Problema del giorno**: uguale per tutti, difficolta' crescente da lunedi' (livello 3) a domenica (9), testo da condividere senza spoiler (quadratini colorati dei voti).
 - **Serie giornaliera con scudi**: un giorno saltato la spezza, salvo scudo (max 2, se ne guadagna uno ogni 4 Riscatti risolti). +20 gemme ogni 7 giorni.
 - **Rating dei problemi** stile Elo (parte da 800) con 7 gradi, da Novizio a Oracolo.
@@ -67,7 +67,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
 2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (73 verdi: 71 del Core, 2 dei promemoria).
+3. Test: Window > General > Test Runner > EditMode > Run All (74 verdi: 72 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)
