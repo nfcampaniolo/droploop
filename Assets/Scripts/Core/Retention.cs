@@ -59,7 +59,7 @@ namespace Catena4.Core
         public static string ShareText(int day, IList<MoveClass> moves, bool solved, int stars, int streak)
         {
             var sb = new StringBuilder();
-            sb.Append("Catena 4 · Problema #").Append(day + 1).Append(solved ? "  " + new string('★', stars) + new string('☆', 3 - stars) : "  ✖").Append('\n');
+            sb.Append("DropLooP · Problema #").Append(day + 1).Append(solved ? "  " + new string('★', stars) + new string('☆', 3 - stars) : "  ✖").Append('\n');
             foreach (var m in moves) sb.Append(Square(m));
             if (streak > 1) sb.Append("\n\U0001F525 ").Append(streak).Append(" giorni di fila");
             return sb.ToString();
@@ -192,11 +192,11 @@ namespace Catena4.Core
             switch (k)
             {
                 case MissionKind.WinClean: return "Vinci una partita senza Imprecisioni o Sviste";
-                case MissionKind.WinWithGravity: return "Vinci una partita usando la Gravita'";
+                case MissionKind.WinWithGravity: return "Vinci una partita con la Gravita'";
                 case MissionKind.SolveRiscatti: return "Riscatta 3 errori";
                 case MissionKind.SolvePuzzles: return "Risolvi 3 problemi";
                 case MissionKind.Chain: return "Fai una catena di 5 mosse migliori";
-                default: return "Supera 3 livelli di Infinity";
+                default: return "Supera 3 livelli di dropLoop";
             }
         }
 

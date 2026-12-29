@@ -85,7 +85,8 @@ namespace Catena4.EditorTools
             app.Tutorial(); yield return Wait(0.6f); Shot("00_a");
             Tap("Column4"); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_b"); Tap("TutorialNext");
             yield return Wait(0.3f); Shot("00_c"); Tap("Column3"); yield return Until(() => Find("TutorialNext") != null, 8f); Tap("TutorialNext");
-            yield return Wait(1f); Shot("00_d"); Tap("TutorialNext"); yield return Wait(0.3f); Shot("00_e"); Tap("TutorialNext");
+            yield return Wait(1f); Shot("00_d"); Tap("TutorialNext"); yield return Wait(0.2f); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_d2"); Tap("TutorialNext");
+            yield return Wait(0.3f); Shot("00_e"); Tap("TutorialNext");
             yield return Wait(0.2f); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_f"); Tap("Skip");
             yield return Wait(1f); Shot("01_home");
             foreach (string page in new[] { "Puzzles", "Riscatti", "Profile", "Missions", "Shop", "Settings", "Rules" })
@@ -104,7 +105,6 @@ namespace Catena4.EditorTools
             {
                 yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null, 20f);
                 if (Find("next") != null) break;
-                if (n == 2) Tap("Gravità");
                 if (n == 3) Shot("06_partita");
                 if (Find("Column" + c) == null) continue;
                 Tap("Column" + c); n++; yield return Wait(0.1f);

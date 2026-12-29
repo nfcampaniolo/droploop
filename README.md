@@ -1,7 +1,7 @@
-# Catena 4 v2 — motore verificato + prompt per costruire l'interfaccia in Unity
+# DropLooP (nome in codice Catena 4) — motore verificato + prompt per costruire l'interfaccia in Unity
 
 Forza 4 da allenamento: ogni mossa ha un voto come negli scacchi, si gioca contro l'orologio, c'e' una serie infinita di problemi,
-una sezione Riscatto fatta dei tuoi stessi errori e la modalita' **Infinity**: partite una dopo l'altra, sempre da scacchiera vuota,
+una sezione Riscatto fatta dei tuoi stessi errori e la modalita' **dropLoop** (nel codice: Infinity): partite una dopo l'altra, sempre da scacchiera vuota,
 a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 
 ## Cosa c'e' (e cosa no)
@@ -16,13 +16,13 @@ a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 
 Aperto e compilato con Unity 6000.3.31f1: 64 test verdi nell'editor, build Android riuscita. iOS e Firebase non sono mai stati compilati.
 
-## Le regole di Infinity
+## Le regole di dropLoop
 
 - Ogni partita parte da **scacchiera vuota**. Livelli crescenti: l'IA sbaglia sempre meno (30% al livello 1, 0% dal livello 11), cerca piu' in profondita', l'orologio si stringe, gli eventi sono piu' frequenti. Dal livello 6 ogni terza partita la apre l'IA.
 - **Voto alle mosse**: Brillante, Migliore, Buona, Imprecisione, Svista. Vengono dal solutore esatto quando e' davvero esatto: da 14 pedine in poi e senza eventi pendenti. Nell'apertura sono una **stima** (`Judgement.Estimated`), perche' dalla scacchiera vuota il solutore esatto impiega secondi.
 - **Eventi** (dal livello 2), annunciati `EventScheduler.LeadPlies = 4` mosse prima — intese come mosse totali, 2 tue e 2 dell'avversario; se le volevi tutte tue, porta il valore a 8:
   *Gravita'* (la tavola si ribalta; se il ribaltamento crea linee a entrambi e' patta), *Intruso* (cade una pedina neutra: la colonna e' decisa e annunciata subito, cosi' il voto resta esatto), *Turbo* (orologio doppio per 6 mosse; l'ho aggiunto io, si toglie mettendo a 0 il suo peso in `EventScheduler.TryAnnounce`). Mai negli ultimi ~14 turni: il finale resta esatto.
-- **Mosse speciali tue**, una tantum a testa per partita: *Gravita'* e *Intruso* (annunciate, come le volevi).
+- Gravita' e Intruso arrivano **solo a caso**: il giocatore non li sceglie. Il motore sa ancora gestire le mosse speciali del giocatore (testate), ma l'interfaccia non le usa.
 - Esito: vittoria = livello superato; patta = si rigioca senza perdere vite; sconfitta o tempo scaduto = -1 vita. 3 vite (+2 di riserva dai Riscatti), +1 ogni 5 livelli, massimo 5.
 - Punti: 40 / 20 / 10 / 0 / -25 per voto di mossa (mai sotto zero in totale), base 100 x livello, 1 punto per secondo avanzato, tutto moltiplicato per la serie (1 + 0,25 x vittorie di fila, massimo 3).
 - **Catena**: ogni Migliore/Brillante allunga la catena, Buona la tiene, Imprecisione/Svista la spezzano. I punti positivi di una mossa valgono +10% per anello (massimo +100%). La Svista non e' mai moltiplicata.
@@ -53,14 +53,14 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 - Il prototipo web in `reference/web-prototype` ha ancora Infinity "a partenze avviate": per Infinity fa fede questo README e il prompt.
 - Due `Analyzer` (uno per l'IA, uno per i voti) occupano ~18 MB ciascuno di tabella di trasposizione.
 - I numeri di bilanciamento sono tutti in `Progression.cs` e `Scoring.cs`. La classifica Firestore ha solo un filtro di plausibilita' (`firebase/firestore.rules`), non un anti-cheat.
-- "Forza 4" e "Connect 4" sono marchi registrati: serve un nome diverso prima di pubblicare.
+- "Forza 4" e "Connect 4" sono marchi registrati: non usarli. Il nome scelto e' DropLooP: prima di pubblicare va controllato che sia libero.
 
 ## Provarlo (senza Firebase)
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
-2. Menu **Catena 4 > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (64 verdi: 62 del Core, 2 dei promemoria).
-4. Menu **Catena 4 > Build Android**: crea `Builds/catena4.apk`. I tempi dell'IA sul telefono si leggono in Impostazioni.
+2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
+3. Test: Window > General > Test Runner > EditMode > Run All (65 verdi: 63 del Core, 2 dei promemoria).
+4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)
 

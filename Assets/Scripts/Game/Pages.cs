@@ -67,7 +67,7 @@ namespace Catena4.Game
 
         // ================================================================ Home
 
-        /// <summary>Barra (profilo, marchio, impostazioni), Infinity a un tocco, tre icone. Si adatta all'altezza del telefono, senza scorrere.</summary>
+        /// <summary>Barra (profilo, marchio, impostazioni), logo, dropLoop a un tocco, tre icone. Si adatta all'altezza del telefono, senza scorrere.</summary>
         public void Home(RectTransform page)
         {
             Canvas.ForceUpdateCanvases();
@@ -79,36 +79,31 @@ namespace Catena4.Game
             for (int i = 0; i < 3; i++) claim |= Prog.Missions.IsDone(i) && !Prog.Missions.Claimed[i];
             Badge(BarIcon(c, "Profile", Icons.Person, 50f, _app.Profile), claim ? "" : null, 66f, 2f);
             BarIcon(c, "Settings", Icons.Gear, 942f, _app.Settings);
-            Label(c, "Catena 4", 42, UiKit.Fg, 290f, 32f, 500f, 88f, TextAnchor.MiddleCenter, true);
-
-            // l'unico blocco pieno: indaco, con le onde seigaiha appena visibili
-            const float top = 176f, icons = 250f, foot = 130f;
-            float free = height - top - icons - foot, h = Mathf.Clamp(free - 150f, 760f, 1240f), gap = (free - h) / 2f;
+            
+            // il logo sulla carta, sotto l'unico blocco pieno: indaco, con le onde seigaiha appena visibili
+            const float top = 130f, icons = 250f, foot = 130f;
+            float free = height - top - icons - foot, h = Mathf.Clamp(free * 0.33f, 430f, 560f), logo = Mathf.Clamp((free - h - 200f) / Logo.Ratio, 520f, 760f);
+            float gap = (free - h - logo * Logo.Ratio) / 3f, y = top + gap;
+            Logo.Make(c, 540f - logo / 2f, y, logo);
+            y += logo * Logo.Ratio + gap;
             var run = _app.Save.LoadRun(); Color white = UiKit.OnFill, soft = UiKit.Hex(0xC6D0E6);
-            var card = UiKit.At(UiKit.MakePanel(c, "Hero", UiKit.Me, true), X, top, W, h);
+            var card = UiKit.At(UiKit.MakePanel(c, "Hero", UiKit.Me, true), X, y, W, h);
             var waves = UiKit.At(UiKit.MakePanel(card.transform, "Waves", UiKit.Alpha(white, 0.07f)), 12f, 12f, W - 24f, h - 24f);
             waves.sprite = Icons.Waves; waves.type = Image.Type.Tiled;
-            Label(card.transform, "Infinity", 92, white, 56f, 48f, 700f, 120f, TextAnchor.MiddleLeft, true);
-            Label(card.transform, run != null ? "Livello " + run.Level : _app.Save.Best > 0 ? "Record " + App.Num(_app.Save.Best) : "Fin dove arrivi?", 42, soft, 56f, 166f, 700f, 60f);
-            // quattro in fila, l'ultimo e' il sigillo
-            const float disc = 150f; float rise = Mathf.Min(86f, (h - 250f - 230f - disc) / 3f), low = 250f + (h - 250f - 230f + rise * 3f - disc) / 2f;
-            for (int i = 0; i < 4; i++)
-            {
-                var d = UiKit.At(UiKit.MakeIcon(card.transform, UiKit.Circle, i == 3 ? UiKit.Opp : white), 106f + i * 206f, low - i * rise, disc, disc);
-                Anim.Pop(d.transform, 1.08f, 0.3f + i * 0.12f);
-            }
+            Label(card.transform, "dropLoop", 80, white, 56f, 40f, 700f, 104f, TextAnchor.MiddleLeft, true);
+            Label(card.transform, run != null ? "Livello " + run.Level : _app.Save.Best > 0 ? "Record " + App.Num(_app.Save.Best) : "Fin dove arrivi?", 42, soft, 56f, 144f, 700f, 60f);
             Text t;
             var play = UiKit.MakeButton(card.transform, "Infinity", run != null ? "Continua" : "Gioca", white, UiKit.Me, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityPlayAsync); }, out t);
             t.resizeTextMaxSize = t.fontSize = 52;
             UiKit.At(play, 44f, h - 194f, W - 88f, 150f);
             if (run != null)
             {
-                var again = UiKit.At(UiKit.MakePanel(card.transform, "NewRun", UiKit.Me, true), 844f, 56f, 96f, 96f);
+                var again = UiKit.At(UiKit.MakePanel(card.transform, "NewRun", UiKit.Me, true), 844f, 44f, 96f, 96f);
                 UiKit.Place(UiKit.MakeIcon(again.transform, Icons.Again, soft).rectTransform, 0.2f, 0.2f, 0.8f, 0.8f);
                 UiKit.Tappable(again, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityNewAsync); });
             }
 
-            float y = top + h + gap;
+            y += h + gap;
             Tile(c, "Puzzles", "Problemi", Icons.Target, null, 0, y, () => _app.PuzzleList(0));
             Tile(c, "Riscatti", "Riscatto", Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 1, y, _app.Riscatti);
             bool done = Prog.DailyDone(today);
@@ -396,12 +391,10 @@ namespace Catena4.Game
             text("Timbro vuoto: voto stimato.");
             head("Catena");
             text("Mosse Migliori e Brillanti di fila: +10% di punti ciascuna, fino al doppio. Un errore la spezza.");
-            head("Infinity");
+            head("dropLoop");
             text("Vinci e sali di livello. Perdi, o finisci il tempo, e va via una vita. Ogni 5 livelli ne guadagni una.");
             head("Eventi, dal livello 2");
-            text("Annunciati 4 mosse prima.\nGravità: la tavola si ribalta.\nIntruso: cade una pedina neutra.\nTurbo: tempo doppio per 6 mosse.");
-            head("Mosse speciali");
-            text("Una Gravità e un Intruso a partita. La Gravità scatta dopo la risposta avversaria, l'Intruso cade subito in una colonna a caso.");
+            text("Arrivano a caso, annunciati 4 mosse prima.\nGravità: la tavola si ribalta.\nIntruso: cade una pedina neutra.\nTurbo: tempo doppio per 6 mosse.");
             head("Riscatto");
             text("I tuoi errori tornano come problemi. Ogni 3 risolti una vita di riserva, ogni 4 uno scudo.");
             head("Oggi");

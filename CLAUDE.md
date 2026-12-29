@@ -1,10 +1,11 @@
-# Catena 4 — note per Claude Code
+# DropLooP (nome in codice Catena 4) — note per Claude Code
 
-Gioco mobile (Unity + Firebase opzionale): Forza 4 "da allenamento" con voti alle mosse stile scacchi, orologio, Problemi, Riscatti e la serie Infinity.
+Gioco mobile (Unity + Firebase opzionale): Forza 4 "da allenamento" con voti alle mosse stile scacchi, orologio, Problemi, Riscatti e la modalita' dropLoop.
+Nomi per il giocatore: gioco **DropLooP**, modalita' **dropLoop**. Nel codice restano `Catena4` e `Infinity` (e la chiave dei salvataggi `catena4.save2`: non cambiarla).
 Scrivi e rispondi in italiano.
 
 ## Regola d'oro
-`Assets/Scripts/Core` e' il motore: C# puro, nessun `using UnityEngine`, verificato con 62 test. **Non riscriverlo e non duplicarne le regole nel layer Game.**
+`Assets/Scripts/Core` e' il motore: C# puro, nessun `using UnityEngine`, verificato con 63 test. **Non riscriverlo e non duplicarne le regole nel layer Game.**
 Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Window > General > Test Runner > EditMode > Run All). Tutto deve restare verde.
 
 ## Mappa
@@ -21,13 +22,13 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
 - `Game/` interfaccia uGUI costruita da codice, nessun prefab. `App` (navigazione, servizi), `Flows` (Infinity, Problemi, Riscatti), `MatchScreen` (ciclo della partita),
   `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
-- `Notifications/Reminders.cs` promemoria locali (asmdef a parte, attivo solo col pacchetto Mobile Notifications). `Editor/Catena4Setup.cs` menu "Catena 4": scena, impostazioni, APK.
+- `Notifications/Reminders.cs` promemoria locali (asmdef a parte, attivo solo col pacchetto Mobile Notifications). `Editor/Catena4Setup.cs` menu "DropLooP": scena, impostazioni, APK.
 - `Editor/Catena4Shots.cs` prova in Play da riga di comando (`-executeMethod Catena4.EditorTools.Catena4Shots.Run`): tocca i pulsanti veri e salva le schermate in `Builds/shots`.
 - `Resources/catena_data.json` 1000 problemi gia' verificati.
 - `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
 
 ## Stile
-Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco Infinity della Home.
+Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco dropLoop della Home. Logo e icone: `Assets/Art/make_logo.py`; in gioco `Game/Logo.cs`.
 Poche parole per schermata: un titolo, al massimo un dato, un'azione principale. Le spiegazioni stanno nel tutorial e nelle Regole. Suoni brevi e naturali (pietra, koto, campana, bambu').
 
 ## Vincoli tecnici
@@ -37,4 +38,5 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
 - Un Riscatto si salva solo se il voto NON e' `Estimated`.
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
-- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati. Prima della pubblicazione serve un nome diverso.
+- Gravita', Intruso e Turbo sono solo casuali: il giocatore non li sceglie (le mosse speciali restano nel Core, non usate dall'interfaccia).
+- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; `com.example.catena4` e' provvisorio.

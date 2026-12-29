@@ -62,7 +62,7 @@ namespace Catena4.Core
         }
 
         /// <summary>Fine di una partita di Infinity: aggiorna le missioni.</summary>
-        public void MatchFinished(IList<MoveClass> moves, MatchResult result, bool usedGravity)
+        public void MatchFinished(IList<MoveClass> moves, MatchResult result, bool gravityHappened)
         {
             bool clean = true; int chain = 0, best = 0;
             foreach (var m in moves)
@@ -73,7 +73,7 @@ namespace Catena4.Core
             if (result == MatchResult.Win)
             {
                 if (clean && moves.Count > 0) Missions.Report(MissionKind.WinClean, 1);
-                if (usedGravity) Missions.Report(MissionKind.WinWithGravity, 1);
+                if (gravityHappened) Missions.Report(MissionKind.WinWithGravity, 1);
             }
             Missions.ReportMax(MissionKind.Chain, best);
         }

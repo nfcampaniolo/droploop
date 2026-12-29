@@ -9,12 +9,12 @@ using Catena4.Core;
 namespace Catena4.Game
 {
     /// <summary>
-    /// «Come si gioca»: quattro passi, una frase ciascuno, si impara toccando la tavola. Compare da solo al primo avvio.
+    /// «Come si gioca»: cinque passi, una frase ciascuno, si impara toccando la tavola. Compare da solo al primo avvio.
     /// Le posizioni sono preparate; linee e ribaltamento li calcola sempre State.
     /// </summary>
     public sealed class Tutorial
     {
-        const int Steps = 4;
+        const int Steps = 5;
         readonly App _app;
         readonly BoardView _board;
         readonly RectTransform _votes;
@@ -71,8 +71,14 @@ namespace Catena4.Game
             for (int i = 0; i < _votes.childCount; i += 2) Anim.Stamp(_votes.GetChild(i), 0.25f + i * 0.05f);
             await NextAsync("Avanti", ct);
 
+            var n = Position("", "", "1", "12", "21", "2", "");
+            Show(3, "Intruso", "A volte cade una pedina di nessuno.", n);
+            await Anim.Wait(0.7f, ct);
+            _app.Sfx.Event(); await _board.DropAsync(3, n.Drop(3, Piece.Neu), Piece.Neu, null, ct);
+            await NextAsync("Avanti", ct);
+
             var s = Position("", "21", "121", "1", "221", "", "");
-            Show(3, "Gravità", "Ribalta la tavola, una volta a partita.", s);
+            Show(4, "Gravità", "A volte la tavola si ribalta.", s);
             await NextAsync("Ribalta", ct);
             s.Flip(); _app.Sfx.Flip();
             await _board.FlipAsync(ct);

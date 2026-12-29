@@ -67,13 +67,13 @@ namespace Catena4.Game
                 var record = new MatchRecord { Level = level, Seed = seed, HumanFirst = plan.HumanFirst };
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
-                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, Specials = true, ConfirmExit = true,
+                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, ConfirmExit = true,
                     RiscattoSource = "inf", Record = record, AiSeed = _seeds.Next(),
                 }, ct);
 
                 int streak = run.Streak, lives = run.Lives;
                 var ls = run.Finish(o.Moves, o.Result, o.SecondsLeft);
-                _app.Prog.MatchFinished(o.Moves, o.Result, engine.UsedGravity);
+                _app.Prog.MatchFinished(o.Moves, o.Result, engine.GravityHappened);
                 int gems = ls.Cleared ? _app.Prog.LevelCleared(level) : 0;
                 if (ls.Cleared && ls.Total > Data.runRecordScore) { Data.runRecordScore = ls.Total; Data.runRecord = JsonUtility.ToJson(record); }
                 _app.Save.SaveRun(run); _app.Commit();
@@ -293,7 +293,7 @@ namespace Catena4.Game
                     _app.Log("riscatto_solved"); _app.Sfx.Win();
                     if (shield) _app.Toast("Hai guadagnato uno scudo per la serie giornaliera");
                     s = _app.NewSheet().Title("Riscattato", UiKit.Me)
-                        .Text(life ? "+1 vita di riserva per la prossima serie Infinity." : "Questo errore esce dall'elenco.");
+                        .Text(life ? "+1 vita di riserva per la prossima serie dropLoop." : "Questo errore esce dall'elenco.");
                 }
                 else
                 {

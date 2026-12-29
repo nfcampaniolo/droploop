@@ -61,7 +61,7 @@ namespace Catena4.Notifications
                 {
                     var at = FireTime(now, d, hour, dailyDoneToday);
                     if (at == null) continue;
-                    NotificationCenter.ScheduleNotification(new Notification { Title = "Catena 4", Text = TextFor(d, riscatti) },
+                    NotificationCenter.ScheduleNotification(new Notification { Title = "DropLooP", Text = TextFor(d, riscatti) },
                                                             new NotificationDateTimeSchedule(at.Value));
                 }
             }

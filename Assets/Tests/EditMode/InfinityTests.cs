@@ -280,6 +280,24 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void GravityHappenedFollowsTheFlips()
+        {
+            var rnd = new Random(8); int yes = 0, no = 0;
+            for (int g = 0; g < 200; g++)
+            {
+                var m = new MatchEngine(Progression.Plan(2 + g % 10), g); bool flipped = false;
+                while (!m.Over)
+                {
+                    var rep = m.Play(m.S.Legal()[rnd.Next(m.S.Legal().Count)], SpecialKind.None);
+                    foreach (var st in rep.Steps) if (st.Kind == StepKind.Flip) flipped = true;
+                    Assert.AreEqual(flipped, m.GravityHappened);
+                }
+                if (flipped) yes++; else no++;
+            }
+            Assert.IsTrue(yes > 0 && no > 0);
+        }
+
+        [Test]
         public void ResultsMatchTheBoard()
         {
             var rnd = new Random(5); int w = 0, l = 0, d = 0;

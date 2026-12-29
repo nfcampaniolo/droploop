@@ -24,7 +24,7 @@ namespace Catena4.Core
 
     /// <summary>
     /// Una partita di Infinity: scacchiera vuota, eventi annunciati con LeadPlies mosse di anticipo, mosse speciali del giocatore
-    /// (Gravita' e Intruso, una a testa per partita). Nessuna dipendenza da Unity, nessun orologio: l'orologio e' del layer Game
+    /// (Gravita' e Intruso, una a testa per partita: regola disponibile e testata, ma l'interfaccia non la usa, gli eventi sono solo casuali). Nessuna dipendenza da Unity, nessun orologio: l'orologio e' del layer Game
     /// (usa ClockSpeed). Non e' thread-safe: Play va chiamata dal thread principale; per l'IA usa Snapshot() + Analyzer.
     /// </summary>
     public sealed class MatchEngine
@@ -38,6 +38,7 @@ namespace Catena4.Core
         public readonly List<GameEvent> Pending = new List<GameEvent>();
         public int SystemEventsSoFar;
         public bool UsedGravity, UsedIntruder;
+        public bool GravityHappened;            // la tavola si e' ribaltata almeno una volta (missione)
         public int TurboUntilPly;
         readonly Random _rnd;
 
@@ -142,6 +143,7 @@ namespace Catena4.Core
                     continue;
                 }
                 // Gravita'
+                GravityHappened = true;
                 rep.Steps.Add(new Step { Kind = StepKind.Flip, Event = e });
                 if (lo == LineOutcome.Both) { var cells = S.AllLineCells(Piece.Hum); cells.AddRange(S.AllLineCells(Piece.Ai)); End(rep, MatchResult.Draw, cells); return rep; }
                 if (lo == LineOutcome.HumOnly) { End(rep, MatchResult.Win, S.AllLineCells(Piece.Hum)); return rep; }

@@ -13,7 +13,6 @@ namespace Catena4.Game
         public MatchEngine Engine;
         public string Title, Goal;
         public double Seconds, Increment;
-        public bool Specials;           // mostra Gravita' e Intruso
         public bool StopOnError;        // Problemi: Imprecisione o Svista chiudono la partita
         public bool SingleMove;         // Riscatti: una mossa e basta
         public string RiscattoSource;   // "inf" | "puz"; null = non salvare gli errori
@@ -39,7 +38,7 @@ namespace Catena4.Game
     public sealed class MatchScreen
     {
         const int Timeout = -2, Abandon = -3, None = -1;
-        const float ContentHeight = 1560f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
+        const float ContentHeight = 1290f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
 
         public readonly RectTransform Root;
         public readonly BoardView Board;
@@ -48,19 +47,15 @@ namespace Catena4.Game
 
         readonly App _app;
         readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
-        readonly RectTransform _lives, _banners, _badge, _strip, _specials;
+        readonly RectTransform _lives, _banners, _badge, _strip;
         readonly Image _chainPill, _turnLine;
-        readonly SpecialButton _gravity, _intruder;
 
         MatchConfig _cfg;
-        SpecialKind _armed;
         double _left;
         int _chosen = None, _lastTick, _stripCount;
         bool _waiting, _abandon, _confirming, _playing;
         int _turnShown;                 // chi indica la linea del turno; 0 = nessuno
         CancellationToken _ct;
-
-        sealed class SpecialButton { public Button B; public Image Ring; public CanvasGroup Group; }
 
         public MatchScreen(App app, Transform parent)
         {
@@ -77,7 +72,7 @@ namespace Catena4.Game
 
             var box = UiKit.NewRect("Content", Root);
             box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f); box.sizeDelta = new Vector2(1080f, ContentHeight);
-            box.anchoredPosition = new Vector2(0f, -50f);
+            box.anchoredPosition = new Vector2(0f, -20f);
 
             _clock = UiKit.At(UiKit.MakeLabel(box, "Clock", "", 100, UiKit.Fg, TextAnchor.MiddleLeft), 46f, 0f, 420f, 116f);
             _scoreLabel = UiKit.At(UiKit.MakeLabel(box, "ScoreLabel", "", 28, UiKit.Muted, TextAnchor.MiddleRight), 620f, 4f, 410f, 36f);
@@ -99,22 +94,7 @@ namespace Catena4.Game
             UiKit.Place(_chainText.rectTransform, 0.04f, 0f, 0.96f, 1f);
             _strip = UiKit.At(UiKit.NewRect("Strip", box), 50f, 1234f, 980f, 50f);
 
-            _specials = UiKit.At(UiKit.NewRect("Specials", box), 50f, 1310f, 980f, 170f);
-            _gravity = MakeSpecial(SpecialKind.Gravity, "Gravità", Icons.UpDown, 0f);
-            _intruder = MakeSpecial(SpecialKind.Intruder, "Intruso", Icons.Diamond, 500f);
             Root.gameObject.SetActive(false);
-        }
-
-        SpecialButton MakeSpecial(SpecialKind kind, string name, Sprite icon, float x)
-        {
-            var s = new SpecialButton();
-            var card = UiKit.At(UiKit.Card(_specials, name, UiKit.Panel, UiKit.Line), x, 0f, 480f, 112f);
-            s.Group = card.gameObject.AddComponent<CanvasGroup>();
-            s.Ring = card.transform.GetChild(0).GetComponent<Image>();
-            UiKit.At(UiKit.MakeIcon(card.transform, icon, UiKit.Bonus), 30f, 34f, 44f, 44f);
-            UiKit.At(UiKit.MakeLabel(card.transform, "Name", name, 38, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 96f, 0f, 360f, 112f);
-            s.B = UiKit.Tappable(card, () => Arm(kind));
-            return s;
         }
 
         // ---- barra e pannelli ----
@@ -129,7 +109,6 @@ namespace Catena4.Game
             App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); _stripCount = 0;
             SetChain(0, false); ShowTurn(0);
             _left = seconds; _playing = false; ShowClock(1.0);
-            _specials.gameObject.SetActive(false);
         }
 
         /// <summary>
@@ -175,15 +154,13 @@ namespace Catena4.Game
             if (pop && chain >= 2) Anim.Pop(_chainPill.transform, 1.2f, 0.25f);
         }
 
-        /// <summary>Banner degli eventi: conto alla rovescia, Turbo in corso, mossa speciale armata.</summary>
+        /// <summary>Banner degli eventi: conto alla rovescia, Turbo in corso.</summary>
         void RefreshEvents()
         {
             var e = _cfg.Engine;
             App.Clear(_banners);
             var lines = new List<KeyValuePair<Sprite, string>>();
             int intruder = -1;
-            if (_armed == SpecialKind.Gravity) lines.Add(Line(Icons.UpDown, "Gravità: scegli la colonna"));
-            if (_armed == SpecialKind.Intruder) lines.Add(Line(Icons.Diamond, "Intruso: scegli la colonna"));
             foreach (var ev in e.Pending)
             {
                 string when = InMoves(ev.Remaining(e.Ply));
@@ -209,28 +186,6 @@ namespace Catena4.Game
         static KeyValuePair<Sprite, string> Line(Sprite s, string t) { return new KeyValuePair<Sprite, string>(s, t); }
         static string Moves(int n) { return n == 1 ? "1 mossa" : n + " mosse"; }
         static string InMoves(int n) { return n <= 1 ? "tra 1 mossa" : "tra " + n + " mosse"; }
-
-        void RefreshSpecials()
-        {
-            _specials.gameObject.SetActive(_cfg.Specials);
-            Refresh(_gravity, SpecialKind.Gravity);
-            Refresh(_intruder, SpecialKind.Intruder);
-        }
-        void Refresh(SpecialButton s, SpecialKind kind)
-        {
-            bool can = _waiting && _cfg.Engine.CanArm(kind);
-            s.B.interactable = can;
-            s.Group.alpha = (kind == SpecialKind.Gravity ? _cfg.Engine.UsedGravity : _cfg.Engine.UsedIntruder) ? 0.35f : 1f;      // spenta = gia' usata
-            s.Ring.color = _armed == kind ? UiKit.Bonus : UiKit.Line;
-        }
-
-        void Arm(SpecialKind kind)
-        {
-            if (!_waiting || !_cfg.Engine.CanArm(kind)) return;
-            _app.Sfx.Tap();
-            _armed = _armed == kind ? SpecialKind.None : kind;
-            RefreshSpecials(); RefreshEvents();
-        }
 
         // ---- uscita ----
 
@@ -258,7 +213,7 @@ namespace Catena4.Game
         {
             var e = _cfg.Engine;
             _chosen = None; _waiting = true; _lastTick = 6;
-            Board.SetInteractable(e.S, true); RefreshSpecials();
+            Board.SetInteractable(e.S, true);
             try
             {
                 while (true)
@@ -273,7 +228,7 @@ namespace Catena4.Game
                     if (s < _lastTick) { _lastTick = s; _app.Sfx.Tick(); }
                 }
             }
-            finally { _waiting = false; Board.SetInteractable(e.S, false); RefreshSpecials(); }
+            finally { _waiting = false; Board.SetInteractable(e.S, false); }
         }
 
         Task<int> StartAi(int ply)
@@ -285,13 +240,13 @@ namespace Catena4.Game
 
         public async Task<MatchOutcome> PlayAsync(MatchConfig cfg, CancellationToken ct)
         {
-            _cfg = cfg; _ct = ct; _armed = SpecialKind.None; _abandon = false; _left = cfg.Seconds; _playing = true;
+            _cfg = cfg; _ct = ct; _abandon = false; _left = cfg.Seconds; _playing = true;
             var e = cfg.Engine; var o = new MatchOutcome();
             Board.SetState(e.S, Skin.From(_app.Save.Data.prog));
             Task<int> ai = null;
             try
             {
-                RefreshSpecials(); RefreshEvents(); ShowClock(e.ClockSpeed);
+                RefreshEvents(); ShowClock(e.ClockSpeed);
                 while (true)
                 {
                     if (e.Turn == Piece.Hum)
@@ -306,20 +261,19 @@ namespace Catena4.Game
                         }
                         if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
 
-                        var special = _armed; _armed = SpecialKind.None;
                         var before = e.Snapshot();
-                        var rep = e.Play(col, special);
-                        if (cfg.Record != null) cfg.Record.Add(col, special);
+                        var rep = e.Play(col, SpecialKind.None);
+                        if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
                         _left += cfg.Increment;
-                        ShowClock(e.ClockSpeed); RefreshSpecials(); App.Clear(_badge);
-                        var rate = _app.RateLane.Run(an => an.Rate(before, col, special, e.Plan.Depth, e.Plan.NodeBudget));
+                        ShowClock(e.ClockSpeed); App.Clear(_badge);
+                        var rate = _app.RateLane.Run(an => an.Rate(before, col, SpecialKind.None, e.Plan.Depth, e.Plan.NodeBudget));
                         ai = e.Over || cfg.SingleMove ? null : StartAi(e.Ply);
 
                         await AnimateAsync(rep, 0, 1, () => rate.Status == TaskStatus.RanToCompletion && rate.Result.Cls == MoveClass.Brillante, ct);
                         var j = await Anim.Await(rate, ct);
                         ShowRating(j, o, rep.Steps[0]);
                         bool error = RatingUi.IsError(j.Cls);
-                        if (error && !j.Estimated && special == SpecialKind.None && cfg.RiscattoSource != null
+                        if (error && !j.Estimated && cfg.RiscattoSource != null
                             && _app.Save.AddRiscatto(before.S, cfg.RiscattoSource)) o.NewRiscatti++;
 
                         if (error && (cfg.StopOnError || cfg.SingleMove))
