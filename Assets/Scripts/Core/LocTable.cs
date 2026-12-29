@@ -116,6 +116,7 @@ namespace Catena4.Core
             new[] { "No, thanks", "No, grazie", "No, gracias", "Não, obrigado", "いいえ" },
 
             // Riscatto
+            new[] { "Stage complete", "Tappa completata", "Etapa completada", "Etapa concluída", "ステージ達成" },
             new[] { "Win from here", "Vinci da qui", "Gana desde aquí", "Vença daqui", "ここから勝とう" },
             new[] { "Play your mistakes again, to the end.", "Rigioca i tuoi errori, fino alla fine.", "Vuelve a jugar tus errores, hasta el final.", "Jogue seus erros de novo, até o fim.", "ミスした局面を最後まで打ち直そう。" },
             new[] { "To do", "Da fare", "Pendientes", "Pendentes", "未挑戦" },

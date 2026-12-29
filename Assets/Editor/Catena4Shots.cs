@@ -163,6 +163,25 @@ namespace Catena4.EditorTools
                 if (k == 0) { Tap("next"); yield return Wait(0.4f); }
             }
 
+            // percorso dei Problemi: un passo a meta' tappa, poi quello che la chiude
+            foreach (int have in new[] { 3, 9 })
+            {
+                var stars = app.Save.Data.puzzleStars; Array.Clear(stars, 0, stars.Length);
+                for (int i = 0, k = 0; k < have; i++) if (i != pi) { stars[i] = 3; k++; }
+                int gems = app.Prog.Gems;
+                app.Run(ct => app.Flows.PuzzleAsync(pi, -1, ct)); yield return Wait(0.4f); Tap("go"); yield return Wait(0.3f);
+                for (int mine = 0; mine < 10; mine++)
+                {
+                    yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("next") != null || Find("retry") != null, 20f);
+                    if (Find("next") != null || Find("retry") != null) break;
+                    var sc = best.Scores(((MatchConfig)cfg.GetValue(app.Match)).Engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
+                    Tap("Column" + Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First()); yield return Wait(0.1f);
+                }
+                yield return Wait(0.8f); Shot("15_percorso_salto_" + have); yield return Wait(1.6f); Shot("16_percorso_" + have);
+                if (GameObject.Find("Path") == null || app.Save.PuzzlesSolved != have + 1) { _bad++; Note("percorso non avanzato"); }
+                if (have == 9 && app.Prog.Gems < gems + Catena4.Core.PuzzlePath.StageGems) { _bad++; Note("tappa senza premio"); }
+            }
+
             // le altre lingue
             foreach (string code in new[] { "it", "es", "pt", "ja" })
             {

@@ -164,6 +164,7 @@ namespace Catena4.Game
                 PuzzleOutcome? rating = null;
                 if (!wasSolved) rating = _app.Prog.PuzzleFinished(p, solved, stars);
                 if (solved) _app.Save.SetStars(index, stars);
+                int path = solved && !wasSolved ? _app.Save.PuzzlesSolved : 0, pathGems = path > 0 ? _app.Prog.PathAdvanced(path) : 0;
                 _app.Log("puzzle_end", "tier", p.t, "solved", solved ? 1 : 0, "stars", stars);
 
                 DailyReward? reward = null;
@@ -183,10 +184,10 @@ namespace Catena4.Game
                 string choice;
                 while (true)
                 {
-                    choice = await PuzzleSheetAsync(o, solved, stars, rating, reward, daily, next, ct);
+                    choice = await PuzzleSheetAsync(o, solved, stars, rating, reward, daily, next, path, pathGems, ct);
                     if (choice != "share") break;
                     _app.Share(Data.dailyShare);
-                    rating = null;                                     // riaprendo la scheda il numero non riparte
+                    rating = null; path = 0;                                     // riaprendo la scheda il numero non riparte
                 }
                 if (solved) await OfferRemindersAsync(ct);
                 if (choice == "retry") { retry = true; continue; }
@@ -195,17 +196,19 @@ namespace Catena4.Game
             }
         }
 
-        Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, CancellationToken ct)
+        Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int path, int pathGems, CancellationToken ct)
         {
             var s = _app.NewSheet().Title(solved ? T("Solved") : o.Result == MatchResult.Timeout ? T("Time's up") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
             if (solved) s.Stars(stars);
             s.Moves(o.Moves);
+            if (path > 0) s.Path(path, Skin.From(_app.Prog));
+            if (pathGems > 0) s.Row(T("Stage complete"), T("+{0} gems", pathGems), UiKit.Violet);
             if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
             if (rating.HasValue)
             {
                 var r = rating.Value; int d = r.RatingAfter - r.RatingBefore;
                 s.Counter(T("Rating ({0})", (d >= 0 ? "+" : "−") + Math.Abs(d)), r.RatingBefore, r.RatingAfter, "", d >= 0 ? UiKit.Me : UiKit.Red);
-                s.Row(T("Rank"), r.RankAfter, r.RankAfter != r.RankBefore && d > 0 ? UiKit.Bonus : UiKit.Fg);
+                if (r.RankAfter != r.RankBefore) s.Row(T("Rank"), r.RankAfter, d > 0 ? UiKit.Bonus : UiKit.Fg);
             }
             if (reward.HasValue)
                 s.Row(T("Days in a row"), reward.Value.Streak.ToString(), UiKit.Bonus).Row(T("Gems"), "+" + reward.Value.Gems, UiKit.Violet);

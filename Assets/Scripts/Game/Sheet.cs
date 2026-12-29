@@ -76,6 +76,13 @@ namespace Catena4.Game
             _y += 100f; return this;
         }
 
+        /// <summary>Un passo avanti sul percorso dei Problemi.</summary>
+        public Sheet Path(int solved, Skin skin)
+        {
+            PathView.Add(_content, Pad, _y, Inner, solved, skin, _sfx);
+            _y += PathView.Height + 8f; return this;
+        }
+
         /// <summary>I voti della partita, in fila.</summary>
         public Sheet Moves(IList<MoveClass> moves)
         {

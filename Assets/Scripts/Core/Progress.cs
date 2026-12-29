@@ -68,6 +68,13 @@ namespace Catena4.Core
             return o;
         }
 
+        /// <summary>Un passo sul percorso (`solved`: problemi risolti in tutto, compreso questo). Ritorna le gemme se la tappa e' finita.</summary>
+        public int PathAdvanced(int solved)
+        {
+            int g = PuzzlePath.Step(solved) == PuzzlePath.StageLength ? PuzzlePath.StageGems : 0;
+            Gems += g; return g;
+        }
+
         /// <summary>Il problema del giorno e' stato risolto (una sola volta al giorno): serie, gemme, bonus settimanale.</summary>
         public DailyReward DailySolved(int day, int stars)
         {

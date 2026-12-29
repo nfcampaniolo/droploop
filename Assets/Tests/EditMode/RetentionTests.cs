@@ -195,6 +195,15 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void PuzzlePathPaysAtEveryTenthStep()
+        {
+            var p = new PlayerProgress(); int paid = 0;
+            Assert.AreEqual(0, PuzzlePath.Step(0)); Assert.AreEqual(1, PuzzlePath.Step(1)); Assert.AreEqual(10, PuzzlePath.Step(10)); Assert.AreEqual(1, PuzzlePath.Step(11));
+            for (int n = 1; n <= 25; n++) if (p.PathAdvanced(n) > 0) { paid++; Assert.AreEqual(0, n % 10); }
+            Assert.AreEqual(2, paid); Assert.AreEqual(2 * PuzzlePath.StageGems, p.Gems);
+        }
+
+        [Test]
         public void ToolsCostGemsAndAreConsumed()
         {
             var p = new PlayerProgress { Gems = 20 };

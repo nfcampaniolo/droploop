@@ -236,6 +236,14 @@ namespace Catena4.Core
         }
     }
 
+    /// <summary>Percorso dei Problemi: ogni problema risolto per la prima volta e' un passo, ogni dieci passi una tappa con premio.</summary>
+    public static class PuzzlePath
+    {
+        public const int StageLength = 10, StageGems = 10;
+        /// <summary>Posizione nella tappa (1..10) dopo `solved` problemi risolti; 0 se nessuno.</summary>
+        public static int Step(int solved) { return solved <= 0 ? 0 : (solved - 1) % StageLength + 1; }
+    }
+
     /// <summary>Strumenti: si comprano con le gemme e si consumano, solo in dropLoop, al massimo uno per tipo a partita (lo garantisce MatchEngine).</summary>
     public enum ToolKind { Undo, Gravity }
 
