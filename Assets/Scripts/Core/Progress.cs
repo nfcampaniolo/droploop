@@ -57,12 +57,15 @@ namespace Catena4.Core
 
         public bool DailyDone(int day) { return DailyDoneDay == day; }
 
-        /// <summary>Un problema (anche quello del giorno) e' finito: aggiorna rating e missioni.</summary>
-        public PuzzleOutcome PuzzleFinished(PuzzleEntry p, bool solved, int stars)
+        /// <summary>Un problema (anche quello del giorno) e' finito: aggiorna missioni e, solo al primo tentativo (rated), il rating.</summary>
+        public PuzzleOutcome PuzzleFinished(PuzzleEntry p, bool solved, int stars, bool rated = true)
         {
             var o = new PuzzleOutcome { RatingBefore = Rating, RankBefore = PuzzleRating.Rank(Rating) };
-            Rating = PuzzleRating.Update(Rating, PuzzleRating.OfPuzzle(p), PuzzleRating.ScoreOf(solved, stars), PuzzleGames);
-            PuzzleGames++;
+            if (rated)
+            {
+                Rating = PuzzleRating.Update(Rating, PuzzleRating.OfPuzzle(p), PuzzleRating.ScoreOf(solved, stars), PuzzleGames);
+                PuzzleGames++;
+            }
             if (solved) Missions.Report(MissionKind.SolvePuzzles, 1);
             o.RatingAfter = Rating; o.RankAfter = PuzzleRating.Rank(Rating);
             return o;

@@ -86,6 +86,9 @@ namespace Catena4.EditorTools
             File.WriteAllBytes(Out + name + ".png", t.EncodeToPNG()); UnityEngine.Object.Destroy(t);
         }
 
+        /// <summary>Caso truccato: il prossimo evento annunciato e' un Turbo (l'ultima fascia di EventScheduler).</summary>
+        sealed class AlwaysTurbo : System.Random { public override double NextDouble() { return 0.999; } }
+
         static IEnumerator Script()
         {
             yield return Until(() => Find("Skip") != null, 20f);
@@ -104,6 +107,7 @@ namespace Catena4.EditorTools
             {
                 if (page == "Missions" || page == "Shop" || page == "Badges") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
                 yield return Wait(0.3f); Tap(page); yield return Wait(0.4f); Shot("02_" + page.ToLowerInvariant());
+                if (page == "Puzzles" && (Find("P0") == null || Find("P1") != null)) { _bad++; Note("problemi non in ordine"); }
             }
             app.Home(); yield return Wait(0.3f);
             Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi"); Tap("go");
@@ -181,6 +185,7 @@ namespace Catena4.EditorTools
                 if (GameObject.Find("Path") == null || app.Save.PuzzlesSolved != have + 1) { _bad++; Note("percorso non avanzato"); }
                 if (have == 9 && app.Prog.Gems < gems + Catena4.Core.PuzzlePath.StageGems) { _bad++; Note("tappa senza premio"); }
             }
+            app.PuzzleList(1); yield return Wait(0.5f); Shot("17_problemi");
 
             // le altre lingue
             foreach (string code in new[] { "it", "es", "pt", "ja" })
@@ -205,6 +210,7 @@ namespace Catena4.EditorTools
                 if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); }
                 var live = cfg.GetValue(app.Match) as MatchConfig;            // eventi piu' frequenti, per vederli tutti in poco tempo
                 if (live != null && live.Engine.Plan.Events != null) { live.Engine.Plan.Events.ChancePerPly = 1.0; live.Engine.Plan.Events.MinPly = 1; }
+                if (live != null && !turbo) typeof(Catena4.Core.MatchEngine).GetField("_rnd", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(live.Engine, new AlwaysTurbo());
                 if (Find("gotit") != null) { if (turbo) { _bad++; Note("Turbo spiegato due volte"); } yield return Wait(0.5f); Shot("38_turbo"); turbo = true; Tap("gotit"); yield return Wait(0.3f); }
                 if (Find("undo") != null) { yield return Wait(0.5f); Shot("34_riprendi"); offered = true; Tap("undo"); yield return Wait(0.4f); }
                 if (Find("again") != null) { yield return Wait(1.3f); if (!lost) Shot("32_fine_serie"); lost = true; Tap("again"); yield return Wait(0.3f); app.Home(); app.Save.SaveRun(new Catena4.Core.RunState { Level = 71 }); Tap("Infinity"); yield return Wait(0.3f); }

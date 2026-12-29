@@ -343,7 +343,7 @@ namespace Catena4.Game
         public void PuzzleList(RectTransform page, int tier)
         {
             var puzzles = _app.Puzzles; var stars = _app.Save.Data.puzzleStars;
-            int next = PuzzleRating.Suggest(puzzles, stars, Prog.Rating);
+            int next = PuzzlePath.Next(stars);
             if (tier < 1) tier = next >= 0 ? puzzles[next].t : 1;
             const float height = 2320f;
             var c = Column(UiKit.MakeScroll(page, height), height);
@@ -370,11 +370,11 @@ namespace Catena4.Game
             for (int i = 0; i < puzzles.Length; i++)
             {
                 if (puzzles[i].t != tier) continue;
-                int index = i, s = stars[i];
-                var b = UiKit.At(UiKit.MakePanel(c, "P" + i, s == 0 ? UiKit.Panel : s == 3 ? UiKit.Me : UiKit.Hex(0x7A8CB3), true), X + k % 10 * cell + 4f, top + k / 10 * 114f, 90f, 104f);
-                Label(b.transform, (i + 1).ToString(), 30, s == 0 ? UiKit.Muted : UiKit.OnFill, 2f, 12f, 86f, 48f, TextAnchor.MiddleCenter, s > 0);
+                int index = i, s = stars[i]; bool open = PuzzlePath.Open(stars, i);
+                var b = UiKit.At(i == next ? UiKit.Card(c, "P" + i, UiKit.Panel, UiKit.Me) : UiKit.MakePanel(c, "P" + i, s == 0 ? UiKit.Alpha(UiKit.Hole, 0.5f) : s == 3 ? UiKit.Me : UiKit.Hex(0x7A8CB3), true), X + k % 10 * cell + 4f, top + k / 10 * 114f, 90f, 104f);
+                Label(b.transform, (i + 1).ToString(), 30, i == next ? UiKit.Me : s == 0 ? UiKit.Neutral : UiKit.OnFill, 2f, s == 0 ? 28f : 12f, 86f, 48f, TextAnchor.MiddleCenter, open);
                 for (int j = 0; j < s; j++) UiKit.At(UiKit.MakeIcon(b.transform, Icons.Star, UiKit.OnFill), 45f - s * 12f + j * 24f, 66f, 24f, 24f);
-                UiKit.Tappable(b, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.PuzzleAsync(index, -1, ct)); });
+                if (open) UiKit.Tappable(b, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.PuzzleAsync(index, -1, ct)); });
                 k++;
             }
         }

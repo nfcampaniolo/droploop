@@ -162,7 +162,13 @@ namespace Catena4.Game
                 bool wasSolved = _app.Save.Stars(index) > 0;
                 // un problema gia' risolto si rigioca per le stelle: non muove il rating, che altrimenti salirebbe all'infinito
                 PuzzleOutcome? rating = null;
-                if (!wasSolved) rating = _app.Prog.PuzzleFinished(p, solved, stars);
+                if (!wasSolved)
+                {
+                    bool rated = Data.ratedPuzzle != index + 1;          // conta il primo tentativo: riprovare non costa
+                    var outcome = _app.Prog.PuzzleFinished(p, solved, stars, rated);
+                    if (rated) rating = outcome;
+                    Data.ratedPuzzle = index + 1;
+                }
                 if (solved) _app.Save.SetStars(index, stars);
                 int path = solved && !wasSolved ? _app.Save.PuzzlesSolved : 0, pathGems = path > 0 ? _app.Prog.PathAdvanced(path) : 0;
                 _app.Log("puzzle_end", "tier", p.t, "solved", solved ? 1 : 0, "stars", stars);
@@ -180,7 +186,8 @@ namespace Catena4.Game
                 _app.Commit();
                 if (solved) _app.Sfx.Win(); else _app.Sfx.Lose();
 
-                int next = PuzzleRating.Suggest(_app.Puzzles, Data.puzzleStars, _app.Prog.Rating);
+                int next = PuzzlePath.Next(Data.puzzleStars);
+                if (next == index) next = -1;                          // non superato: si riprova questo
                 string choice;
                 while (true)
                 {
@@ -215,7 +222,7 @@ namespace Catena4.Game
             if (o.NewRiscatti > 0) s.Text(T("Puzzle saved to Redemption."));
             if (!solved) s.Button("retry", T("Try again"), true);
             else if (daily && Data.dailyShareDay == _app.Today) s.Button("share", T("Share"), true);
-            if (next >= 0) s.Button("next", daily ? T("Another puzzle") : solved ? T("Next puzzle") : T("Another puzzle"), solved && !daily);
+            if (next >= 0) s.Button("next", daily ? T("Another puzzle") : T("Next puzzle"), solved && !daily);
             return s.Button("back", daily ? T("Home") : T("All puzzles"), false).Peek().ShowAsync(ct);
         }
 

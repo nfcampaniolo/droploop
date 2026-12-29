@@ -130,19 +130,6 @@ namespace Catena4.Core
             if (rating < 1700) return Loc.T("Grandmaster");
             return Loc.T("Oracle");
         }
-
-        /// <summary>Prossimo problema da proporre: tra quelli non ancora risolti, il piu' vicino al livello del giocatore (a parita' il primo).</summary>
-        public static int Suggest(PuzzleEntry[] puzzles, int[] stars, int rating)
-        {
-            int best = -1, bd = int.MaxValue;
-            for (int i = 0; i < puzzles.Length; i++)
-            {
-                if (stars[i] > 0) continue;
-                int d = Math.Abs(OfPuzzle(puzzles[i]) - (rating + 30));     // un filo sopra il livello: stimola senza frustrare
-                if (d < bd) { bd = d; best = i; }
-            }
-            return best;
-        }
     }
 
     public struct RecordHint
@@ -242,6 +229,11 @@ namespace Catena4.Core
         public const int StageLength = 10, StageGems = 10;
         /// <summary>Posizione nella tappa (1..10) dopo `solved` problemi risolti; 0 se nessuno.</summary>
         public static int Step(int solved) { return solved <= 0 ? 0 : (solved - 1) % StageLength + 1; }
+
+        /// <summary>I problemi si fanno in ordine, dal piu' facile, uno per volta: e' aperto il primo non ancora risolto. -1 se sono finiti.</summary>
+        public static int Next(int[] stars) { for (int i = 0; i < stars.Length; i++) if (stars[i] == 0) return i; return -1; }
+        /// <summary>Si puo' giocare: gia' risolto (si rifa' per le stelle) oppure il prossimo.</summary>
+        public static bool Open(int[] stars, int index) { return stars[index] > 0 || index == Next(stars); }
     }
 
     /// <summary>Strumenti: si comprano con le gemme e si consumano, solo in dropLoop, al massimo uno per tipo a partita (lo garantisce MatchEngine).</summary>

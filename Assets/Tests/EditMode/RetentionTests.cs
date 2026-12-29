@@ -152,16 +152,23 @@ namespace Catena4.Tests
         }
 
         [Test]
-        public void SuggestPicksTheUnsolvedPuzzleNearTheLevel()
+        public void PuzzlesOpenInOrderOneAtATime()
         {
-            var ps = new List<PuzzleEntry>();
-            for (int t = 1; t <= 10; t++) for (int i = 0; i < 100; i++) ps.Add(P(t));
-            var stars = new int[1000];
-            int i1 = PuzzleRating.Suggest(ps.ToArray(), stars, 800);
-            Assert.AreEqual(3, ps[i1].t);               // livelli 750 (2) e 900 (3): il piu' vicino a 830 e' il livello 3
-            for (int i = 200; i < 300; i++) stars[i] = 3;
-            int i2 = PuzzleRating.Suggest(ps.ToArray(), stars, 800);
-            Assert.AreEqual(2, ps[i2].t);               // finito il livello 3 si passa al piu' vicino
+            var stars = new int[4];
+            Assert.AreEqual(0, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 0)); Assert.IsFalse(PuzzlePath.Open(stars, 1));
+            stars[0] = 2; stars[2] = 3;                 // il 3 risolto fuori ordine (problema del giorno): resta aperto e poi si salta
+            Assert.AreEqual(1, PuzzlePath.Next(stars)); Assert.IsTrue(PuzzlePath.Open(stars, 0)); Assert.IsTrue(PuzzlePath.Open(stars, 2)); Assert.IsFalse(PuzzlePath.Open(stars, 3));
+            stars[1] = 1; Assert.AreEqual(3, PuzzlePath.Next(stars));
+            stars[3] = 1; Assert.AreEqual(-1, PuzzlePath.Next(stars));
+        }
+
+        [Test]
+        public void OnlyTheFirstAttemptMovesTheRating()
+        {
+            var p = new PlayerProgress(); p.PuzzleFinished(P(3), false, 0); int after = p.Rating;
+            Assert.Less(after, PuzzleRating.Start);
+            p.PuzzleFinished(P(3), false, 0, false); p.PuzzleFinished(P(3), true, 3, false);
+            Assert.AreEqual(after, p.Rating); Assert.AreEqual(1, p.PuzzleGames);
         }
 
         [Test]
