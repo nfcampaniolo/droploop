@@ -11,7 +11,7 @@ a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 | `Assets/Scripts/Core` — motore (solutore esatto, voti, IA, eventi, partita, punteggi, serie) | **Scritto e provato**: 62 test, compilati ed eseguiti con Mono fuori da Unity |
 | `Assets/Resources/catena_data.json` — 1000 problemi | **Verificati uno per uno** con il solutore C# (mossa unica, vittoria in n, patta) |
 | `Assets/Scripts/Backend` — salvataggi, backend offline, Firebase | Offline e salvataggi compilano; **Firebase non e' provato** (serve l'SDK) |
-| `Assets/Scripts/Game` — interfaccia | **Solo bootstrap e UiKit**: la UI vera la costruisce Claude Code con `PROMPT_CLAUDE_CODE.md` |
+| `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Compilata contro le DLL di Unity 6000.3 e provata in un simulatore; **mai aperta in Unity ne' su un telefono** |
 | `reference/` — prototipo web, strumenti di generazione, vecchia UI | Non compilato da Unity; serve da specifica |
 
 Mai aperto in Unity: i file sono stati compilati con gli stub di Unity, non con Unity vero. Alla prima apertura aspettati qualche
@@ -58,12 +58,10 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 
 ## Provarlo (senza Firebase)
 
-1. Unity Hub: nuovo progetto 2D, Unity 6.3 LTS consigliata (la 6.7 LTS non l'ho verificata con Firebase).
-2. Copia `Assets` di questo pacchetto dentro quello del progetto.
-3. Scena: GameObject vuoto + componente **Catena4Bootstrap**, Play. Deve mostrare i problemi caricati e i tempi di solutore e IA.
-4. Test: Window > General > Test Runner > EditMode > Run All (62 verdi).
-5. Build Android dal Mac: File > Build Profiles > Android, orientamento Portrait, telefono con debug USB attivo.
-6. Poi apri Claude Code nella cartella del progetto e dagli `PROMPT_CLAUDE_CODE.md`.
+1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
+2. Menu **Catena 4 > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
+3. Test: Window > General > Test Runner > EditMode > Run All (64 verdi: 62 del Core, 2 dei promemoria).
+4. Menu **Catena 4 > Build Android**: crea `Builds/catena4.apk`. I tempi dell'IA sul telefono si leggono in Impostazioni.
 
 ## Firebase (dopo)
 
