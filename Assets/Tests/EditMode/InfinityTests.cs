@@ -415,6 +415,43 @@ namespace Catena4.Tests
             }
         }
 
+        static string Dump(MatchEngine m)
+        {
+            string s = m.S.GridString() + "|" + m.S.G + "|" + m.Ply + "|" + m.Turn + "|" + m.Over + "|" + m.SystemEventsSoFar + "|" + m.TurboUntilPly + "|" + m.UsedGravity + "|" + m.GravityHappened;
+            foreach (var e in m.Pending) s += "|" + e.Kind + e.AtPly + e.Col;
+            return s;
+        }
+
+        [Test]
+        public void UndoRestoresEverythingOncePerGame()
+        {
+            int undone = 0, afterLoss = 0, withGravity = 0;
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var rnd = new Random(seed); var rec = new MatchRecord { Level = 71, Seed = seed, HumanFirst = Progression.Plan(71).HumanFirst };
+                var m = new MatchEngine(Progression.Plan(71), seed); string before = null; bool gravity = false;
+                Assert.IsFalse(m.CanUndo);
+                int at = 6 + seed % 20;
+                while (true)
+                {
+                    if (m.CanUndo && (m.Over || m.Ply >= at))
+                    {
+                        if (m.Over) afterLoss++; if (gravity) withGravity++;
+                        m.Undo(); rec.AddUndo(); undone++;
+                        Assert.AreEqual(before, Dump(m)); Assert.AreEqual(Piece.Hum, m.Turn); Assert.IsFalse(m.CanUndo);
+                    }
+                    if (m.Over) break;
+                    int c = rnd.Next(7); if (m.S.H[c] >= 6) continue;
+                    var sp = SpecialKind.None;
+                    if (m.Turn == Piece.Hum) { before = Dump(m); if (m.CanArm(SpecialKind.Gravity) && rnd.Next(4) == 0) sp = SpecialKind.Gravity; gravity = sp == SpecialKind.Gravity; }
+                    m.Play(c, sp); rec.Add(c, sp);
+                }
+                Assert.IsFalse(m.UsedUndo && m.CanUndo);
+                Assert.AreEqual(Dump(m), Dump(rec.Replay(null)));       // la registrazione con l'annullo si rigioca identica
+            }
+            Assert.Greater(undone, 200); Assert.Greater(afterLoss, 5); Assert.Greater(withGravity, 5);
+        }
+
         [Test]
         public void ARiscattoPlayedToTheEndKeepsItsOutcome()
         {

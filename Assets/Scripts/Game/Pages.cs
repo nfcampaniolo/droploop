@@ -173,8 +173,41 @@ namespace Catena4.Game
             Rule(c, 710f);
             int done = 0, ready = 0;
             for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
+            MenuRow(c, "Badges", T("Badges"), Prog.Earned.Count + " / " + Badges.Count, UiKit.Muted, 712f + 2f * RowH, _app.BadgesPage);
             MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
             MenuRow(c, "Shop", T("Shop"), "", UiKit.Muted, 712f + RowH, _app.Shop);
+        }
+
+        // ================================================================ Stemmi
+
+        /// <summary>Dodici stemmi: pieno se ottenuto, spento con i progressi se manca. Toccandolo si legge come si ottiene.</summary>
+        public void BadgesPage(RectTransform page)
+        {
+            const float cell = W / 3f, rowH = 370f, size = 190f, height = 180f + 4f * rowH + 60f;
+            var c = Column(UiKit.MakeScroll(page, height), height);
+            Header(c, T("Badges"), _app.Profile);
+            Label(c, Prog.Earned.Count + " / " + Badges.Count, 36, UiKit.Muted, 730f, 24f, 300f, 88f, TextAnchor.MiddleRight);
+            var all = Badges.All(); var input = _app.Save.BadgeInput;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var b = all[i]; bool earned = Prog.Earned.Contains(b.Id);
+                int value = Mathf.Min(b.Target, Badges.Value(b.Id, Prog, input));
+                var hit = UiKit.At(UiKit.MakePanel(c, "Badge_" + b.Id, UiKit.Bg), X + i % 3 * cell, 170f + i / 3 * rowH, cell, rowH - 20f);
+                UiKit.Tappable(hit, () => { _app.Sfx.Tap(); _app.Run(ct => BadgeAsync(b, earned, value, ct)); });
+                var disc = UiKit.At(UiKit.MakeIcon(hit.transform, UiKit.Circle, earned ? UiKit.Me : UiKit.Hole), (cell - size) / 2f, 16f, size, size);
+                UiKit.Place(UiKit.MakeIcon(disc.transform, Icons.Ring, UiKit.Alpha(UiKit.OnFill, earned ? 0.7f : 0f)).rectTransform, 0.05f, 0.05f, 0.95f, 0.95f);
+                UiKit.Place(UiKit.MakeIcon(disc.transform, Icons.Crest(b.Id), earned ? UiKit.OnFill : UiKit.Neutral).rectTransform, 0.24f, 0.24f, 0.76f, 0.76f);
+                Label(hit.transform, b.Name, 34, earned ? UiKit.Fg : UiKit.Muted, 6f, 222f, cell - 12f, 50f, TextAnchor.MiddleCenter, true);
+                if (!earned) Label(hit.transform, value + " / " + b.Target, 30, UiKit.Muted, 0f, 272f, cell, 44f, TextAnchor.MiddleCenter);
+            }
+        }
+
+        async Task BadgeAsync(Badge b, bool earned, int value, CancellationToken ct)
+        {
+            await _app.NewSheet().Title(b.Name, earned ? UiKit.Me : UiKit.Fg).Text(b.Goal)
+                .Row(T("Progress"), earned ? T("Earned") : value + " / " + b.Target, UiKit.Fg)
+                .Row(T("Reward"), T("{0} gems", b.Gems), UiKit.Violet)
+                .Button("close", T("Close"), true).ShowAsync(ct);
         }
 
         // ================================================================ Classifica
@@ -312,7 +345,7 @@ namespace Catena4.Game
             var puzzles = _app.Puzzles; var stars = _app.Save.Data.puzzleStars;
             int next = PuzzleRating.Suggest(puzzles, stars, Prog.Rating);
             if (tier < 1) tier = next >= 0 ? puzzles[next].t : 1;
-            const float height = 1880f;
+            const float height = 2320f;
             var c = Column(UiKit.MakeScroll(page, height), height);
             Header(c, T("Puzzles"));
             Label(c, PuzzleRating.Rank(Prog.Rating) + "  " + Prog.Rating, 36, UiKit.Fg, 600f, 24f, 430f, 88f, TextAnchor.MiddleRight, true);
@@ -369,12 +402,16 @@ namespace Catena4.Game
 
         public void Shop(RectTransform page)
         {
-            const float height = 1880f;
+            const float height = 2320f;
             var c = Column(UiKit.MakeScroll(page, height), height);
             Header(c, T("Shop"), _app.Profile);
             Gems(c);
             string[] kinds = { "disc", "board", "fx" }; string[] titles = { T("Discs"), T("Board"), T("Drop") };
             float y = 196f;
+            Label(c, T("Tools"), 38, UiKit.Fg, X, y, W, 56f, TextAnchor.MiddleLeft, true);
+            y += 66f;
+            for (int k = 0; k < Tools.Count; k++) { ToolRow(c, (ToolKind)k, y); y += 174f; }
+            y += 24f;
             for (int k = 0; k < 3; k++)
             {
                 Label(c, titles[k], 38, UiKit.Fg, X, y, W, 56f, TextAnchor.MiddleLeft, true);
@@ -387,6 +424,22 @@ namespace Catena4.Game
                 }
                 y += 24f;
             }
+        }
+
+        void ToolRow(Transform c, ToolKind kind, float y)
+        {
+            var row = UiKit.At(UiKit.Card(c, "Tool_" + kind, UiKit.Panel, UiKit.Line), X, y, W, 160f);
+            UiKit.At(UiKit.MakeIcon(row.transform, kind == ToolKind.Undo ? Icons.Undo : Icons.UpDown, UiKit.Me), 36f, 46f, 68f, 68f);
+            Label(row.transform, Tools.Name(kind), 38, UiKit.Fg, 140f, 14f, 270f, 60f, TextAnchor.MiddleLeft, true);
+            Label(row.transform, T("You have {0}", Prog.ToolCount(kind)), 30, UiKit.Muted, 410f, 16f, 270f, 60f, TextAnchor.MiddleRight);
+            Label(row.transform, Tools.Text(kind), 28, UiKit.Muted, 140f, 74f, 540f, 76f, TextAnchor.UpperLeft);
+            var b = Btn(row.transform, "Buy_" + kind, T("{0} gems", Tools.Cost(kind)), true, 700f, 40f, 250f, 80f, () =>
+            {
+                if (!Prog.BuyTool(kind)) return;
+                _app.Commit(); _app.Log("tool_bought", "id", kind.ToString());
+                _app.Shop(); _app.Sfx.Coin();
+            });
+            b.interactable = Prog.Gems >= Tools.Cost(kind);
         }
 
         void ShopRow(Transform c, CosmeticItem item, float y)
@@ -452,6 +505,8 @@ namespace Catena4.Game
             text(T("Win to level up. If you lose, or run out of time, you start again from level 1 with 0 points. A draw replays the level. The leaderboard keeps your highest level and highest score."));
             head(T("Events, from level 2"));
             text(T("They come at random, announced 4 moves ahead.\nGravity: the board flips.\nIntruder: a neutral disc drops in.\nTurbo: the clock runs twice as fast for 6 moves."));
+            head(T("Tools"));
+            text(T("For dropLoop, one of each per game. You get them with gems, in the shop.\nUndo: takes back your last move.\nGravity: the board flips after your move and the reply."));
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));

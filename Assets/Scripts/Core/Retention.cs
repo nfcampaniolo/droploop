@@ -236,6 +236,17 @@ namespace Catena4.Core
         }
     }
 
+    /// <summary>Strumenti: si comprano con le gemme e si consumano, solo in dropLoop, al massimo uno per tipo a partita (lo garantisce MatchEngine).</summary>
+    public enum ToolKind { Undo, Gravity }
+
+    public static class Tools
+    {
+        public const int Count = 2;
+        public static int Cost(ToolKind k) { return k == ToolKind.Undo ? 15 : 20; }
+        public static string Name(ToolKind k) { return k == ToolKind.Undo ? Loc.T("Undo") : Loc.T("Gravity"); }
+        public static string Text(ToolKind k) { return k == ToolKind.Undo ? Loc.T("Take back your last move.") : Loc.T("The board flips after your move and the reply."); }
+    }
+
     /// <summary>Cosmetici: si comprano solo con gemme guadagnate giocando. Nessun acquisto con soldi veri nel prototipo.</summary>
     public sealed class CosmeticItem
     {

@@ -36,7 +36,7 @@ namespace Catena4.Game
                 var record = new MatchRecord { Level = level, Seed = seed, HumanFirst = plan.HumanFirst };
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
-                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, ConfirmExit = true,
+                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, ConfirmExit = true, Tools = true,
                     RiscattoSource = "inf", Record = record, AiSeed = _seeds.Next(),
                 }, ct);
 

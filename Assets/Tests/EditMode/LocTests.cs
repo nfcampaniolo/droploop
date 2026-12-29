@@ -52,6 +52,7 @@ namespace Catena4.Tests
                 }
             }
             Assert.Greater(found, 100);
+            Assert.AreEqual(Badges.Count, Badges.All().Length);
             foreach (var c in Cosmetics.All) Assert.IsTrue(keys.Contains(c.Name), c.Name);
         }
     }

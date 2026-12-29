@@ -24,7 +24,7 @@ namespace Catena4.Core
 
     /// <summary>
     /// Una partita di Infinity: scacchiera vuota, eventi annunciati con LeadPlies mosse di anticipo, mosse speciali del giocatore
-    /// (Gravita' e Intruso, una a testa per partita: regola disponibile e testata, ma l'interfaccia non la usa, gli eventi sono solo casuali). Nessuna dipendenza da Unity, nessun orologio: l'orologio e' del layer Game
+    /// (Gravita' e Intruso, una a testa per partita; l'interfaccia offre solo la Gravita', come strumento del negozio). Nessuna dipendenza da Unity, nessun orologio: l'orologio e' del layer Game
     /// (usa ClockSpeed). Non e' thread-safe: Play va chiamata dal thread principale; per l'IA usa Snapshot() + Analyzer.
     /// </summary>
     public sealed class MatchEngine
@@ -41,6 +41,26 @@ namespace Catena4.Core
         public bool GravityHappened;            // la tavola si e' ribaltata almeno una volta (missione)
         public int TurboUntilPly;
         readonly Random _rnd;
+
+        // com'era la partita prima dell'ultima mossa del giocatore (per Undo)
+        sealed class Saved { public State S; public int Ply, Events, Turbo; public bool Grav, Intr, Flipped; public List<GameEvent> Pending; }
+        Saved _before;
+        public bool UsedUndo;
+
+        /// <summary>Annulla: una volta per partita, nel turno del giocatore oppure subito dopo una sconfitta sulla tavola.</summary>
+        public bool CanUndo { get { return !UsedUndo && _before != null && (Over ? Result == MatchResult.Loss : Turn == Piece.Hum); } }
+
+        /// <summary>Torna a prima dell'ultima mossa del giocatore (toglie anche la risposta). Gli eventi gia' annunciati allora restano annunciati.</summary>
+        public void Undo()
+        {
+            if (!CanUndo) throw new InvalidOperationException("niente da annullare");
+            var b = _before; _before = null; UsedUndo = true;
+            Array.Copy(b.S.Cells, S.Cells, 42); Array.Copy(b.S.H, S.H, 7); S.G = b.S.G;
+            Ply = b.Ply; SystemEventsSoFar = b.Events; TurboUntilPly = b.Turbo;
+            UsedGravity = b.Grav; UsedIntruder = b.Intr; GravityHappened = b.Flipped;
+            Pending.Clear(); Pending.AddRange(b.Pending);
+            Turn = Piece.Hum; Over = false; Result = default(MatchResult);
+        }
 
         public MatchEngine(LevelPlan plan, int seed)
         {
@@ -100,6 +120,8 @@ namespace Catena4.Core
             if (special != SpecialKind.None && !CanArm(special)) throw new InvalidOperationException("mossa speciale non disponibile");
             var rep = new MoveReport();
             int piece = Turn;
+            if (piece == Piece.Hum && !UsedUndo)
+                _before = new Saved { S = S.Clone(), Ply = Ply, Events = SystemEventsSoFar, Turbo = TurboUntilPly, Grav = UsedGravity, Intr = UsedIntruder, Flipped = GravityHappened, Pending = new List<GameEvent>(Pending) };
 
             int row = S.Drop(col, piece); Ply++;
             rep.Steps.Add(new Step { Kind = StepKind.Drop, Col = col, Row = row, Piece = piece });

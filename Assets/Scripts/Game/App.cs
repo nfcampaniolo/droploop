@@ -85,6 +85,7 @@ namespace Catena4.Game
         public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
         public void Shop() { _pages.Shop(NewPage(Profile, "Shop")); }
         public void MissionsPage() { _pages.Missions(NewPage(Profile, "Missions")); }
+        public void BadgesPage() { _pages.BadgesPage(NewPage(Profile, "Badges")); }
         public void Settings() { _pages.Settings(NewPage(Home, "Settings")); }
         public void Languages() { _pages.Languages(NewPage(Settings, "Languages")); }
         public void Rules() { _pages.Rules(NewPage(Settings, "Rules")); }
@@ -123,6 +124,7 @@ namespace Catena4.Game
         /// <summary>Salva e riallinea i promemoria allo stato attuale.</summary>
         public void Commit()
         {
+            foreach (var b in Prog.CheckBadges(Save.BadgeInput)) { Log("badge", "id", b.Id); Toast(T("New badge: {0}", b.Name) + "  ·  " + T("+{0} gems", b.Gems)); }
             Save.Save();
             var d = Save.Data;
             Reminders.Reschedule(d.reminders, d.reminderHour, Prog.DailyDone(Today), d.riscatti.Count);

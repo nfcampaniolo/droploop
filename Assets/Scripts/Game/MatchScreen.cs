@@ -21,6 +21,7 @@ namespace Catena4.Game
         public MatchRecord Record;      // da riempire (Infinity)
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
+        public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
     }
 
     public sealed class MatchOutcome
@@ -39,7 +40,7 @@ namespace Catena4.Game
     /// </summary>
     public sealed class MatchScreen
     {
-        const int Timeout = -2, Abandon = -3, None = -1;
+        const int Timeout = -2, Abandon = -3, Undone = -4, None = -1;
         const float ContentHeight = 1290f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
 
         public readonly RectTransform Root;
@@ -51,6 +52,11 @@ namespace Catena4.Game
         readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
         readonly RectTransform _banners, _badge, _strip;
         readonly Image _chainPill, _turnLine;
+
+        // strumenti sotto la tavola, per ToolKind
+        readonly Image[] _tools = new Image[Tools.Count], _toolIcons = new Image[Tools.Count];
+        readonly Text[] _toolTexts = new Text[Tools.Count];
+        bool _undoAsked, _armed;
 
         MatchConfig _cfg;
         double _left;
@@ -94,6 +100,15 @@ namespace Catena4.Game
             _chainText = UiKit.MakeLabel(_chainPill.transform, "Text", "", 32, UiKit.Best, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.Place(_chainText.rectTransform, 0.04f, 0f, 0.96f, 1f);
             _strip = UiKit.At(UiKit.NewRect("Strip", box), 50f, 1234f, 980f, 50f);
+
+            for (int i = 0; i < Tools.Count; i++)
+            {
+                var kind = (ToolKind)i;
+                _tools[i] = UiKit.At(UiKit.Card(box, "Tool" + kind, UiKit.Panel, UiKit.Line), 50f + i * 498f, 1312f, 482f, 100f);
+                UiKit.Tappable(_tools[i], () => OnTool(kind));
+                _toolIcons[i] = UiKit.At(UiKit.MakeIcon(_tools[i].transform, kind == ToolKind.Undo ? Icons.Undo : Icons.UpDown, UiKit.Me), 28f, 26f, 48f, 48f);
+                _toolTexts[i] = UiKit.At(UiKit.MakeLabel(_tools[i].transform, "Text", "", 34, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 98f, 0f, 366f, 100f);
+            }
 
             Root.gameObject.SetActive(false);
         }
@@ -185,6 +200,68 @@ namespace Catena4.Game
         static KeyValuePair<Sprite, string> Line(Sprite s, string t) { return new KeyValuePair<Sprite, string>(s, t); }
         static string Moves(int n) { return n == 1 ? T("1 move") : T("{0} moves", n); }
 
+        // ---- strumenti ----
+
+        bool ToolReady(ToolKind k) { return k == ToolKind.Undo ? _cfg.Engine.CanUndo : _cfg.Engine.CanArm(SpecialKind.Gravity); }
+
+        void RefreshTools()
+        {
+            bool show = _cfg != null && _cfg.Tools;
+            for (int i = 0; i < Tools.Count; i++)
+            {
+                _tools[i].gameObject.SetActive(show);
+                if (!show) continue;
+                var k = (ToolKind)i; int n = _app.Prog.ToolCount(k);
+                bool on = k == ToolKind.Gravity && _armed, lit = on || (_waiting && n > 0 && ToolReady(k));
+                _tools[i].color = on ? UiKit.Me : UiKit.Panel;
+                _toolIcons[i].color = on ? UiKit.OnFill : lit ? UiKit.Me : UiKit.Neutral;
+                _toolTexts[i].color = on ? UiKit.OnFill : lit ? UiKit.Fg : UiKit.Muted;
+                _toolTexts[i].text = Tools.Name(k) + "  ×" + n;
+            }
+        }
+
+        void OnTool(ToolKind k)
+        {
+            if (!_waiting || _confirming) return;
+            _app.Sfx.Tap();
+            if (_app.Prog.ToolCount(k) <= 0) { _app.Toast(T("None left: get more in the shop")); return; }
+            if (!ToolReady(k)) { _app.Toast(T("Not available right now")); return; }
+            if (k == ToolKind.Undo) { _undoAsked = true; return; }
+            _armed = !_armed;
+            if (_armed) _app.Toast(T("Drop a disc: the board flips after the reply"));
+            RefreshTools();
+        }
+
+        /// <summary>Toglie l'ultima mossa del giocatore e la risposta, col loro voto. Il tempo passato non torna; una Gravita' appena usata si'.</summary>
+        void ApplyUndo(MatchOutcome o)
+        {
+            var e = _cfg.Engine; bool gravity = e.UsedGravity;
+            e.Undo();
+            _app.Prog.UseTool(ToolKind.Undo);
+            if (gravity && !e.UsedGravity) _app.Prog.ReturnTool(ToolKind.Gravity);
+            if (_cfg.Record != null) _cfg.Record.AddUndo();
+            _app.Save.Save(); _app.Log("tool_used", "id", "Undo");
+            o.Moves.RemoveAt(o.Moves.Count - 1);
+            _stripCount--; UnityEngine.Object.Destroy(_strip.GetChild(_strip.childCount - 1).gameObject);
+            App.Clear(_badge); SetChain(Combo.Chain(o.Moves), false);
+            Board.SetState(e.S, Skin.From(_app.Prog));
+            RefreshEvents(); ShowClock(e.ClockSpeed);
+        }
+
+        /// <summary>Sconfitta sulla tavola con un Annulla disponibile: si puo' riprendere la mossa.</summary>
+        async Task<bool> OfferUndoAsync(CancellationToken ct)
+        {
+            if (!_cfg.Tools || !_cfg.Engine.CanUndo || _app.Prog.ToolCount(ToolKind.Undo) <= 0) return false;
+            _confirming = true;
+            try
+            {
+                await Anim.Wait(0.6f, ct);
+                return await _app.NewSheet().Title(T("Take it back?"), UiKit.Fg).Text(T("Take back your last move."))
+                    .Button("undo", T("Undo") + "  ×" + _app.Prog.ToolCount(ToolKind.Undo), true).Button("decline", T("Accept defeat"), false).Peek().ShowAsync(ct) == "undo";
+            }
+            finally { _confirming = false; }
+        }
+
         // ---- uscita ----
 
         public async void OnBack()
@@ -211,12 +288,14 @@ namespace Catena4.Game
         {
             var e = _cfg.Engine;
             _chosen = None; _waiting = true; _lastTick = 6;
+            _undoAsked = _armed = false; RefreshTools();
             Board.SetInteractable(e.S, true);
             try
             {
                 while (true)
                 {
                     if (_abandon) return Abandon;
+                    if (_undoAsked) return Undone;
                     if (_chosen >= 0 && e.S.H[_chosen] < 6) return _chosen;
                     await Anim.Frame(ct);
                     _left -= Anim.Dt * e.ClockSpeed;
@@ -226,7 +305,7 @@ namespace Catena4.Game
                     if (s < _lastTick) { _lastTick = s; _app.Sfx.Tick(); }
                 }
             }
-            finally { _waiting = false; Board.SetInteractable(e.S, false); }
+            finally { _waiting = false; Board.SetInteractable(e.S, false); RefreshTools(); }
         }
 
         Task<int> StartAi(int ply)
@@ -244,6 +323,7 @@ namespace Catena4.Game
             Task<int> ai = null;
             try
             {
+                _armed = _undoAsked = false; RefreshTools();
                 RefreshEvents(); ShowClock(e.ClockSpeed);
                 while (true)
                 {
@@ -254,19 +334,25 @@ namespace Catena4.Game
                         if (col == Timeout) { o.Result = MatchResult.Timeout; break; }
                         if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
 
+                        if (col == Undone) { ApplyUndo(o); continue; }
+
                         var before = e.Snapshot();
-                        var rep = e.Play(col, SpecialKind.None);
-                        if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
+                        var special = _armed && _app.Prog.UseTool(ToolKind.Gravity) ? SpecialKind.Gravity : SpecialKind.None;
+                        if (special != SpecialKind.None) { _app.Save.Save(); _app.Log("tool_used", "id", "Gravity"); }
+                        _armed = false; RefreshTools();
+                        var rep = e.Play(col, special);
+                        if (special != SpecialKind.None && e.Over) { _app.Prog.ReturnTool(ToolKind.Gravity); _app.Save.Save(); }   // partita finita prima del ribaltamento
+                        if (cfg.Record != null) cfg.Record.Add(col, special);
                         _left += cfg.Increment;
                         ShowClock(e.ClockSpeed); App.Clear(_badge);
-                        var rate = _app.RateLane.Run(an => an.Rate(before, col, SpecialKind.None, Progression.RateDepth, Progression.RateNodeBudget));
+                        var rate = _app.RateLane.Run(an => an.Rate(before, col, special, Progression.RateDepth, Progression.RateNodeBudget));
                         ai = e.Over ? null : StartAi(e.Ply);
 
                         await AnimateAsync(rep, 0, 1, () => rate.Status == TaskStatus.RanToCompletion && rate.Result.Cls == MoveClass.Brillante, ct);
                         var j = await Anim.Await(rate, ct);
                         ShowRating(j, o, rep.Steps[0]);
                         bool error = RatingUi.IsError(j.Cls);
-                        if (error && !j.Estimated && cfg.RiscattoSource != null
+                        if (error && !j.Estimated && special == SpecialKind.None && cfg.RiscattoSource != null
                             && _app.Save.AddRiscatto(cfg.RiscattoStart ?? before.S, cfg.RiscattoSource, cfg.RiscattoPuzzle)) o.NewRiscatti++;
 
                         if (error && cfg.StopOnError)
@@ -289,6 +375,7 @@ namespace Catena4.Game
                         if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
                         await AnimateAsync(rep, 0, rep.Steps.Count, null, ct);
                     }
+                    if (e.Over && e.Result == MatchResult.Loss && await OfferUndoAsync(ct)) { ApplyUndo(o); continue; }
                     if (e.Over) { o.Result = e.Result; break; }
                     RefreshEvents(); ShowClock(e.ClockSpeed);
                 }

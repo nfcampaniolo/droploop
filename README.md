@@ -18,11 +18,12 @@ Aperto e compilato con Unity 6000.3.31f1: test verdi nell'editor, build Android 
 
 ## Le regole di dropLoop
 
-- Ogni partita parte da **scacchiera vuota**. Livelli crescenti: l'IA sbaglia sempre meno (70% al livello 1, 45% al 25, 32% al 50, 2% al 100, 0% dal 120), cerca piu' in profondita', l'orologio si stringe, gli eventi sono piu' frequenti. Dal livello 10 la apre l'IA una partita ogni cinque, poi piu' spesso.
+- Ogni partita parte da **scacchiera vuota**. Livelli crescenti: l'IA sbaglia sempre meno (72% al livello 1, 52% al 5, 24% al 12, 13% al 50, 7% al 100, 0% dal 150), cerca piu' in profondita', l'orologio si stringe, gli eventi sono piu' frequenti. Dal livello 10 la apre l'IA una partita ogni cinque, poi piu' spesso.
 - **Voto alle mosse**: Brillante, Migliore, Buona, Imprecisione, Svista. Vengono dal solutore esatto quando e' davvero esatto: da 14 pedine in poi e senza eventi pendenti. Nell'apertura sono una **stima** (`Judgement.Estimated`), perche' dalla scacchiera vuota il solutore esatto impiega secondi.
 - **Eventi** (dal livello 2), annunciati `EventScheduler.LeadPlies = 4` mosse prima — intese come mosse totali, 2 tue e 2 dell'avversario; se le volevi tutte tue, porta il valore a 8:
   *Gravita'* (la tavola si ribalta; se il ribaltamento crea linee a entrambi e' patta), *Intruso* (cade una pedina neutra: la colonna e' decisa e annunciata subito, cosi' il voto resta esatto), *Turbo* (orologio doppio per 6 mosse; l'ho aggiunto io, si toglie mettendo a 0 il suo peso in `EventScheduler.TryAnnounce`). Mai negli ultimi ~14 turni: il finale resta esatto.
-- Gravita' e Intruso arrivano **solo a caso**: il giocatore non li sceglie. Il motore sa ancora gestire le mosse speciali del giocatore (testate), ma l'interfaccia non le usa.
+- **Strumenti** (solo dropLoop, uno per tipo a partita, comprati con le gemme del gioco): *Annulla* riprende l'ultima mossa, anche subito dopo una sconfitta; *Gravita'* ribalta la tavola dopo la tua mossa e la risposta.
+- **Stemmi**: 12 obiettivi a lungo termine con premio in gemme (`Core/Badges.cs`).
 - Esito: vittoria = livello superato; patta = si rigioca il livello, senza punti; sconfitta o tempo scaduto = fine della serie: si riparte dal livello 1 con 0 punti. Niente energia ne' attese.
 - Restano solo due record, livello massimo e punteggio massimo: sono i due dati della classifica. Senza Firebase la classifica mostra solo i propri.
 - Riscatti: si rigiocano fino alla fine (un problema dall'inizio, una partita dalla posizione dell'errore). Ogni 3 risolti +5 gemme, ogni 4 uno scudo.
@@ -47,7 +48,7 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 - Ricerca euristica a profondita' piena = solutore esatto; con Gravita' e Intruso in coda = riferimento lento che applica gli eventi.
 - Valore di Gravita' e Intruso, risposta a una Gravita' annunciata, esito della partita rispetto alla tavola, eventi che scattano esattamente 4 mosse dopo l'annuncio, mai due pedine neutre, finali coerenti su 400 partite simulate.
 - Problemi giocati con le mosse migliori contro un avversario perfetto: vincono in esattamente n mosse.
-- Livelli: partenza molto facile e salita graduale (tabella `Curve` in `Progression.cs`). Con 60 serie per giocatore simulato, chi gioca bene arriva al 50 circa una volta su due, il piu' forte arriva al 100 circa una volta su 2.500. Sono giocatori simulati: i numeri vanno confrontati con partite vere.
+- Livelli: crescita logaritmica (tabella `Curve` in `Progression.cs`). Con 60 partite simulate per livello: al 5 arriva oltre il 90% delle serie, al 12 il 60-85%, al 25 il 6-65%, al 50 da quasi zero al 33%, al 100 meno di una su 2.000 anche per i piu' forti. Sono giocatori simulati, senza strumenti: i numeri vanno confrontati con partite vere.
 - Velocita' (Mono su server, non un telefono): mossa dell'IA ~21 ms in media, massimo ~300 ms; problema piu' lento risolto in 153 ms. Su un Pixel 10a (build di sviluppo, `Game/Bench.cs`, 4 partite per livello): IA massimo 56 ms, voti massimo 128 ms, livelli da 1 a 15. `NodeBudget` va bene cosi'; da rimisurare su un telefono economico (soglia ~700 ms).
 
 ## Lingue
@@ -65,7 +66,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
 2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (68 verdi: 66 del Core, 2 dei promemoria).
+3. Test: Window > General > Test Runner > EditMode > Run All (71 verdi: 69 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)

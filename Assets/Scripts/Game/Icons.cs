@@ -34,6 +34,66 @@ namespace Catena4.Game
         public static Sprite Heart { get { return Get("heart", () => Poly(HeartPoints())); } }
         public static Sprite UpDown { get { return Get("updown", () => Union(new[] { V(0.5f, 0.97f), V(0.8f, 0.64f), V(0.59f, 0.64f), V(0.59f, 0.36f), V(0.8f, 0.36f), V(0.5f, 0.03f), V(0.2f, 0.36f), V(0.41f, 0.36f), V(0.41f, 0.64f), V(0.2f, 0.64f) })); } }
         public static Sprite Bolt { get { return Get("bolt", () => Poly(new[] { V(0.6f, 0.97f), V(0.2f, 0.45f), V(0.46f, 0.45f), V(0.38f, 0.03f), V(0.8f, 0.57f), V(0.54f, 0.57f) })); } }
+        /// <summary>Freccia che torna sui suoi passi: annulla.</summary>
+        public static Sprite Undo { get { return Get("undo", () => Fill((x, y) =>
+            {
+                float dx = x - 0.54f, dy = y - 0.42f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (dx > 0f && d > 0.24f && d < 0.34f) return true;                                    // curva a destra
+                if (x > 0.3f && x <= 0.54f && y > 0.66f && y < 0.76f) return true;                     // tratto alto, verso la punta
+                if (x > 0.3f && x <= 0.54f && y > 0.08f && y < 0.18f) return true;
+                return x > 0.08f && x < 0.34f && Mathf.Abs(y - 0.71f) < (x - 0.08f) * 0.85f;
+            })); } }
+
+        // ---- stemmi: motivi semplici in un cerchio, alla maniera dei kamon ----
+
+        static float Dist(float x, float y, float cx, float cy) { return Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)); }
+        /// <summary>n dischi in cerchio, piu' uno al centro se core > 0.</summary>
+        static bool Dots(float x, float y, int n, float radius, float size, float core)
+        {
+            if (Dist(x, y, 0.5f, 0.5f) < core) return true;
+            for (int i = 0; i < n; i++)
+            {
+                float a = Mathf.PI * 0.5f + i * Mathf.PI * 2f / n;
+                if (Dist(x, y, 0.5f + Mathf.Cos(a) * radius, 0.5f + Mathf.Sin(a) * radius) < size) return true;
+            }
+            return false;
+        }
+        /// <summary>Crisantemo a n petali.</summary>
+        static bool Flower(float x, float y, int n)
+        {
+            float d = Dist(x, y, 0.5f, 0.5f), a = Mathf.Atan2(y - 0.5f, x - 0.5f) - Mathf.PI * 0.5f;
+            if (d < 0.09f) return true;
+            float k = Mathf.Abs(Mathf.Cos(a * n * 0.5f));
+            return d > 0.14f && d < 0.36f + 0.1f * k && k > 0.32f;
+        }
+        static float Hex6(float x, float y) { float dx = Mathf.Abs(x - 0.5f), dy = Mathf.Abs(y - 0.5f); return Mathf.Max(dx * 0.866f + dy * 0.5f, dy); }
+
+        public static Sprite Crest(string id)
+        {
+            switch (id)
+            {
+                case "level5": return Get("c_3", () => Fill((x, y) => Dots(x, y, 3, 0.25f, 0.19f, 0f)));                 // tre stelle
+                case "level12": return Get("c_5", () => Fill((x, y) => Dots(x, y, 5, 0.3f, 0.155f, 0.1f)));              // fiore di pruno
+                case "level25": return Get("c_hex", () => Fill((x, y) => { float h = Hex6(x, y); return (h < 0.44f && h > 0.35f) || (h < 0.27f && h > 0.19f) || h < 0.1f; }));   // tartaruga
+                case "level50": return Get("c_8", () => Fill((x, y) => Flower(x, y, 8)));
+                case "level100": return Get("c_16", () => Fill((x, y) => Flower(x, y, 16)));                             // crisantemo pieno
+                case "brilliant": return Sparkle;
+                case "chain": return Get("c_chain", () => Fill((x, y) =>
+                    {
+                        float a = Dist(x, y, 0.33f, 0.5f), b = Dist(x, y, 0.67f, 0.5f);
+                        return (a < 0.29f && a > 0.2f) || (b < 0.29f && b > 0.2f);
+                    }));
+                case "clean": return Get("c_four", () => Fill((x, y) =>                                                   // quattro rombi
+                    {
+                        float dx = Mathf.Abs(x - 0.5f), dy = Mathf.Abs(y - 0.5f);
+                        return Mathf.Abs(dx - 0.235f) + dy < 0.21f || dx + Mathf.Abs(dy - 0.235f) < 0.21f;
+                    }));
+                case "gravity": return UpDown;
+                case "puzzles": return Target;
+                case "redeem": return Again;
+                default: return Get("c_7", () => Fill((x, y) => Dots(x, y, 6, 0.32f, 0.125f, 0.125f)));                   // sette astri
+            }
+        }
         /// <summary>Podio: la classifica.</summary>
         public static Sprite Podium { get { return Get("podium", () => Fill((x, y) =>
             {

@@ -18,6 +18,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/MatchEngine.cs` una partita: `Play(col, special)` ritorna i `Step` da animare. `FromPosition` per Problemi e Riscatti.
 - `Core/Retention.cs` catena di mosse (`Combo`), problema del giorno (`Daily`), serie con scudi (`DailyStreak`), rating (`PuzzleRating`), missioni, gemme, cosmetici.
 - `Core/Progress.cs` `PlayerProgress`: l'unico punto da chiamare per rating, serie, missioni, gemme. `Core/MatchRecord.cs` registra e rigioca una partita.
+- `Core/Badges.cs` 12 stemmi (obiettivi a lungo termine, danno gemme); si assegnano in `App.Commit`. Simboli in `Icons.Crest`.
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
 - `Core/Loc.cs`, `LocTable.cs` lingue (en, it, es, pt, ja): ogni testo per il giocatore si scrive in inglese come `T("...")` e ha una riga in `LocTable`. Dopo nuovi caratteri giapponesi: `python3 Assets/Art/make_fonts.py`.
 - Serie dropLoop: una sconfitta (o il tempo scaduto) la chiude, si riparte dal livello 1 con 0 punti. Restano solo i due record, livello massimo e punteggio massimo, che sono i dati della classifica (`Pages.RankingAsync`). Niente energia o vite.
@@ -41,5 +42,5 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
 - Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated`.
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
-- Gravita', Intruso e Turbo sono solo casuali: il giocatore non li sceglie (le mosse speciali restano nel Core, non usate dall'interfaccia).
+- Eventi (Gravita', Intruso, Turbo) casuali. In piu', solo in dropLoop, il giocatore puo' usare gli strumenti del negozio, presi con le gemme: Annulla e Gravita', al massimo uno per tipo a partita (`MatchEngine.Undo`, `CanArm`).
 - Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; l'identificativo dell'app e' `com.nfcampaniolo.droploop` (dopo la pubblicazione non si cambia).

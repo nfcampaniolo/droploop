@@ -376,18 +376,20 @@ namespace Catena4.Tests
         {
             var l1 = Progression.Plan(1);
             Assert.IsTrue(l1.Events == null); Assert.IsTrue(l1.HumanFirst); Assert.AreEqual(0, l1.ExactEmpties);
-            for (int l = 1; l < 130; l++)
+            for (int l = 1; l < 160; l++)
             {
                 LevelPlan a = Progression.Plan(l), b = Progression.Plan(l + 1);
                 double da = a.Depth + a.Deeper, db = b.Depth + b.Deeper;
-                Assert.IsTrue(b.Blunder <= a.Blunder + 1e-9 && a.Blunder - b.Blunder < 0.03, "salto di errori al livello " + l);
-                Assert.IsTrue(db >= da - 1e-9 && db - da < 0.2, "salto di profondita' al livello " + l);
+                Assert.IsTrue(b.Blunder <= a.Blunder + 1e-9 && a.Blunder - b.Blunder < 0.1, "salto di errori al livello " + l);
+                Assert.IsTrue(db >= da - 1e-9 && db - da < 0.25, "salto di profondita' al livello " + l);
                 Assert.IsTrue(b.ExactEmpties >= a.ExactEmpties && b.ExactEmpties - a.ExactEmpties <= 1);
                 Assert.IsTrue(b.TotalSeconds <= a.TotalSeconds && b.TotalSeconds >= 60);
                 Assert.IsTrue(b.Events.MaxEvents >= (a.Events == null ? 0 : a.Events.MaxEvents));
             }
             Assert.IsTrue(Progression.Plan(100).Blunder > 0.0);      // difficilissimo, non impossibile
-            Assert.AreEqual(0.0, Progression.Plan(120).Blunder, 1e-9);
+            Assert.AreEqual(0.0, Progression.Plan(150).Blunder, 1e-9);
+            // crescita logaritmica: quasi tutta la salita e' nei primi livelli
+            Assert.IsTrue(Progression.Plan(1).Blunder - Progression.Plan(12).Blunder > 3.0 * (Progression.Plan(12).Blunder - Progression.Plan(50).Blunder));
         }
     }
 }

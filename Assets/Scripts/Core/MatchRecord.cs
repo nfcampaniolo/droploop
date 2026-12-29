@@ -19,14 +19,18 @@ namespace Catena4.Core
 
         public void Add(int col, SpecialKind special) { Cols.Add(col); Specials.Add((int)special); }
 
+        /// <summary>Il giocatore ha annullato l'ultima mossa: si registra come colonna -1.</summary>
+        public void AddUndo() { Cols.Add(-1); Specials.Add(0); }
+
         /// <summary>Rigioca la partita (usa lo stesso piano di livello della registrazione). Se onStep non e' null viene chiamato dopo ogni mossa.</summary>
         public MatchEngine Replay(Action<int, MoveReport> onStep)
         {
             var plan = Progression.Plan(Level);
             plan.HumanFirst = HumanFirst;
             var m = new MatchEngine(plan, Seed);
-            for (int i = 0; i < Cols.Count && !m.Over; i++)
+            for (int i = 0; i < Cols.Count && (!m.Over || Cols[i] < 0); i++)
             {
+                if (Cols[i] < 0) { m.Undo(); continue; }
                 var rep = m.Play(Cols[i], (SpecialKind)Specials[i]);
                 if (onStep != null) onStep(i, rep);
             }

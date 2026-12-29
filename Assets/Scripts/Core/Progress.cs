@@ -24,6 +24,35 @@ namespace Catena4.Core
         public List<string> Owned = new List<string> { "disc_classic", "board_midnight", "fx_classic" };
         public string Disc = "disc_classic", Board = "board_midnight", Fx = "fx_classic";
 
+        public int[] Tool = { 1, 1 };       // per ToolKind; uno di prova a testa
+        public List<string> Earned = new List<string>();     // stemmi
+        public int Brilliants, BestChain, CleanWins, GravityWins;
+
+        public int ToolCount(ToolKind k) { return Tool[(int)k]; }
+        public bool BuyTool(ToolKind k)
+        {
+            if (Gems < Tools.Cost(k)) return false;
+            Gems -= Tools.Cost(k); Tool[(int)k]++; return true;
+        }
+        public bool UseTool(ToolKind k)
+        {
+            if (Tool[(int)k] <= 0) return false;
+            Tool[(int)k]--; return true;
+        }
+        public void ReturnTool(ToolKind k) { Tool[(int)k]++; }
+
+        /// <summary>Assegna gli stemmi appena raggiunti e le loro gemme. Ritorna solo quelli nuovi.</summary>
+        public List<Badge> CheckBadges(BadgeInput input)
+        {
+            var fresh = new List<Badge>();
+            foreach (var b in Badges.All())
+            {
+                if (Earned.Contains(b.Id) || Badges.Value(b.Id, this, input) < b.Target) continue;
+                Earned.Add(b.Id); Gems += b.Gems; fresh.Add(b);
+            }
+            return fresh;
+        }
+
         public void BeginDay(int day) { Missions.EnsureDay(day); }
 
         public bool DailyDone(int day) { return DailyDoneDay == day; }
@@ -63,20 +92,22 @@ namespace Catena4.Core
             return RiscattiDone % Rewards.RiscattiPerShield == 0 && Streak.AddShield();
         }
 
-        /// <summary>Fine di una partita di Infinity: aggiorna le missioni.</summary>
+        /// <summary>Fine di una partita di Infinity: aggiorna le missioni e i totali per gli stemmi.</summary>
         public void MatchFinished(IList<MoveClass> moves, MatchResult result, bool gravityHappened)
         {
             bool clean = true; int chain = 0, best = 0;
             foreach (var m in moves)
             {
                 if (m == MoveClass.Imprecisione || m == MoveClass.Svista) clean = false;
+                if (m == MoveClass.Brillante) Brilliants++;
                 chain = Combo.Next(chain, m); if (chain > best) best = chain;
             }
             if (result == MatchResult.Win)
             {
-                if (clean && moves.Count > 0) Missions.Report(MissionKind.WinClean, 1);
-                if (gravityHappened) Missions.Report(MissionKind.WinWithGravity, 1);
+                if (clean && moves.Count > 0) { Missions.Report(MissionKind.WinClean, 1); CleanWins++; }
+                if (gravityHappened) { Missions.Report(MissionKind.WinWithGravity, 1); GravityWins++; }
             }
+            if (best > BestChain) BestChain = best;
             Missions.ReportMax(MissionKind.Chain, best);
         }
 

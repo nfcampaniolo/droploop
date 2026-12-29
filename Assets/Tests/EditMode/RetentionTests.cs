@@ -195,6 +195,30 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void ToolsCostGemsAndAreConsumed()
+        {
+            var p = new PlayerProgress { Gems = 20 };
+            Assert.AreEqual(1, p.ToolCount(ToolKind.Undo)); Assert.AreEqual(1, p.ToolCount(ToolKind.Gravity));
+            Assert.IsTrue(p.BuyTool(ToolKind.Undo)); Assert.AreEqual(5, p.Gems); Assert.AreEqual(2, p.ToolCount(ToolKind.Undo));
+            Assert.IsFalse(p.BuyTool(ToolKind.Gravity)); Assert.AreEqual(5, p.Gems);
+            Assert.IsTrue(p.UseTool(ToolKind.Gravity)); Assert.IsFalse(p.UseTool(ToolKind.Gravity)); Assert.AreEqual(0, p.ToolCount(ToolKind.Gravity));
+        }
+
+        [Test]
+        public void BadgesAreEarnedOnceAndPayGems()
+        {
+            var p = new PlayerProgress();
+            Assert.AreEqual(0, p.CheckBadges(new BadgeInput { TopLevel = 4 }).Count);
+            Assert.AreEqual(2, p.CheckBadges(new BadgeInput { TopLevel = 12 }).Count); Assert.AreEqual(15, p.Gems);
+            Assert.AreEqual(0, p.CheckBadges(new BadgeInput { TopLevel = 12 }).Count); Assert.AreEqual(15, p.Gems);
+            var win = new List<MoveClass>(); for (int i = 0; i < 10; i++) win.Add(MoveClass.Brillante);
+            p.MatchFinished(win, MatchResult.Win, true);
+            Assert.AreEqual(2, p.CheckBadges(new BadgeInput()).Count);          // 10 Brillanti e catena di 10
+            Assert.AreEqual(1, p.CleanWins); Assert.AreEqual(1, p.GravityWins);
+            var ids = new HashSet<string>(); foreach (var b in Badges.All()) Assert.IsTrue(ids.Add(b.Id) && b.Target > 0 && b.Gems > 0);
+        }
+
+        [Test]
         public void PuzzleDailyAndRiscattoFlow()
         {
             var p = new PlayerProgress(); p.BeginDay(10);

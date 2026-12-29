@@ -36,16 +36,16 @@ namespace Catena4.Core
     }
 
     /// <summary>
-    /// Curva di difficolta' di Infinity. Una sconfitta chiude la serie, quindi contano le vittorie di fila: i primi livelli si vincono quasi sempre,
-    /// il 50 e' il traguardo di un bravo giocatore, il 100 di uno praticamente perfetto. Tarata simulando giocatori di forza diversa.
+    /// Curva di difficolta' di Infinity. Una sconfitta chiude la serie, quindi contano le vittorie di fila: la crescita e' logaritmica:
+    /// al 5 ci arrivano quasi tutti, per il 12 serve un po' d'impegno, il 50 e' per pochi, il 100 per un giocatore praticamente perfetto. Tarata simulando giocatori di forza diversa.
     /// Tutti i numeri sono qui.
     /// </summary>
     public static class Progression
     {
-        // livello, mosse che l'avversario guarda avanti, probabilita' di sbagliare; in mezzo si va in linea retta
+        // livello, mosse che l'avversario guarda avanti, probabilita' di sbagliare; in mezzo si interpola sul logaritmo del livello
         static readonly double[,] Curve =
         {
-            { 1, 1.0, 0.70 }, { 10, 1.0, 0.55 }, { 25, 1.4, 0.45 }, { 50, 2.0, 0.32 }, { 75, 3.0, 0.16 }, { 90, 4.5, 0.06 }, { 100, 6.0, 0.02 }, { 120, 8.0, 0.0 },
+            { 1, 1.0, 0.72 }, { 5, 1.0, 0.52 }, { 12, 2.0, 0.24 }, { 25, 2.7, 0.18 }, { 50, 3.4, 0.13 }, { 100, 4.6, 0.07 }, { 150, 8.0, 0.0 },
         };
         /// <summary>I voti alle mosse sono uguali a ogni livello: non dipendono dalla forza dell'avversario.</summary>
         public const int RateDepth = 8;
@@ -56,7 +56,7 @@ namespace Catena4.Core
             int last = Curve.GetLength(0) - 1;
             if (level >= Curve[last, 0]) return Curve[last, column];
             int i = 0; while (level >= Curve[i + 1, 0]) i++;
-            double f = (level - Curve[i, 0]) / (Curve[i + 1, 0] - Curve[i, 0]);
+            double f = Math.Log(level / Curve[i, 0]) / Math.Log(Curve[i + 1, 0] / Curve[i, 0]);
             return Curve[i, column] * (1.0 - f) + Curve[i + 1, column] * f;
         }
 
@@ -73,7 +73,7 @@ namespace Catena4.Core
                 Depth = (int)depth, Deeper = depth - (int)depth,
                 NodeBudget = Math.Min(400000L, 30000L + 4000L * level),
                 // il solutore perfetto entra solo nel finale dei livelli altissimi
-                ExactEmpties = level <= 80 ? 0 : Math.Min(28, (level - 80) / 2),
+                ExactEmpties = level <= 100 ? 0 : Math.Min(28, (level - 100) / 2),
                 TotalSeconds = Math.Max(60, 180 - 6 * (level - 1) / 5),
                 Increment = level <= 25 ? 5.0 : level <= 50 ? 4.0 : level <= 75 ? 3.0 : 2.0,
             };

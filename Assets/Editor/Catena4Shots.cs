@@ -100,9 +100,9 @@ namespace Catena4.EditorTools
             yield return Wait(0.3f); Shot("00_e"); Tap("TutorialNext");
             yield return Wait(0.2f); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_f"); Tap("Skip");
             yield return Wait(1f); Shot("01_home");
-            foreach (string page in new[] { "Puzzles", "Riscatti", "Profile", "Missions", "Shop", "Settings", "Rules" })
+            foreach (string page in new[] { "Puzzles", "Riscatti", "Profile", "Missions", "Shop", "Badges", "Settings", "Rules" })
             {
-                if (page == "Missions" || page == "Shop") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
+                if (page == "Missions" || page == "Shop" || page == "Badges") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
                 yield return Wait(0.3f); Tap(page); yield return Wait(0.4f); Shot("02_" + page.ToLowerInvariant());
             }
             app.Home(); yield return Wait(0.3f);
@@ -117,9 +117,20 @@ namespace Catena4.EditorTools
                 yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null || Find("again") != null, 20f);
                 if (Find("next") != null || Find("again") != null) break;
                 if (n == 3) Shot("06_partita");
+                if (n == 2 && app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) == 1)
+                {
+                    Tap("ToolUndo"); yield return Wait(0.4f);
+                    if (app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) != 0) { _bad++; Note("annulla non usato"); }
+                }
+                if (n == 2 && app.Prog.ToolCount(Catena4.Core.ToolKind.Gravity) == 1) { Tap("ToolGravity"); yield return Wait(0.4f); Shot("05_gravita_scelta"); }
                 if (Find("Column" + c) == null) continue;
                 Tap("Column" + c); n++; yield return Wait(0.1f);
-                if (n == 3) { yield return Wait(0.32f); Shot("07_caduta"); }
+                if (n == 3)
+                {
+                    if (app.Prog.ToolCount(Catena4.Core.ToolKind.Gravity) != 0) { _bad++; Note("gravita' non usata"); }
+                    yield return Until(() => GameObject.Find("GravityUp") != null, 10f); yield return Wait(1f); Shot("05_gravita_usata");
+                }
+                if (n == 4) { yield return Wait(0.32f); Shot("07_caduta"); }
             }
             yield return Until(() => Find("next") != null || Find("again") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
             Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
@@ -167,12 +178,13 @@ namespace Catena4.EditorTools
             }
             // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
             app.Ranking(true); yield return Wait(0.5f); Shot("33_classifica"); Tap("ByScore"); yield return Wait(0.4f);
-            app.Home(); bool banner = false, flipped = false, lost = false;
+            app.Home(); app.Prog.ReturnTool(Catena4.Core.ToolKind.Undo); bool offered = false, banner = false, flipped = false, lost = false;
             app.Save.SaveRun(new Catena4.Core.RunState { Level = 71, Cleared = 70, Score = 41230 }); app.Home(); yield return Wait(0.2f); Tap("Infinity");
             var rnd = new System.Random(3); double end = EditorApplication.timeSinceStartup + 45;
             while (EditorApplication.timeSinceStartup < end && !(banner && flipped && lost))
             {
                 if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); }
+                if (Find("undo") != null) { yield return Wait(0.5f); Shot("34_riprendi"); offered = true; Tap("undo"); yield return Wait(0.4f); }
                 if (Find("again") != null) { yield return Wait(1.3f); if (!lost) Shot("32_fine_serie"); lost = true; Tap("again"); yield return Wait(0.3f); app.Home(); app.Save.SaveRun(new Catena4.Core.RunState { Level = 71 }); Tap("Infinity"); yield return Wait(0.3f); }
                 if (!banner && GameObject.Find("Banner") != null) { banner = true; yield return Wait(0.4f); Shot("30_evento"); }
                 if (!flipped && GameObject.Find("GravityUp") != null) { flipped = true; yield return Wait(1.2f); Shot("31_gravita"); }
@@ -180,7 +192,10 @@ namespace Catena4.EditorTools
                 if (cols.Count > 0) Tap("Column" + cols[rnd.Next(cols.Count)]);
                 yield return Wait(0.15f);
             }
-            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost);
+            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost + ", ripresa: " + offered);
+            app.Prog.Gems = 50; app.Shop(); yield return Wait(0.4f); Tap("Buy_Undo"); yield return Wait(0.4f); Shot("35_negozio");
+            if (app.Prog.Gems != 35 || app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) < 1) { _bad++; Note("acquisto non riuscito"); }
+            app.BadgesPage(); yield return Wait(3f); Shot("36_stemmi"); Tap("Badge_level100"); yield return Wait(0.5f); Shot("37_stemma");
         }
     }
 }
