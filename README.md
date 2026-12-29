@@ -11,7 +11,7 @@ a difficolta' crescente, con eventi casuali annunciati 4 mosse prima.
 | `Assets/Scripts/Core` — motore (solutore esatto, voti, IA, eventi, partita, punteggi, serie) | **Scritto e provato**: 62 test, compilati ed eseguiti con Mono fuori da Unity |
 | `Assets/Resources/catena_data.json` — 1000 problemi | **Verificati uno per uno** con il solutore C# (mossa unica, vittoria in n, patta) |
 | `Assets/Scripts/Backend` — salvataggi, backend offline, Firebase | Offline e salvataggi compilano; **Firebase non e' provato** (serve l'SDK) |
-| `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Provata in Play su Unity 6000.3.31f1 (Home, Regole, inizio di Infinity) e per intero in un simulatore; APK creato, **mai provata su un telefono** |
+| `Assets/Scripts/Game` — interfaccia | **Scritta** (Infinity, Problemi, Riscatti, giorno, missioni, negozio). Provata in Play su Unity 6000.3.31f1 (Home, Regole, inizio di Infinity) e per intero in un simulatore; APK creato, installata e avviata su un Pixel 10a (Android 17) |
 | `reference/` — prototipo web, strumenti di generazione, vecchia UI | Non compilato da Unity; serve da specifica |
 
 Aperto e compilato con Unity 6000.3.31f1: 64 test verdi nell'editor, build Android riuscita. iOS e Firebase non sono mai stati compilati.
@@ -46,7 +46,7 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 - Valore di Gravita' e Intruso, risposta a una Gravita' annunciata, esito della partita rispetto alla tavola, eventi che scattano esattamente 4 mosse dopo l'annuncio, mai due pedine neutre, finali coerenti su 400 partite simulate.
 - Problemi giocati con le mosse migliori contro un avversario perfetto: vincono in esattamente n mosse.
 - Livelli: un giocatore simulato a profondita' 5 batte il livello 1 16 volte su 16, perde la maggior parte dei livelli 5+ (2-4 vittorie su 16). Difficolta' crescente, ma i numeri sono una prima stima: servono partite vere.
-- Velocita' (Mono su server, non un telefono): mossa dell'IA ~21 ms in media, massimo ~300 ms; problema piu' lento risolto in 153 ms. **Su un telefono vero e' da misurare**: se un'apertura supera ~700 ms abbassa `NodeBudget` in `Progression`.
+- Velocita' (Mono su server, non un telefono): mossa dell'IA ~21 ms in media, massimo ~300 ms; problema piu' lento risolto in 153 ms. Su un Pixel 10a (build di sviluppo, `Game/Bench.cs`, 4 partite per livello): IA massimo 56 ms, voti massimo 128 ms, livelli da 1 a 15. `NodeBudget` va bene cosi'; da rimisurare su un telefono economico (soglia ~700 ms).
 
 ## Da sapere
 

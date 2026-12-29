@@ -45,6 +45,13 @@ namespace Catena4.Game
             App = new App(gameObject, root, save, backend, data.puzzles);
             App.Log("app_open");
             App.Home();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Bench.Requested)
+            {
+                App.Toast("Misura dei tempi in corso…");
+                await Bench.RunAsync(line => Debug.Log("[Bench] " + line));
+            }
+#endif
         }
 
         void Update()
