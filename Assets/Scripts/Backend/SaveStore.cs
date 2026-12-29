@@ -34,6 +34,7 @@ namespace Catena4.Backend
         public string dailyShare;   // testo da condividere del problema del giorno
         public string lang = "en";  // codice di Loc
         public bool tutorialSeen;   // «Come si gioca» gia' mostrato
+        public bool turboSeen;      // il Turbo e' gia' stato spiegato
         public bool soundOff, hapticsOff;
         public bool reminders;      // promemoria attivi
         public bool remindersAsked; // gia' proposti (una volta sola, dopo il primo problema risolto)

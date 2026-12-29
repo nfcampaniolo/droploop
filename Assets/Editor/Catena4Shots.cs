@@ -178,12 +178,15 @@ namespace Catena4.EditorTools
             }
             // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
             app.Ranking(true); yield return Wait(0.5f); Shot("33_classifica"); Tap("ByScore"); yield return Wait(0.4f);
-            app.Home(); app.Prog.ReturnTool(Catena4.Core.ToolKind.Undo); bool offered = false, banner = false, flipped = false, lost = false;
+            app.Home(); app.Prog.ReturnTool(Catena4.Core.ToolKind.Undo); bool turbo = false, offered = false, banner = false, flipped = false, lost = false;
             app.Save.SaveRun(new Catena4.Core.RunState { Level = 71, Cleared = 70, Score = 41230 }); app.Home(); yield return Wait(0.2f); Tap("Infinity");
             var rnd = new System.Random(3); double end = EditorApplication.timeSinceStartup + 45;
-            while (EditorApplication.timeSinceStartup < end && !(banner && flipped && lost))
+            while (EditorApplication.timeSinceStartup < end && !(banner && flipped && lost && turbo))
             {
                 if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); }
+                var live = cfg.GetValue(app.Match) as MatchConfig;            // eventi piu' frequenti, per vederli tutti in poco tempo
+                if (live != null && live.Engine.Plan.Events != null) { live.Engine.Plan.Events.ChancePerPly = 1.0; live.Engine.Plan.Events.MinPly = 1; }
+                if (Find("gotit") != null) { if (turbo) { _bad++; Note("Turbo spiegato due volte"); } yield return Wait(0.5f); Shot("38_turbo"); turbo = true; Tap("gotit"); yield return Wait(0.3f); }
                 if (Find("undo") != null) { yield return Wait(0.5f); Shot("34_riprendi"); offered = true; Tap("undo"); yield return Wait(0.4f); }
                 if (Find("again") != null) { yield return Wait(1.3f); if (!lost) Shot("32_fine_serie"); lost = true; Tap("again"); yield return Wait(0.3f); app.Home(); app.Save.SaveRun(new Catena4.Core.RunState { Level = 71 }); Tap("Infinity"); yield return Wait(0.3f); }
                 if (!banner && GameObject.Find("Banner") != null) { banner = true; yield return Wait(0.4f); Shot("30_evento"); }
@@ -192,7 +195,8 @@ namespace Catena4.EditorTools
                 if (cols.Count > 0) Tap("Column" + cols[rnd.Next(cols.Count)]);
                 yield return Wait(0.15f);
             }
-            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost + ", ripresa: " + offered);
+            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost + ", ripresa: " + offered + ", turbo spiegato: " + turbo);
+            if (!turbo) { _bad++; Note("Turbo mai visto"); }
             app.Prog.Gems = 50; app.Shop(); yield return Wait(0.4f); Tap("Buy_Undo"); yield return Wait(0.4f); Shot("35_negozio");
             if (app.Prog.Gems != 35 || app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) < 1) { _bad++; Note("acquisto non riuscito"); }
             app.BadgesPage(); yield return Wait(3f); Shot("36_stemmi"); Tap("Badge_level100"); yield return Wait(0.5f); Shot("37_stemma");

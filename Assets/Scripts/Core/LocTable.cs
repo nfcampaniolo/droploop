@@ -42,6 +42,8 @@ namespace Catena4.Core
             new[] { "Intruder in {0}", "Intruso tra {0}", "Intruso en {0}", "Intruso em {0}", "じゃま石まで{0}" },
             new[] { "Turbo in {0}", "Turbo tra {0}", "Turbo en {0}", "Turbo em {0}", "ターボまで{0}" },
             new[] { "Turbo · {0}", "Turbo · {0}", "Turbo · {0}", "Turbo · {0}", "ターボ · {0}" },
+            new[] { "It starts in {0} moves. Then, for 6 moves, your clock runs twice as fast. Think ahead now.", "Parte tra {0} mosse. Poi, per 6 mosse, il tuo orologio corre il doppio. Pensa adesso alle prossime mosse.", "Empieza en {0} jugadas. Luego, durante 6 jugadas, tu reloj corre el doble. Piensa ahora las próximas.", "Começa em {0} jogadas. Depois, por 6 jogadas, seu relógio corre em dobro. Pense agora nas próximas.", "{0}手後に始まり、6手の間、自分の時計が2倍の速さで進みます。今のうちに先を読みましょう。" },
+            new[] { "Got it", "Ho capito", "Entendido", "Entendi", "わかった" },
             new[] { "Gravity upwards", "Gravità verso l'alto", "Gravedad hacia arriba", "Gravidade para cima", "重力は上向き" },
             new[] { "Leave the game?", "Abbandoni la partita?", "¿Abandonar la partida?", "Abandonar a partida?", "対局をやめますか？" },
             new[] { "Keep playing", "Continua a giocare", "Seguir jugando", "Continuar jogando", "対局をつづける" },

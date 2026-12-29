@@ -424,6 +424,7 @@ namespace Catena4.Game
                         _app.Sfx.Event();
                         RefreshEvents();
                         Anim.Pop(_banners, 1.06f, 0.35f);
+                        if (s.Kind == StepKind.Announce && s.Event.Kind == EventKind.Turbo) await ExplainTurboAsync(ct);
                         break;
                     case StepKind.End:
                         if (s.Result == MatchResult.Win) _app.Sfx.Win(); else if (s.Result == MatchResult.Loss) _app.Sfx.Lose();
@@ -431,6 +432,22 @@ namespace Catena4.Game
                         break;
                 }
             }
+        }
+
+        /// <summary>Il primo Turbo si spiega quando viene annunciato. L'orologio e' fermo: scorre solo mentre si aspetta la mossa del giocatore.</summary>
+        async Task ExplainTurboAsync(CancellationToken ct)
+        {
+            if (_app.Save.Data.turboSeen) return;
+            _confirming = true;
+            try
+            {
+                await Anim.Wait(0.5f, ct);
+                await _app.NewSheet().Title("Turbo", UiKit.Bonus)
+                    .Text(T("It starts in {0} moves. Then, for 6 moves, your clock runs twice as fast. Think ahead now.", EventScheduler.LeadPlies))
+                    .Button("gotit", T("Got it"), true).ShowAsync(ct);
+                _app.Save.Data.turboSeen = true; _app.Save.Save();
+            }
+            finally { _confirming = false; }
         }
 
         void ShowRating(Judgement j, MatchOutcome o, Step drop)
