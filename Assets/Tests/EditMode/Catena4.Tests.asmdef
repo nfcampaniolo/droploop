@@ -4,7 +4,8 @@
   "references": [
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "Catena4.Core"
+    "Catena4.Core",
+    "Catena4.Notifications"
   ],
   "includePlatforms": [
     "Editor"

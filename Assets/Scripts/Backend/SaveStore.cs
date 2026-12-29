@@ -26,6 +26,15 @@ namespace Catena4.Backend
         public string run;          // serie in corso (RunState in JSON) o vuoto
         public PlayerProgress prog = new PlayerProgress();   // rating, serie giornaliera, missioni, gemme, cosmetici
         public string lastRecord;   // MatchRecord (JSON) della partita record, per il fantasma
+        // interfaccia
+        public string runRecord;    // MatchRecord (JSON) della partita migliore della serie in corso
+        public int runRecordScore;
+        public int dailyShareDay = -1;   // giorno a cui si riferisce dailyShare
+        public string dailyShare;   // testo da condividere del problema del giorno
+        public bool soundOff, hapticsOff;
+        public bool reminders;      // promemoria attivi
+        public bool remindersAsked; // gia' proposti (una volta sola, dopo il primo problema risolto)
+        public int reminderHour = 19;
     }
 
     /// <summary>Salvataggi locali. Un solo blob JSON in PlayerPrefs: semplice e sufficiente per il prototipo.</summary>

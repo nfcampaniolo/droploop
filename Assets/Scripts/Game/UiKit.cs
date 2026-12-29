@@ -18,8 +18,13 @@ namespace Catena4.Game
         public static readonly Color Ink = Hex(0x03231A);
         public static readonly Color Fg = Hex(0xEEF0FF);
         public static readonly Color Muted = Hex(0xA0A5D6);
+        public static readonly Color Neutral = Hex(0xA3ACC0);
+        public static readonly Color Cyan = Hex(0x6FE3FF);
+        public static readonly Color Good = Hex(0x9AD98A);
+        public static readonly Color Red = Hex(0xFF5D6C);
+        public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
 
-        static Color Hex(int rgb)
+        public static Color Hex(int rgb)
         {
             return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
         }
@@ -64,8 +69,10 @@ namespace Catena4.Game
             tex.SetPixels32(px);
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                                 SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+                                 SpriteMeshType.FullRect, Vector4Border(Mathf.Min(radius, size / 2 - 2)));   // resta un centro da stirare
         }
+
+        static Vector4 Vector4Border(int b) { return new Vector4(b, b, b, b); }
 
         public static RectTransform NewRect(string name, Transform parent)
         {
@@ -128,6 +135,112 @@ namespace Catena4.Game
             labelText = MakeLabel(img.transform, "Label", label, 46, fg, TextAnchor.MiddleCenter, FontStyle.Bold);
             Place(labelText.rectTransform, 0.03f, 0f, 0.97f, 1f);
             return b;
+        }
+
+        // ---- aggiunte per le schermate: coordinate dall'alto, in unita' del canvas (colonna larga 1080) ----
+
+        static Sprite _ring;
+        /// <summary>Solo il bordo del rettangolo arrotondato (9-slice).</summary>
+        public static Sprite Ring { get { if (_ring == null) _ring = MakeRing(64, 22, 3f); return _ring; } }
+
+        static Sprite MakeRing(int size, int radius, float width)
+        {
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius), cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+                    float d = radius - Mathf.Sqrt(dx * dx + dy * dy);          // distanza dal bordo esterno
+                    float a = Mathf.Clamp01(d + 0.5f) * Mathf.Clamp01(width - d + 0.5f);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            return ToSprite(px, size, size, radius);
+        }
+
+        public static Sprite ToSprite(Color32[] px, int w, int h, int border)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                                 new Vector4(border, border, border, border));
+        }
+
+        /// <summary>Posiziona con l'origine in alto a sinistra del genitore: y cresce verso il basso.</summary>
+        public static T At<T>(T c, float x, float y, float w, float h) where T : Component
+        {
+            var rt = (RectTransform)c.transform;
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = new Vector2(x + w * 0.5f, -y - h * 0.5f);
+            return c;
+        }
+
+        public static Image Card(Transform parent, string name, Color fill, Color border)
+        {
+            var img = MakePanel(parent, name, fill, true);
+            var ring = MakePanel(img.transform, "Border", border);
+            ring.sprite = Ring; ring.type = Image.Type.Sliced;
+            Place(ring.rectTransform, 0, 0, 1, 1);
+            return img;
+        }
+
+        /// <summary>Rende toccabile un pannello intero (schede della Home).</summary>
+        public static Button Tappable(Image img, UnityAction onClick)
+        {
+            img.raycastTarget = true;
+            var b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            var colors = b.colors;
+            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
+            b.colors = colors;
+            b.onClick.AddListener(onClick);
+            return b;
+        }
+
+        public static Image MakeIcon(Transform parent, Sprite sprite, Color color)
+        {
+            var img = MakePanel(parent, "Icon", color);
+            img.sprite = sprite; img.preserveAspect = true;
+            return img;
+        }
+
+        public static Image MakePill(Transform parent, string name, Color color)
+        {
+            var img = MakePanel(parent, name, color);
+            img.sprite = Circle; img.type = Image.Type.Sliced;
+            return img;
+        }
+
+        public static Color Alpha(Color c, float a) { c.a = a; return c; }
+
+        /// <summary>Stima delle righe che un testo occupa: basta per impilare pannelli senza dipendere dal layout di uGUI.</summary>
+        public static int EstimateLines(string text, int size, float width)
+        {
+            int lines = 0;
+            foreach (var part in text.Split('\n'))
+                lines += Mathf.Max(1, Mathf.CeilToInt(part.Length * size * 0.5f / width));
+            return lines;
+        }
+
+        /// <summary>Area che scorre in verticale; ritorna il contenuto, alto `height`.</summary>
+        public static RectTransform MakeScroll(Transform parent, float height)
+        {
+            var view = MakePanel(parent, "Scroll", Clear, false, true);
+            Place(view.rectTransform, 0, 0, 1, 1);
+            view.gameObject.AddComponent<RectMask2D>();
+            var content = NewRect("Content", view.transform);
+            content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
+            content.sizeDelta = new Vector2(0f, height); content.anchoredPosition = Vector2.zero;
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content; scroll.viewport = view.rectTransform;
+            scroll.horizontal = false; scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            return content;
         }
     }
 }
