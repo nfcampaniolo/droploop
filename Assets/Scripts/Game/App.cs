@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Backend;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 using Catena4.Notifications;
 
 namespace Catena4.Game
@@ -84,6 +85,7 @@ namespace Catena4.Game
         public void Shop() { _pages.Shop(NewPage(Profile, "Shop")); }
         public void MissionsPage() { _pages.Missions(NewPage(Profile, "Missions")); }
         public void Settings() { _pages.Settings(NewPage(Home, "Settings")); }
+        public void Languages() { _pages.Languages(NewPage(Settings, "Languages")); }
         public void Rules() { _pages.Rules(NewPage(Settings, "Rules")); }
 
         /// <summary>Al primo avvio si impara a giocare, poi si va sempre alla Home.</summary>
@@ -152,7 +154,7 @@ namespace Catena4.Game
         public void Share(string text)
         {
             Log("share_tapped");
-            if (!Native.Share(text)) Toast("Testo copiato negli appunti");
+            if (!Native.Share(text)) Toast(T("Text copied to clipboard"));
         }
 
         public async void Toast(string text)
@@ -215,8 +217,6 @@ namespace Catena4.Game
             }
         }
 
-        static readonly System.Globalization.NumberFormatInfo Thousands = new System.Globalization.NumberFormatInfo { NumberGroupSeparator = "." };
-        public static string Num(int n) { return n.ToString("#,0", Thousands); }
-        public static string Plural(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
+        public static string Num(int n) { return n.ToString("#,0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = Loc.Thousands }); }
     }
 }

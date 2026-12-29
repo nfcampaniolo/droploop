@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using Catena4.Backend;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 using Catena4.Notifications;
 
 namespace Catena4.Game
@@ -21,7 +22,6 @@ namespace Catena4.Game
 
         // ================================================================ Infinity
 
-        /// <summary>Tocco su Infinity: se c'e' una serie salvata si puo' riprendere.</summary>
         /// <summary>Un tocco e si gioca: riprende la serie in corso o ne comincia una.</summary>
         public Task InfinityPlayAsync(CancellationToken ct) { return InfinityAsync(_app.Save.LoadRun() ?? StartRun(), true, ct); }
 
@@ -31,9 +31,9 @@ namespace Catena4.Game
             var saved = _app.Save.LoadRun();
             if (saved != null)
             {
-                string r = await _app.NewSheet().Title("Ricominciare?", UiKit.Fg)
-                    .Row("Livello", saved.Level.ToString(), UiKit.Fg).Row("Punti", App.Num(saved.Score), UiKit.Fg)
-                    .Button("new", "Nuova serie", true).Button("close", "Annulla", false).ShowAsync(ct);
+                string r = await _app.NewSheet().Title(T("Start over?"), UiKit.Fg)
+                    .Row(T("Level"), saved.Level.ToString(), UiKit.Fg).Row(T("Score"), App.Num(saved.Score), UiKit.Fg)
+                    .Button("new", T("New run"), true).Button("close", T("Cancel"), false).ShowAsync(ct);
                 if (r != "new") return;
                 CloseRun(saved, 0f); _app.Commit();
             }
@@ -58,8 +58,7 @@ namespace Catena4.Game
                 var plan = Progression.Plan(run.Level);
                 int level = run.Level, seed = _seeds.Next();
                 var engine = new MatchEngine(plan, seed);
-                
-                _app.Match.Setup("Livello " + level, "", run.Lives, "", run.Score, plan.TotalSeconds);
+                _app.Match.Setup(T("Level {0}", level), "", run.Lives, "", run.Score, plan.TotalSeconds);
                 _app.Match.Board.SetState(engine.S, Skin.From(_app.Prog));
                 if (!skipIntro && await IntroAsync(plan, ct) == "home") { _app.Home(); return; }
                 skipIntro = false;
@@ -90,36 +89,36 @@ namespace Catena4.Game
 
         Task<string> IntroAsync(LevelPlan plan, CancellationToken ct)
         {
-            var s = _app.NewSheet().Title("Livello " + plan.Level, UiKit.Fg)
-                .Row("Tempo", plan.TotalSeconds + " s  +" + plan.Increment, UiKit.Fg)
-                .Row("Inizia", plan.HumanFirst ? "Tu" : "Avversario", plan.HumanFirst ? UiKit.Me : UiKit.Opp);
-            if (plan.Events != null) s.Row("Eventi", "Fino a " + plan.Events.MaxEvents, UiKit.Fg);
-            return s.Button("go", "Via", true).Button("home", "Home", false).ShowAsync(ct);
+            var s = _app.NewSheet().Title(T("Level {0}", plan.Level), UiKit.Fg)
+                .Row(T("Time"), plan.TotalSeconds + " s  +" + plan.Increment, UiKit.Fg)
+                .Row(T("First move"), plan.HumanFirst ? T("You") : T("Opponent"), plan.HumanFirst ? UiKit.Me : UiKit.Opp);
+            if (plan.Events != null) s.Row(T("Events"), T("Up to {0}", plan.Events.MaxEvents), UiKit.Fg);
+            return s.Button("go", T("Go"), true).Button("home", T("Home"), false).ShowAsync(ct);
         }
 
         Task<string> LevelSheetAsync(MatchOutcome o, LevelScore ls, RunState run, int level, int streak, int lifeDelta, int gems, CancellationToken ct)
         {
-            string title = o.Abandoned ? "Partita abbandonata" : o.Result == MatchResult.Win ? "Livello superato" : o.Result == MatchResult.Draw ? "Patta"
-                         : o.Result == MatchResult.Timeout ? "Tempo scaduto" : "Sconfitta";
+            string title = o.Abandoned ? T("Game abandoned") : o.Result == MatchResult.Win ? T("Level cleared") : o.Result == MatchResult.Draw ? T("Draw")
+                         : o.Result == MatchResult.Timeout ? T("Time's up") : T("Defeat");
             var s = _app.NewSheet().Title(title, ls.Cleared ? UiKit.Me : ls.LifeLost ? UiKit.Red : UiKit.Bonus).Moves(o.Moves)
-                .Row("Precisione", ls.Accuracy + "%", UiKit.Fg)
-                .Row("Punti mossa", "+" + (ls.MovePoints - Math.Min(ls.ComboBonus, ls.MovePoints)), UiKit.Me);
-            if (ls.ComboBonus > 0) s.Row("Catena ×" + ls.MaxChain, "+" + Math.Min(ls.ComboBonus, ls.MovePoints), UiKit.Me);
+                .Row(T("Accuracy"), ls.Accuracy + "%", UiKit.Fg)
+                .Row(T("Move points"), "+" + (ls.MovePoints - Math.Min(ls.ComboBonus, ls.MovePoints)), UiKit.Me);
+            if (ls.ComboBonus > 0) s.Row(T("Chain ×{0}", ls.MaxChain), "+" + Math.Min(ls.ComboBonus, ls.MovePoints), UiKit.Me);
             if (ls.Cleared)
             {
-                s.Row("Livello " + level, "+" + ls.Base, UiKit.Me).Row("Bonus tempo", "+" + ls.TimeBonus, UiKit.Me);
-                if (ls.Multiplier > 1.0) s.Row("Serie", "×" + ls.Multiplier.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), UiKit.Bonus);
+                s.Row(T("Level {0}", level), "+" + ls.Base, UiKit.Me).Row(T("Time bonus"), "+" + ls.TimeBonus, UiKit.Me);
+                if (ls.Multiplier > 1.0) s.Row(T("Win streak"), "×" + ls.Multiplier.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), UiKit.Bonus);
             }
-            s.Counter("Totale", 0, ls.Total, "", UiKit.Fg);
+            s.Counter(T("Total"), 0, ls.Total, "", UiKit.Fg);
             var notes = new List<string>();
-            if (o.Result == MatchResult.Draw) notes.Add("Si rigioca il livello, nessuna vita persa.");
-            if (lifeDelta < 0) notes.Add(run.IsOver ? "Era l'ultima vita." : "Una vita in meno: ne restano " + run.Lives + ".");
-            if (lifeDelta > 0) notes.Add("Vita bonus guadagnata!");
-            if (gems > 0) notes.Add("+" + gems + " gemme.");
-            if (o.NewRiscatti > 0) notes.Add(o.NewRiscatti == 1 ? "1 errore salvato tra i Riscatti." : o.NewRiscatti + " errori salvati tra i Riscatti.");
+            if (o.Result == MatchResult.Draw) notes.Add(T("Replay the level: no energy lost."));
+            if (lifeDelta < 0) notes.Add(run.IsOver ? T("Out of energy.") : T("−1 energy: {0} left.", run.Lives));
+            if (lifeDelta > 0) notes.Add(T("+1 energy!"));
+            if (gems > 0) notes.Add(T("+{0} gems.", gems));
+            if (o.NewRiscatti > 0) notes.Add(o.NewRiscatti == 1 ? T("1 mistake saved to Redemption.") : T("{0} mistakes saved to Redemption.", o.NewRiscatti));
             if (notes.Count > 0) s.Text(string.Join(" ", notes.ToArray()));
-            if (run.IsOver) s.Button("end", "Fine della serie", true);
-            else s.Button("next", ls.Cleared ? "Livello " + run.Level : "Rigioca il livello", true).Button("home", "Home", false);
+            if (run.IsOver) s.Button("end", T("End of run"), true);
+            else s.Button("next", ls.Cleared ? T("Level {0}", run.Level) : T("Replay level"), true).Button("home", T("Home"), false);
             return s.Peek().ShowAsync(ct);
         }
 
@@ -144,17 +143,17 @@ namespace Catena4.Game
             int best = _app.Save.Best;
             var hint = CloseRun(run, seconds);
             if (hint.NewRecord) { _app.Confetti(); _app.Sfx.Brilliant(); }
-            var s = _app.NewSheet().Title(hint.NewRecord ? "Nuovo record!" : "Fine della serie", hint.NewRecord ? UiKit.Bonus : UiKit.Fg)
-                .Counter("Punti", 0, run.Score, "", UiKit.Fg)
-                .Row("Livelli superati", run.Cleared.ToString(), UiKit.Fg)
-                .Row(hint.NewRecord ? "Record precedente" : "Record", App.Num(best), UiKit.Fg);
-            if (Records.IsClose(hint)) s.Text(hint.Missing == 0 ? "Hai pareggiato il tuo record" : "Ti mancavano " + App.Num(hint.Missing) + " punti al record", UiKit.Bonus, 40);
-            return await s.Button("again", "Ancora una", true).Button("home", "Home", false).ShowAsync(ct) == "again";
+            var s = _app.NewSheet().Title(hint.NewRecord ? T("New record!") : T("End of run"), hint.NewRecord ? UiKit.Bonus : UiKit.Fg)
+                .Counter(T("Score"), 0, run.Score, "", UiKit.Fg)
+                .Row(T("Levels cleared"), run.Cleared.ToString(), UiKit.Fg)
+                .Row(hint.NewRecord ? T("Previous record") : T("Record"), App.Num(best), UiKit.Fg);
+            if (Records.IsClose(hint)) s.Text(hint.Missing == 0 ? T("You matched your record") : T("{0} points short of your record", App.Num(hint.Missing)), UiKit.Bonus, 40);
+            return await s.Button("again", T("One more"), true).Button("home", T("Home"), false).ShowAsync(ct) == "again";
         }
 
         // ================================================================ Problemi
 
-        public static string GoalOf(PuzzleEntry p) { return p.k == "w" ? "Vinci in " + p.n + " mosse" : "Tieni la patta"; }
+        public static string GoalOf(PuzzleEntry p) { return p.k == "w" ? T("Win in {0} moves", p.n) : T("Hold the draw"); }
 
         public int DailyIndex { get { return Daily.PuzzleIndex(_app.Puzzles, _app.Today); } }
 
@@ -172,15 +171,15 @@ namespace Catena4.Game
                 Action exit = daily ? (Action)_app.Home : () => _app.PuzzleList(tier);
                 _app.ShowMatch(exit);
                 var start = State.FromMoves(p.m);
-                _app.Match.Setup(daily ? "Oggi" : "Problema " + (index + 1), GoalOf(p), -1, "", -1, seconds);
+                _app.Match.Setup(daily ? T("Today") : T("Puzzle {0}", index + 1), GoalOf(p), -1, "", -1, seconds);
                 _app.Match.Board.SetState(new State(), Skin.From(_app.Prog));      // la posizione si scopre con «Via», insieme all'orologio
                 if (daily) _app.Log("daily_started");
                 if (!retry)
                 {
-                    string r = await _app.NewSheet().Title(daily ? "Oggi" : "Problema " + (index + 1), UiKit.Fg)
+                    string r = await _app.NewSheet().Title(daily ? T("Today") : T("Puzzle {0}", index + 1), UiKit.Fg)
                         .Text(GoalOf(p), UiKit.Me, 48)
-                        .Row("Tempo", seconds + " s", UiKit.Fg)
-                        .Button("go", "Via", true).Button("back", "Indietro", false).ShowAsync(ct);
+                        .Row(T("Time"), seconds + " s", UiKit.Fg)
+                        .Button("go", T("Go"), true).Button("back", T("Back"), false).ShowAsync(ct);
                     if (r == "back") { exit(); return; }
                 }
 
@@ -207,7 +206,7 @@ namespace Catena4.Game
                     Data.dailyShareDay = dailyDay;
                     Data.dailyShare = Daily.ShareText(dailyDay, o.Moves, true, stars, rw.Streak);
                     _app.Log("daily_solved", "stars", stars, "streak", rw.Streak);
-                    if (rw.Change == StreakChange.ShieldUsed) { _app.Log("shield_used"); _app.Toast("Uno scudo ha salvato la tua serie"); }
+                    if (rw.Change == StreakChange.ShieldUsed) { _app.Log("shield_used"); _app.Toast(T("A shield saved your streak")); }
                 }
                 _app.Commit();
                 if (solved) _app.Sfx.Win(); else _app.Sfx.Lose();
@@ -230,29 +229,29 @@ namespace Catena4.Game
 
         Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, CancellationToken ct)
         {
-            var s = _app.NewSheet().Title(solved ? "Risolto" : o.Result == MatchResult.Timeout ? "Tempo scaduto" : "Non è la mossa giusta", solved ? UiKit.Me : UiKit.Red);
+            var s = _app.NewSheet().Title(solved ? T("Solved") : o.Result == MatchResult.Timeout ? T("Time's up") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
             if (solved) s.Stars(stars);
             s.Moves(o.Moves);
             if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
             if (rating.HasValue)
             {
                 var r = rating.Value; int d = r.RatingAfter - r.RatingBefore;
-                s.Counter("Rating (" + (d >= 0 ? "+" : "−") + Math.Abs(d) + ")", r.RatingBefore, r.RatingAfter, "", d >= 0 ? UiKit.Me : UiKit.Red);
-                s.Row("Grado", r.RankAfter, r.RankAfter != r.RankBefore && d > 0 ? UiKit.Bonus : UiKit.Fg);
+                s.Counter(T("Rating ({0})", (d >= 0 ? "+" : "−") + Math.Abs(d)), r.RatingBefore, r.RatingAfter, "", d >= 0 ? UiKit.Me : UiKit.Red);
+                s.Row(T("Rank"), r.RankAfter, r.RankAfter != r.RankBefore && d > 0 ? UiKit.Bonus : UiKit.Fg);
             }
             if (reward.HasValue)
-                s.Row("Giorni di fila", reward.Value.Streak.ToString(), UiKit.Bonus).Row("Gemme", "+" + reward.Value.Gems, UiKit.Violet);
-            if (o.NewRiscatti > 0) s.Text("Posizione salvata tra i Riscatti.");
-            if (!solved) s.Button("retry", "Riprova", true);
-            else if (daily && Data.dailyShareDay == _app.Today) s.Button("share", "Condividi", true);
-            if (next >= 0) s.Button("next", daily ? "Un altro problema" : solved ? "Prossimo problema" : "Un altro problema", solved && !daily);
-            return s.Button("back", daily ? "Home" : "Elenco dei problemi", false).Peek().ShowAsync(ct);
+                s.Row(T("Days in a row"), reward.Value.Streak.ToString(), UiKit.Bonus).Row(T("Gems"), "+" + reward.Value.Gems, UiKit.Violet);
+            if (o.NewRiscatti > 0) s.Text(T("Position saved to Redemption."));
+            if (!solved) s.Button("retry", T("Try again"), true);
+            else if (daily && Data.dailyShareDay == _app.Today) s.Button("share", T("Share"), true);
+            if (next >= 0) s.Button("next", daily ? T("Another puzzle") : solved ? T("Next puzzle") : T("Another puzzle"), solved && !daily);
+            return s.Button("back", daily ? T("Home") : T("All puzzles"), false).Peek().ShowAsync(ct);
         }
 
         static string GoodText(List<int> cols)
         {
             var names = new List<string>(); foreach (int c in cols) names.Add((c + 1).ToString());
-            return (cols.Count == 1 ? "La mossa giusta era in colonna " : "Le mosse giuste erano nelle colonne ") + string.Join(", ", names.ToArray()) + ".";
+            return T(cols.Count == 1 ? "The right move was column {0}." : "The right moves were columns {0}.", string.Join(", ", names.ToArray()));
         }
 
         /// <summary>Promemoria: si propone una volta sola, dopo il primo problema risolto. Il permesso di sistema si chiede solo a chi dice si'.</summary>
@@ -260,9 +259,9 @@ namespace Catena4.Game
         {
             if (Data.remindersAsked) return;
             Data.remindersAsked = true; _app.Save.Save();
-            string r = await _app.NewSheet().Title("Vuoi un promemoria?", UiKit.Fg)
-                .Text("Al massimo uno al giorno, alle " + Data.reminderHour + ":00, solo se non hai ancora fatto il problema del giorno. L'ora si cambia nelle impostazioni.")
-                .Button("yes", "Sì, avvisami", true).Button("no", "No, grazie", false).ShowAsync(ct);
+            string r = await _app.NewSheet().Title(T("Want a reminder?"), UiKit.Fg)
+                .Text(T("At most one a day, at {0}:00, and only if today's puzzle is still waiting. You can change the time in settings.", Data.reminderHour))
+                .Button("yes", T("Yes, remind me"), true).Button("no", T("No, thanks"), false).ShowAsync(ct);
             if (r != "yes") return;
             Data.reminders = true;
             Reminders.RequestPermission();
@@ -279,7 +278,7 @@ namespace Catena4.Game
             {
                 if (index >= Data.riscatti.Count) index = 0;
                 var r = Data.riscatti[index];
-                _app.Match.Setup("Riscatto", "Trova la mossa giusta", -1, "", -1, RiscattoSeconds);
+                _app.Match.Setup(T("Redemption"), T("Find the right move"), -1, "", -1, RiscattoSeconds);
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
                     Engine = MatchEngine.FromPosition(State.FromGrid(r.g, r.gg), _seeds.Next(), false), Seconds = RiscattoSeconds, SingleMove = true,
@@ -291,21 +290,21 @@ namespace Catena4.Game
                 {
                     bool shield, life = _app.Save.CompleteRiscatto(index, out shield);
                     _app.Log("riscatto_solved"); _app.Sfx.Win();
-                    if (shield) _app.Toast("Hai guadagnato uno scudo per la serie giornaliera");
-                    s = _app.NewSheet().Title("Riscattato", UiKit.Me)
-                        .Text(life ? "+1 vita di riserva per la prossima serie dropLoop." : "Questo errore esce dall'elenco.");
+                    if (shield) _app.Toast(T("You earned a streak shield"));
+                    s = _app.NewSheet().Title(T("Solved"), UiKit.Me)
+                        .Text(life ? T("+1 spare energy for your next dropLoop run.") : T("This mistake is off your list."));
                 }
                 else
                 {
                     index++; _app.Sfx.Lose();
-                    s = _app.NewSheet().Title(o.Result == MatchResult.Timeout ? "Tempo scaduto" : "Non ancora", UiKit.Red);
+                    s = _app.NewSheet().Title(o.Result == MatchResult.Timeout ? T("Time's up") : T("Not yet"), UiKit.Red);
                     if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
-                    s.Text("Resta tra i tuoi Riscatti: puoi riprovarci quando vuoi.");
+                    s.Text(T("It stays on your list: try again whenever you like."));
                 }
                 _app.Commit();
-                if (Data.riscatti.Count > 0) s.Button("next", "Prossimo Riscatto", true);
+                if (Data.riscatti.Count > 0) s.Button("next", T("Next mistake"), true);
                 if (!solved) s.Peek();
-                if (await s.Button("back", "Fine", Data.riscatti.Count == 0).ShowAsync(ct) != "next") break;
+                if (await s.Button("back", T("Done"), Data.riscatti.Count == 0).ShowAsync(ct) != "next") break;
             }
             _app.Riscatti();
         }

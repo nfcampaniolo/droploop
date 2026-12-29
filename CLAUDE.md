@@ -5,7 +5,7 @@ Nomi per il giocatore: gioco **DropLooP**, modalita' **dropLoop**. Nel codice re
 Scrivi e rispondi in italiano.
 
 ## Regola d'oro
-`Assets/Scripts/Core` e' il motore: C# puro, nessun `using UnityEngine`, verificato con 63 test. **Non riscriverlo e non duplicarne le regole nel layer Game.**
+`Assets/Scripts/Core` e' il motore: C# puro, nessun `using UnityEngine`, verificato con 66 test. **Non riscriverlo e non duplicarne le regole nel layer Game.**
 Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Window > General > Test Runner > EditMode > Run All). Tutto deve restare verde.
 
 ## Mappa
@@ -19,6 +19,8 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Retention.cs` catena di mosse (`Combo`), problema del giorno (`Daily`), serie con scudi (`DailyStreak`), rating (`PuzzleRating`), missioni, gemme, cosmetici.
 - `Core/Progress.cs` `PlayerProgress`: l'unico punto da chiamare per rating, serie, missioni, gemme. `Core/MatchRecord.cs` registra e rigioca una partita.
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
+- `Core/Loc.cs`, `LocTable.cs` lingue (en, it, es, pt, ja): ogni testo per il giocatore si scrive in inglese come `T("...")` e ha una riga in `LocTable`. Dopo nuovi caratteri giapponesi: `python3 Assets/Art/make_fonts.py`.
+- "Energia" per il giocatore = `Lives` nel codice e nei salvataggi.
 - `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
 - `Game/` interfaccia uGUI costruita da codice, nessun prefab. `App` (navigazione, servizi), `Flows` (Infinity, Problemi, Riscatti), `MatchScreen` (ciclo della partita),
   `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).

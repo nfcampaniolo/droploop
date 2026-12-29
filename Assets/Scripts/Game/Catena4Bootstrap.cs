@@ -27,10 +27,11 @@ namespace Catena4.Game
             var background = UiKit.MakePanel(canvas, "Background", UiKit.Bg);
             UiKit.Place(background.rectTransform, 0, 0, 1, 1);
             var root = BuildSafeArea(canvas);
-            var label = UiKit.MakeLabel(root, "Status", "Caricamento…", 44, UiKit.Muted, TextAnchor.MiddleCenter);
+            var save = new SaveStore();
+            Loc.Lang = save.Data.lang;
+            var label = UiKit.MakeLabel(root, "Status", Loc.T("Loading…"), 44, UiKit.Muted, TextAnchor.MiddleCenter);
             UiKit.Place(label.rectTransform, 0.08f, 0.3f, 0.92f, 0.7f);
 
-            var save = new SaveStore();
             IBackend backend = CreateBackend(save);
             try { await backend.InitAsync(); }
             catch (Exception e)
@@ -48,7 +49,7 @@ namespace Catena4.Game
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if (Bench.Requested)
             {
-                App.Toast("Misura dei tempi in corso…");
+                App.Toast("Benchmark running…");
                 await Bench.RunAsync(line => Debug.Log("[Bench] " + line));
             }
 #endif

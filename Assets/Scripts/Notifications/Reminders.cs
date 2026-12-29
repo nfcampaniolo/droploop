@@ -1,4 +1,5 @@
 using System;
+using Catena4.Core;
 #if CATENA_NOTIFICATIONS && (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 using UnityEngine;
 using Unity.Notifications;
@@ -18,8 +19,8 @@ namespace Catena4.Notifications
         /// <summary>Testi neutri e utili: mai colpevolizzare per la serie.</summary>
         public static string TextFor(int dayOffset, int riscatti)
         {
-            if (riscatti > 0 && dayOffset % 3 == 2) return riscatti == 1 ? "Hai 1 Riscatto da fare" : "Hai " + riscatti + " Riscatti da fare";
-            return "Il problema di oggi è pronto";
+            if (riscatti > 0 && dayOffset % 3 == 2) return riscatti == 1 ? Loc.T("You have 1 mistake to redeem") : Loc.T("You have {0} mistakes to redeem", riscatti);
+            return Loc.T("Today's puzzle is ready");
         }
 
         /// <summary>Quando deve suonare il promemoria del giorno `now + dayOffset`; null se quel giorno non serve.</summary>
@@ -37,8 +38,8 @@ namespace Catena4.Notifications
             if (_ready) return;
             var args = NotificationCenterArgs.Default;
             args.AndroidChannelId = "promemoria";
-            args.AndroidChannelName = "Promemoria";
-            args.AndroidChannelDescription = "Al massimo un promemoria al giorno";
+            args.AndroidChannelName = Loc.T("Reminder");
+            args.AndroidChannelDescription = Loc.T("At most one reminder a day");
             NotificationCenter.Initialize(args);
             _ready = true;
         }

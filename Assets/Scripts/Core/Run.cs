@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Catena4.Core
 {
-    /// <summary>La serie di Infinity in corso: livello, vite, punteggio, serie di vittorie. Serializzabile con JsonUtility.</summary>
+    /// <summary>La serie di Infinity in corso: livello, energia (Lives: nome rimasto per i salvataggi), punteggio, serie di vittorie. Serializzabile con JsonUtility.</summary>
     [Serializable]
     public class RunState
     {
@@ -16,13 +16,13 @@ namespace Catena4.Core
 
         public bool IsOver { get { return Lives <= 0; } }
 
-        /// <summary>reserveUsed = vite di riserva (guadagnate coi Riscatti) portate nella serie, al massimo 2.</summary>
+        /// <summary>reserveUsed = energia di riserva (guadagnate coi Riscatti) portate nella serie, al massimo 2.</summary>
         public static RunState Start(int reserveUsed)
         {
             return new RunState { Lives = 3 + Math.Max(0, Math.Min(2, reserveUsed)) };
         }
 
-        /// <summary>Chiude una partita: aggiorna punteggio, vite, serie e livello. Ritorna il dettaglio del punteggio.</summary>
+        /// <summary>Chiude una partita: aggiorna punteggio, energia, serie e livello. Ritorna il dettaglio del punteggio.</summary>
         public LevelScore Finish(IList<MoveClass> moves, MatchResult result, double secondsLeft)
         {
             var ls = Scoring.ForLevel(moves, result, Level, Streak, secondsLeft);

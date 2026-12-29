@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 
 namespace Catena4.Game
 {
@@ -27,6 +28,7 @@ namespace Catena4.Game
         readonly List<Image>[] _cols = new List<Image>[7];
         readonly List<GameObject> _marks = new List<GameObject>();
         readonly RectTransform _arrowUp;
+        readonly Text _upText;
         GameObject _last;
         Skin _skin;
         string _faceKey;
@@ -61,9 +63,12 @@ namespace Catena4.Game
             _arrowUp = tag.rectTransform; UiKit.FitPill(tag, 40f);
             _arrowUp.anchorMin = _arrowUp.anchorMax = new Vector2(1f, 1f);
             _arrowUp.sizeDelta = new Vector2(250f, 40f); _arrowUp.anchoredPosition = new Vector2(-130f, 26f);
-            var t = UiKit.MakeLabel(tag.transform, "Text", "Gravità verso l'alto", 24, UiKit.OnFill, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var t = _upText = UiKit.MakeLabel(tag.transform, "Text", T("Gravity upwards"), 24, UiKit.OnFill, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiKit.Place(t.rectTransform, 0.03f, 0f, 0.97f, 1f);
         }
+
+        /// <summary>La schermata di gioco resta viva quando cambia la lingua.</summary>
+        public void Relabel() { _upText.text = T("Gravity upwards"); }
 
         RectTransform Layer(string name) { var r = UiKit.NewRect(name, _clip); UiKit.Place(r, 0, 0, 1, 1); return r; }
 

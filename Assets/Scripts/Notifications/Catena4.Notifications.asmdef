@@ -2,7 +2,8 @@
   "name": "Catena4.Notifications",
   "rootNamespace": "Catena4.Notifications",
   "references": [
-    "Unity.Notifications.Unified"
+    "Unity.Notifications.Unified",
+    "Catena4.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

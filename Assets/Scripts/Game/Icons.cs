@@ -34,6 +34,12 @@ namespace Catena4.Game
         public static Sprite Heart { get { return Get("heart", () => Poly(HeartPoints())); } }
         public static Sprite UpDown { get { return Get("updown", () => Union(new[] { V(0.5f, 0.97f), V(0.8f, 0.64f), V(0.59f, 0.64f), V(0.59f, 0.36f), V(0.8f, 0.36f), V(0.5f, 0.03f), V(0.2f, 0.36f), V(0.41f, 0.36f), V(0.41f, 0.64f), V(0.2f, 0.64f) })); } }
         public static Sprite Bolt { get { return Get("bolt", () => Poly(new[] { V(0.6f, 0.97f), V(0.2f, 0.45f), V(0.46f, 0.45f), V(0.38f, 0.03f), V(0.8f, 0.57f), V(0.54f, 0.57f) })); } }
+        /// <summary>Due punte in avanti: il Turbo (il fulmine e' l'energia).</summary>
+        public static Sprite Fast { get { return Get("fast", () => Fill((x, y) =>
+            {
+                float reach = 0.42f * (1f - Mathf.Abs(y - 0.5f) / 0.36f);
+                return (x > 0.08f && x < 0.08f + reach) || (x > 0.5f && x < 0.5f + reach);
+            })); } }
         public static Sprite Person { get { return Get("person", () => Fill((x, y) =>
             {
                 float dx = x - 0.5f, hy = y - 0.71f, sx = dx / 0.37f, sy = (y - 0.08f) / 0.34f;

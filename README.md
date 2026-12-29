@@ -23,7 +23,7 @@ Aperto e compilato con Unity 6000.3.31f1: 64 test verdi nell'editor, build Andro
 - **Eventi** (dal livello 2), annunciati `EventScheduler.LeadPlies = 4` mosse prima — intese come mosse totali, 2 tue e 2 dell'avversario; se le volevi tutte tue, porta il valore a 8:
   *Gravita'* (la tavola si ribalta; se il ribaltamento crea linee a entrambi e' patta), *Intruso* (cade una pedina neutra: la colonna e' decisa e annunciata subito, cosi' il voto resta esatto), *Turbo* (orologio doppio per 6 mosse; l'ho aggiunto io, si toglie mettendo a 0 il suo peso in `EventScheduler.TryAnnounce`). Mai negli ultimi ~14 turni: il finale resta esatto.
 - Gravita' e Intruso arrivano **solo a caso**: il giocatore non li sceglie. Il motore sa ancora gestire le mosse speciali del giocatore (testate), ma l'interfaccia non le usa.
-- Esito: vittoria = livello superato; patta = si rigioca senza perdere vite; sconfitta o tempo scaduto = -1 vita. 3 vite (+2 di riserva dai Riscatti), +1 ogni 5 livelli, massimo 5.
+- Esito: vittoria = livello superato; patta = si rigioca senza perdere energia; sconfitta o tempo scaduto = -1 energia. 3 di energia (+2 di riserva dai Riscatti), +1 ogni 5 livelli, massimo 5.
 - Punti: 40 / 20 / 10 / 0 / -25 per voto di mossa (mai sotto zero in totale), base 100 x livello, 1 punto per secondo avanzato, tutto moltiplicato per la serie (1 + 0,25 x vittorie di fila, massimo 3).
 - **Catena**: ogni Migliore/Brillante allunga la catena, Buona la tiene, Imprecisione/Svista la spezzano. I punti positivi di una mossa valgono +10% per anello (massimo +100%). La Svista non e' mai moltiplicata.
 
@@ -48,6 +48,10 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 - Livelli: un giocatore simulato a profondita' 5 batte il livello 1 16 volte su 16, perde la maggior parte dei livelli 5+ (2-4 vittorie su 16). Difficolta' crescente, ma i numeri sono una prima stima: servono partite vere.
 - Velocita' (Mono su server, non un telefono): mossa dell'IA ~21 ms in media, massimo ~300 ms; problema piu' lento risolto in 153 ms. Su un Pixel 10a (build di sviluppo, `Game/Bench.cs`, 4 partite per livello): IA massimo 56 ms, voti massimo 128 ms, livelli da 1 a 15. `NodeBudget` va bene cosi'; da rimisurare su un telefono economico (soglia ~700 ms).
 
+## Lingue
+
+Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghese o giapponese. Il testo inglese nel codice e' la chiave (`T("Play")`), le traduzioni sono in `Core/LocTable.cs`, un test controlla che non ne manchi nessuna. Le traduzioni vanno rilette da madrelingua prima di pubblicare, soprattutto il giapponese.
+
 ## Da sapere
 
 - Il prototipo web in `reference/web-prototype` ha ancora Infinity "a partenze avviate": per Infinity fa fede questo README e il prompt.
@@ -59,7 +63,7 @@ Gli effetti sul ritorno non sono garantiti: vanno misurati con le analytics, non
 
 1. Unity Hub: installa Unity 6.3 LTS con il modulo Android, poi Add > questa cartella (`Packages` e `ProjectSettings` ci sono gia').
 2. Menu **DropLooP > Prepara il progetto** (crea la scena e imposta Portrait), poi Play.
-3. Test: Window > General > Test Runner > EditMode > Run All (65 verdi: 63 del Core, 2 dei promemoria).
+3. Test: Window > General > Test Runner > EditMode > Run All (68 verdi: 66 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
 ## Firebase (dopo)

@@ -83,8 +83,8 @@ namespace Catena4.Tests
             var t = Daily.ShareText(349, new List<MoveClass> { MoveClass.Migliore, MoveClass.Brillante, MoveClass.Buona }, true, 2, 5);
             Assert.IsTrue(t.Contains("#350"));
             Assert.IsTrue(t.Contains("\U0001F7E9\U0001F7E6\U0001F7E8"));
-            Assert.IsTrue(t.Contains("5 giorni"));
-            Assert.IsFalse(t.Contains("colonna"));
+            Assert.IsTrue(t.Contains("5 days"));
+            Assert.IsFalse(t.Contains("column"));
         }
     }
 
@@ -147,8 +147,8 @@ namespace Catena4.Tests
         [Test]
         public void RanksAreOrdered()
         {
-            Assert.AreEqual("Novizio", PuzzleRating.Rank(600)); Assert.AreEqual("Apprendista", PuzzleRating.Rank(800));
-            Assert.AreEqual("Oracolo", PuzzleRating.Rank(2000));
+            Assert.AreEqual("Novice", PuzzleRating.Rank(600)); Assert.AreEqual("Apprentice", PuzzleRating.Rank(800));
+            Assert.AreEqual("Oracle", PuzzleRating.Rank(2000));
         }
 
         [Test]

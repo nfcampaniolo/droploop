@@ -59,9 +59,9 @@ namespace Catena4.Core
         public static string ShareText(int day, IList<MoveClass> moves, bool solved, int stars, int streak)
         {
             var sb = new StringBuilder();
-            sb.Append("DropLooP · Problema #").Append(day + 1).Append(solved ? "  " + new string('★', stars) + new string('☆', 3 - stars) : "  ✖").Append('\n');
+            sb.Append("DropLooP · ").Append(Loc.T("Puzzle #{0}", day + 1)).Append(solved ? "  " + new string('★', stars) + new string('☆', 3 - stars) : "  ✖").Append('\n');
             foreach (var m in moves) sb.Append(Square(m));
-            if (streak > 1) sb.Append("\n\U0001F525 ").Append(streak).Append(" giorni di fila");
+            if (streak > 1) sb.Append("\n\U0001F525 ").Append(Loc.T("{0} days in a row", streak));
             return sb.ToString();
         }
     }
@@ -122,13 +122,13 @@ namespace Catena4.Core
 
         public static string Rank(int rating)
         {
-            if (rating < 700) return "Novizio";
-            if (rating < 900) return "Apprendista";
-            if (rating < 1100) return "Giocatore";
-            if (rating < 1300) return "Stratega";
-            if (rating < 1500) return "Maestro";
-            if (rating < 1700) return "Gran maestro";
-            return "Oracolo";
+            if (rating < 700) return Loc.T("Novice");
+            if (rating < 900) return Loc.T("Apprentice");
+            if (rating < 1100) return Loc.T("Player");
+            if (rating < 1300) return Loc.T("Strategist");
+            if (rating < 1500) return Loc.T("Master");
+            if (rating < 1700) return Loc.T("Grandmaster");
+            return Loc.T("Oracle");
         }
 
         /// <summary>Prossimo problema da proporre: tra quelli non ancora risolti, il piu' vicino al livello del giocatore (a parita' il primo).</summary>
@@ -191,12 +191,12 @@ namespace Catena4.Core
         {
             switch (k)
             {
-                case MissionKind.WinClean: return "Vinci una partita senza Imprecisioni o Sviste";
-                case MissionKind.WinWithGravity: return "Vinci una partita con la Gravita'";
-                case MissionKind.SolveRiscatti: return "Riscatta 3 errori";
-                case MissionKind.SolvePuzzles: return "Risolvi 3 problemi";
-                case MissionKind.Chain: return "Fai una catena di 5 mosse migliori";
-                default: return "Supera 3 livelli di dropLoop";
+                case MissionKind.WinClean: return Loc.T("Win a game with no Inaccuracies or Blunders");
+                case MissionKind.WinWithGravity: return Loc.T("Win a game with Gravity");
+                case MissionKind.SolveRiscatti: return Loc.T("Redeem 3 mistakes");
+                case MissionKind.SolvePuzzles: return Loc.T("Solve 3 puzzles");
+                case MissionKind.Chain: return Loc.T("Make a chain of 5 best moves");
+                default: return Loc.T("Clear 3 dropLoop levels");
             }
         }
 
@@ -247,16 +247,16 @@ namespace Catena4.Core
     {
         public static readonly CosmeticItem[] All =
         {
-            new CosmeticItem("disc_classic", "Classiche", "disc", 0),
-            new CosmeticItem("disc_neon", "Lacca", "disc", 40),
-            new CosmeticItem("disc_glass", "Vetro", "disc", 80),
-            new CosmeticItem("disc_gold", "Oro", "disc", 160),
-            new CosmeticItem("board_midnight", "Carta", "board", 0),
-            new CosmeticItem("board_wood", "Legno", "board", 60),
-            new CosmeticItem("board_circuit", "Onde", "board", 120),
-            new CosmeticItem("fx_classic", "Caduta classica", "fx", 0),
-            new CosmeticItem("fx_spark", "Petali", "fx", 50),
-            new CosmeticItem("fx_comet", "Inchiostro", "fx", 100),
+            new CosmeticItem("disc_classic", "Classic", "disc", 0),
+            new CosmeticItem("disc_neon", "Lacquer", "disc", 40),
+            new CosmeticItem("disc_glass", "Glass", "disc", 80),
+            new CosmeticItem("disc_gold", "Gold", "disc", 160),
+            new CosmeticItem("board_midnight", "Paper", "board", 0),
+            new CosmeticItem("board_wood", "Wood", "board", 60),
+            new CosmeticItem("board_circuit", "Waves", "board", 120),
+            new CosmeticItem("fx_classic", "Classic drop", "fx", 0),
+            new CosmeticItem("fx_spark", "Petals", "fx", 50),
+            new CosmeticItem("fx_comet", "Ink", "fx", 100),
         };
         public static CosmeticItem Find(string id) { foreach (var c in All) if (c.Id == id) return c; return null; }
     }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 
 namespace Catena4.Game
 {
@@ -91,9 +92,9 @@ namespace Catena4.Game
             var waves = UiKit.At(UiKit.MakePanel(card.transform, "Waves", UiKit.Alpha(white, 0.07f)), 12f, 12f, W - 24f, h - 24f);
             waves.sprite = Icons.Waves; waves.type = Image.Type.Tiled;
             Label(card.transform, "dropLoop", 80, white, 56f, 40f, 700f, 104f, TextAnchor.MiddleLeft, true);
-            Label(card.transform, run != null ? "Livello " + run.Level : _app.Save.Best > 0 ? "Record " + App.Num(_app.Save.Best) : "Fin dove arrivi?", 42, soft, 56f, 144f, 700f, 60f);
+            Label(card.transform, run != null ? T("Level {0}", run.Level) : _app.Save.Best > 0 ? T("Record {0}", App.Num(_app.Save.Best)) : T("How far can you go?"), 42, soft, 56f, 144f, 700f, 60f);
             Text t;
-            var play = UiKit.MakeButton(card.transform, "Infinity", run != null ? "Continua" : "Gioca", white, UiKit.Me, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityPlayAsync); }, out t);
+            var play = UiKit.MakeButton(card.transform, "Infinity", run != null ? T("Continue") : T("Play"), white, UiKit.Me, () => { _app.Sfx.Tap(); _app.Run(_app.Flows.InfinityPlayAsync); }, out t);
             t.resizeTextMaxSize = t.fontSize = 52;
             UiKit.At(play, 44f, h - 194f, W - 88f, 150f);
             if (run != null)
@@ -104,13 +105,13 @@ namespace Catena4.Game
             }
 
             y += h + gap;
-            Tile(c, "Puzzles", "Problemi", Icons.Target, null, 0, y, () => _app.PuzzleList(0));
-            Tile(c, "Riscatti", "Riscatto", Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 1, y, _app.Riscatti);
+            Tile(c, "Puzzles", T("Puzzles"), Icons.Target, null, 0, y, () => _app.PuzzleList(0));
+            Tile(c, "Riscatti", T("Redemption"), Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 1, y, _app.Riscatti);
             bool done = Prog.DailyDone(today);
-            Tile(c, "Daily", "Oggi", done ? Icons.Check : Icons.Calendar, done ? null : "", 2, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
+            Tile(c, "Daily", T("Today"), done ? Icons.Check : Icons.Calendar, done ? null : "", 2, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
 
             var how = UiKit.At(UiKit.MakePanel(c, "HowTo", UiKit.Bg), 290f, height - foot, 500f, 96f);
-            Label(how.transform, "Come si gioca", 36, UiKit.Muted, 0f, 0f, 500f, 96f, TextAnchor.MiddleCenter);
+            Label(how.transform, T("How to play"), 36, UiKit.Muted, 0f, 0f, 500f, 96f, TextAnchor.MiddleCenter);
             UiKit.Tappable(how, () => { _app.Sfx.Tap(); _app.Tutorial(); });
         }
 
@@ -148,10 +149,10 @@ namespace Catena4.Game
             var d = _app.Save.Data;
             while (true)
             {
-                var s = _app.NewSheet().Title("Oggi", UiKit.Fg).Stars(Prog.DailyStars)
-                    .Row("Giorni di fila", Prog.Streak.AliveCount(_app.Today).ToString(), UiKit.Fg);
-                if (d.dailyShareDay == _app.Today) s.Button("share", "Condividi", true);
-                if (await s.Button("close", "Chiudi", false).ShowAsync(ct) != "share") return;
+                var s = _app.NewSheet().Title(T("Today"), UiKit.Fg).Stars(Prog.DailyStars)
+                    .Row(T("Days in a row"), Prog.Streak.AliveCount(_app.Today).ToString(), UiKit.Fg);
+                if (d.dailyShareDay == _app.Today) s.Button("share", T("Share"), true);
+                if (await s.Button("close", T("Close"), false).ShowAsync(ct) != "share") return;
                 _app.Share(d.dailyShare);
             }
         }
@@ -161,9 +162,9 @@ namespace Catena4.Game
         public void Profile(RectTransform page)
         {
             var c = Column(page, 1500f);
-            Header(c, "Profilo");
+            Header(c, T("Profile"));
             Label(c, PuzzleRating.Rank(Prog.Rating), 72, UiKit.Fg, X, 180f, W, 100f, TextAnchor.MiddleLeft, true);
-            string[] names = { "Rating", "Record", "Giorni di fila", "Gemme" };
+            string[] names = { T("Rating"), T("Record"), T("Days in a row"), T("Gems") };
             string[] values = { Prog.Rating.ToString(), App.Num(_app.Save.Best), Prog.Streak.AliveCount(_app.Today).ToString(), App.Num(Prog.Gems) };
             for (int i = 0; i < 4; i++)
             {
@@ -174,8 +175,8 @@ namespace Catena4.Game
             Rule(c, 710f);
             int done = 0, ready = 0;
             for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
-            MenuRow(c, "Missions", "Missioni", ready > 0 ? "Da ritirare" : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
-            MenuRow(c, "Shop", "Negozio", "", UiKit.Muted, 712f + RowH, _app.Shop);
+            MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
+            MenuRow(c, "Shop", T("Shop"), "", UiKit.Muted, 712f + RowH, _app.Shop);
         }
 
         // ================================================================ Impostazioni
@@ -183,22 +184,37 @@ namespace Catena4.Game
         public void Settings(RectTransform page)
         {
             var c = Column(page, 1500f); var d = _app.Save.Data;
-            Header(c, "Impostazioni");
+            Header(c, T("Settings"));
             float y = 150f;
-            Switch(c, "Sound", "Suoni", !d.soundOff, ref y, () => d.soundOff = !d.soundOff);
-            Switch(c, "Haptics", "Vibrazione", !d.hapticsOff, ref y, () => d.hapticsOff = !d.hapticsOff);
-            Switch(c, "Reminders", "Promemoria", d.reminders, ref y, () =>
+            Switch(c, "Sound", T("Sound"), !d.soundOff, ref y, () => d.soundOff = !d.soundOff);
+            Switch(c, "Haptics", T("Vibration"), !d.hapticsOff, ref y, () => d.hapticsOff = !d.hapticsOff);
+            Switch(c, "Reminders", T("Reminder"), d.reminders, ref y, () =>
             {
                 d.reminders = !d.reminders; d.remindersAsked = true;
                 if (d.reminders) Notifications.Reminders.RequestPermission();
             });
             if (d.reminders)
             {
-                MenuRow(c, "Hour", "Ora", d.reminderHour + ":00", UiKit.Me, y, () => { d.reminderHour = d.reminderHour >= 22 ? 8 : d.reminderHour + 1; _app.Commit(); _app.Settings(); });
+                MenuRow(c, "Hour", T("Reminder time"), d.reminderHour + ":00", UiKit.Me, y, () => { d.reminderHour = d.reminderHour >= 22 ? 8 : d.reminderHour + 1; _app.Commit(); _app.Settings(); });
                 y += RowH;
             }
-            MenuRow(c, "Tutorial", "Come si gioca", "", UiKit.Muted, y, _app.Tutorial); y += RowH;
-            MenuRow(c, "Rules", "Regole", "", UiKit.Muted, y, _app.Rules);
+            MenuRow(c, "Language", T("Language"), LangName, UiKit.Muted, y, _app.Languages); y += RowH;
+            MenuRow(c, "Tutorial", T("How to play"), "", UiKit.Muted, y, _app.Tutorial); y += RowH;
+            MenuRow(c, "Rules", T("Rules"), "", UiKit.Muted, y, _app.Rules);
+        }
+
+        /// <summary>Ogni lingua scritta nella propria lingua: si riconosce anche se quella attiva non si capisce.</summary>
+        public void Languages(RectTransform page)
+        {
+            var c = Column(page, 1500f);
+            Header(c, T("Language"), _app.Settings);
+            for (int i = 0; i < Codes.Length; i++)
+            {
+                string code = Codes[i]; bool on = Lang == code;
+                var row = MenuRow(c, "Lang_" + code, Names[i], "", UiKit.Muted, 150f + i * RowH, () => { _app.Save.Data.lang = Lang = code; _app.Commit(); _app.Languages(); });
+                var mark = row.Find("Chevron").GetComponent<Image>();
+                if (on) { mark.sprite = Icons.Check; mark.color = UiKit.Me; } else UnityEngine.Object.Destroy(mark.gameObject);
+            }
         }
 
         void Switch(Transform c, string name, string title, bool on, ref float y, Action flip)
@@ -217,7 +233,7 @@ namespace Catena4.Game
         {
             const float y = 170f;
             var c = Column(page, 1200f);
-            Header(c, "Missioni", _app.Profile);
+            Header(c, T("Missions"), _app.Profile);
             Gems(c);
             var m = Prog.Missions;
             int ready = 0;
@@ -227,18 +243,18 @@ namespace Catena4.Game
                 bool done = m.IsDone(i); float ry = y + i * 150f;
                 if (done && !m.Claimed[i]) ready++;
                 var color = m.Claimed[i] ? UiKit.Muted : done ? UiKit.Best : UiKit.Fg;
-                Label(c, MissionBoard.Text(kind).Replace("Gravita'", "Gravità"), 34, color, X, ry, 820f, 60f);
+                Label(c, MissionBoard.Text(kind), 34, color, X, ry, 820f, 60f);
                 if (m.Claimed[i]) UiKit.At(UiKit.MakeIcon(c, Icons.Check, UiKit.Best), X + W - 40f, ry + 10f, 40f, 40f);
                 else Label(c, m.Progress[i] + " / " + target, 34, color, X + W - 140f, ry, 140f, 60f, TextAnchor.MiddleRight);
                 Bar(c, X, ry + 78f, W, m.Progress[i] / (float)target, m.Claimed[i] ? UiKit.Muted : UiKit.Best);
             }
             if (ready > 0)
-                Btn(c, "Claim", "Ritira " + ready * Rewards.MissionGems + " gemme", true, X, y + 470f, W, 116f, () =>
+                Btn(c, "Claim", T("Collect {0} gems", ready * Rewards.MissionGems), true, X, y + 470f, W, 116f, () =>
                 {
                     int gems = Prog.ClaimMissions();
                     _app.Log("mission_claimed", "gems", gems);
                     _app.Commit(); _app.MissionsPage();
-                    _app.Sfx.Coin(); _app.Toast("+" + gems + " gemme");
+                    _app.Sfx.Coin(); _app.Toast(T("+{0} gems", gems));
                 });
         }
 
@@ -257,7 +273,7 @@ namespace Catena4.Game
             if (tier < 1) tier = next >= 0 ? puzzles[next].t : 1;
             const float height = 1880f;
             var c = Column(UiKit.MakeScroll(page, height), height);
-            Header(c, "Problemi");
+            Header(c, T("Puzzles"));
             Label(c, PuzzleRating.Rank(Prog.Rating) + "  " + Prog.Rating, 36, UiKit.Fg, 600f, 24f, 430f, 88f, TextAnchor.MiddleRight, true);
             
 
@@ -265,7 +281,7 @@ namespace Catena4.Game
             for (int i = 0; i < puzzles.Length; i++) { count[puzzles[i].t]++; if (stars[i] > 0) { done[puzzles[i].t]++; all++; } }
             Bar(c, X, 190f, W, all / (float)puzzles.Length, UiKit.Me);
             if (next >= 0)
-                Btn(c, "Next", "Prossimo problema", true, X, 230f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
+                Btn(c, "Next", T("Next puzzle"), true, X, 230f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
 
             for (int t = 1; t <= 10; t++)
             {
@@ -294,9 +310,9 @@ namespace Catena4.Game
         public void Riscatti(RectTransform page)
         {
             var c = Column(page, 1000f); var d = _app.Save.Data;
-            Header(c, "Riscatto");
-            Label(c, "I tuoi errori. Trova la mossa giusta in 20 secondi.", 34, UiKit.Muted, X, 150f, W, 60f);
-            string[] names = { "Da fare", "Riscattati", "Vite di riserva" };
+            Header(c, T("Redemption"));
+            Label(c, T("Your mistakes. Find the right move in 20 seconds."), 34, UiKit.Muted, X, 150f, W, 60f);
+            string[] names = { T("To do"), T("Redeemed"), T("Spare energy") };
             string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString(), d.reserve + " / " + Backend.SaveStore.MaxReserve };
             for (int i = 0; i < 3; i++)
             {
@@ -304,8 +320,8 @@ namespace Catena4.Game
                 Label(s.transform, names[i], 30, UiKit.Muted, 0f, 84f, 316f, 44f);
                 Label(s.transform, values[i], 64, UiKit.Fg, 0f, 0f, 316f, 84f);
             }
-            if (d.riscatti.Count > 0) Btn(c, "Start", "Inizia", true, X, 450f, W, 124f, () => _app.Run(_app.Flows.RiscattiAsync));
-            else Label(c, "Niente da riscattare, per ora.", 38, UiKit.Fg, X, 450f, W, 70f);
+            if (d.riscatti.Count > 0) Btn(c, "Start", T("Start"), true, X, 450f, W, 124f, () => _app.Run(_app.Flows.RiscattiAsync));
+            else Label(c, T("Nothing to redeem for now."), 38, UiKit.Fg, X, 450f, W, 70f);
         }
 
         // ================================================================ Negozio
@@ -314,9 +330,9 @@ namespace Catena4.Game
         {
             const float height = 1880f;
             var c = Column(UiKit.MakeScroll(page, height), height);
-            Header(c, "Negozio", _app.Profile);
+            Header(c, T("Shop"), _app.Profile);
             Gems(c);
-            string[] kinds = { "disc", "board", "fx" }; string[] titles = { "Pedine", "Tavola", "Caduta" };
+            string[] kinds = { "disc", "board", "fx" }; string[] titles = { T("Discs"), T("Board"), T("Drop") };
             float y = 196f;
             for (int k = 0; k < 3; k++)
             {
@@ -345,18 +361,18 @@ namespace Catena4.Game
                     var d = UiKit.At(UiKit.MakeIcon(row.transform, i == 0 ? look.MeDisc : look.OppDisc, ready ? (i == 0 ? look.Me : look.Opp) : UiKit.Line), 24f + i * 62f, 24f, 68f, 68f);
                     if (item.Kind == "fx") { d.sprite = look.Petals ? Icons.Petal : Icons.Ring; }
                 }
-            Label(row.transform, item.Name, 38, ready ? UiKit.Fg : UiKit.Muted, 180f, 0f, 420f, 116f, TextAnchor.MiddleLeft, true);
-            if (on) Label(row.transform, "In uso", 34, UiKit.Me, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight, true);
-            else if (owned) Btn(row.transform, "Equip", "Usa", false, 700f, 18f, 250f, 80f, () => { Prog.Equip(item.Id); _app.Commit(); _app.Shop(); });
-            else if (!ready) Label(row.transform, "In arrivo", 32, UiKit.Muted, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight);
+            Label(row.transform, T(item.Name), 38, ready ? UiKit.Fg : UiKit.Muted, 180f, 0f, 420f, 116f, TextAnchor.MiddleLeft, true);
+            if (on) Label(row.transform, T("In use"), 34, UiKit.Me, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight, true);
+            else if (owned) Btn(row.transform, "Equip", T("Use"), false, 700f, 18f, 250f, 80f, () => { Prog.Equip(item.Id); _app.Commit(); _app.Shop(); });
+            else if (!ready) Label(row.transform, T("Coming soon"), 32, UiKit.Muted, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight);
             else
             {
-                var b = Btn(row.transform, "Buy", item.Cost + " gemme", true, 700f, 18f, 250f, 80f, () =>
+                var b = Btn(row.transform, "Buy", T("{0} gems", item.Cost), true, 700f, 18f, 250f, 80f, () =>
                 {
                     if (!Prog.Buy(item.Id)) return;
                     Prog.Equip(item.Id); _app.Commit();
                     _app.Log("cosmetic_bought", "id", item.Id);
-                    _app.Shop(); _app.Sfx.Coin(); _app.Toast(item.Name + ": tuo, e già in uso");
+                    _app.Shop(); _app.Sfx.Coin(); _app.Toast(T("{0}: yours, and already in use", T(item.Name)));
                 });
                 b.interactable = Prog.Gems >= item.Cost;
             }
@@ -368,17 +384,17 @@ namespace Catena4.Game
         {
             var scroll = UiKit.MakeScroll(page, 100f);
             var c = Column(scroll, 100f);
-            Header(c, "Regole", _app.Settings);
+            Header(c, T("Rules"), _app.Settings);
             float y = 140f;
             Action<string> head = t => { Label(c, t, 42, UiKit.Fg, X, y, W, 60f, TextAnchor.MiddleLeft, true); y += 68f; };
             Action<string> text = t =>
             {
-                float h = UiKit.EstimateLines(t, 33, W) * 42f;
-                Label(c, t, 33, UiKit.Muted, X, y, W, h, TextAnchor.UpperLeft); y += h + 20f;
+                float h = UiKit.EstimateLines(t, 33, W) * 33f * UiKit.LineHeight;
+                UiKit.Paragraph(Label(c, t, 33, UiKit.Muted, X, y, W, h, TextAnchor.UpperLeft)); y += h + 20f;
             };
-            text("Quattro in fila vincono. Il tuo tempo scorre solo nel tuo turno.");
-            head("Il voto alle mosse");
-            string[] notes = { "l'unica mossa che tiene il risultato, e non è ovvia", "la mossa ottima", "stesso risultato, ma meno precisa", "il risultato peggiora di un gradino", "butti via la partita" };
+            text(T("Four in a row wins. Your clock runs only on your turn."));
+            head(T("Move grades"));
+            string[] notes = { T("the only move that holds, and not an obvious one"), T("the strongest move"), T("same result, less precise"), T("the result slips one step"), T("throws the game away") };
             for (int i = 0; i < 5; i++)
             {
                 var cls = (MoveClass)i;
@@ -388,17 +404,17 @@ namespace Catena4.Game
                 y += 64f;
             }
             y += 8f;
-            text("Timbro vuoto: voto stimato.");
-            head("Catena");
-            text("Mosse Migliori e Brillanti di fila: +10% di punti ciascuna, fino al doppio. Un errore la spezza.");
+            text(T("Hollow stamp: estimated grade."));
+            head(T("Chain"));
+            text(T("Best and Brilliant moves in a row: +10% points each, up to double. A mistake breaks it."));
             head("dropLoop");
-            text("Vinci e sali di livello. Perdi, o finisci il tempo, e va via una vita. Ogni 5 livelli ne guadagni una.");
-            head("Eventi, dal livello 2");
-            text("Arrivano a caso, annunciati 4 mosse prima.\nGravità: la tavola si ribalta.\nIntruso: cade una pedina neutra.\nTurbo: tempo doppio per 6 mosse.");
-            head("Riscatto");
-            text("I tuoi errori tornano come problemi. Ogni 3 risolti una vita di riserva, ogni 4 uno scudo.");
-            head("Oggi");
-            text("Un problema al giorno, uguale per tutti. Uno scudo salva la serie se salti un giorno.");
+            text(T("Win to level up. Lose, or run out of time, and you spend 1 energy. Every 5 levels you gain 1."));
+            head(T("Events, from level 2"));
+            text(T("They come at random, announced 4 moves ahead.\nGravity: the board flips.\nIntruder: a neutral disc drops in.\nTurbo: the clock runs twice as fast for 6 moves."));
+            head(T("Redemption"));
+            text(T("Your mistakes come back as puzzles. Every 3 solved earns 1 spare energy, every 4 a shield."));
+            head(T("Today"));
+            text(T("One puzzle a day, the same for everyone. A shield saves your streak if you miss a day."));
             var size = new Vector2(0f, y + 40f);
             scroll.sizeDelta = size; c.sizeDelta = new Vector2(1080f, size.y);
         }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 
 namespace Catena4.Game
 {
@@ -32,7 +33,7 @@ namespace Catena4.Game
             bar.sizeDelta = new Vector2(1080f, 140f); bar.anchoredPosition = Vector2.zero;
             for (int i = 0; i < Steps; i++) _dots[i] = UiKit.At(UiKit.MakeIcon(bar, UiKit.Circle, UiKit.Line), 50f + i * 40f, 58f, 22f, 22f);
             var skip = UiKit.At(UiKit.MakePanel(bar, "Skip", UiKit.Bg), 790f, 22f, 240f, 96f);
-            UiKit.At(UiKit.MakeLabel(skip.transform, "Text", "Salta", 36, UiKit.Muted, TextAnchor.MiddleRight), 0f, 0f, 240f, 96f);
+            UiKit.At(UiKit.MakeLabel(skip.transform, "Text", T("Skip"), 36, UiKit.Muted, TextAnchor.MiddleRight), 0f, 0f, 240f, 96f);
             UiKit.Tappable(skip, () => { app.Sfx.Tap(); app.EndTutorial(); });
 
             var box = UiKit.NewRect("Content", page);
@@ -56,36 +57,36 @@ namespace Catena4.Game
 
         public async Task PlayAsync(CancellationToken ct)
         {
-            Show(0, "Quattro in fila", "Tocca la colonna verde.", null);
+            Show(0, T("Four in a row"), T("Tap the green column."), null);
             await DropStepAsync(Position("2", "12", "12", "1", "", "", ""), 4, ct);
-            _title.text = "Hai vinto"; _note.text = "In orizzontale, verticale o diagonale.";
-            await NextAsync("Avanti", ct);
+            _title.text = T("You win"); _note.text = T("Across, down or diagonal.");
+            await NextAsync(T("Next"), ct);
 
-            Show(1, "Blocca", "L'avversario sta per farne quattro.", null);
+            Show(1, T("Block"), T("Your opponent is about to make four."), null);
             await DropStepAsync(Position("", "1", "1", "222", "1", "", ""), 3, ct);
-            _title.text = "Bloccato"; _note.text = "";
-            await NextAsync("Avanti", ct);
+            _title.text = T("Blocked"); _note.text = "";
+            await NextAsync(T("Next"), ct);
 
-            Show(2, "Ogni mossa ha un voto", "Dal migliore al peggiore.", null);
+            Show(2, T("Every move gets a grade"), T("From best to worst."), null);
             _board.Root.gameObject.SetActive(false); _votes.gameObject.SetActive(true);
             for (int i = 0; i < _votes.childCount; i += 2) Anim.Stamp(_votes.GetChild(i), 0.25f + i * 0.05f);
-            await NextAsync("Avanti", ct);
+            await NextAsync(T("Next"), ct);
 
             var n = Position("", "", "1", "12", "21", "2", "");
-            Show(3, "Intruso", "A volte cade una pedina di nessuno.", n);
+            Show(3, T("Intruder"), T("Sometimes a neutral disc drops in."), n);
             await Anim.Wait(0.7f, ct);
             _app.Sfx.Event(); await _board.DropAsync(3, n.Drop(3, Piece.Neu), Piece.Neu, null, ct);
-            await NextAsync("Avanti", ct);
+            await NextAsync(T("Next"), ct);
 
             var s = Position("", "21", "121", "1", "221", "", "");
-            Show(4, "Gravità", "A volte la tavola si ribalta.", s);
-            await NextAsync("Ribalta", ct);
+            Show(4, T("Gravity"), T("Sometimes the board flips."), s);
+            await NextAsync(T("Flip"), ct);
             s.Flip(); _app.Sfx.Flip();
             await _board.FlipAsync(ct);
             var line = s.AllLineCells(Piece.Hum);
             _app.Sfx.Win(); await _board.HighlightAsync(line, ct);
-            _title.text = "Quattro in fila"; _note.text = "Ora tocca a te.";
-            await NextAsync("Gioca", ct);
+            _title.text = T("Four in a row"); _note.text = T("Now it's your turn.");
+            await NextAsync(T("Play"), ct);
             _app.TutorialSeen();
             _app.Run(_app.Flows.InfinityPlayAsync);
         }

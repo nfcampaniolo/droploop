@@ -66,9 +66,20 @@ namespace Catena4.EditorTools
         static IEnumerator Until(Func<bool> f, float max) { double t = EditorApplication.timeSinceStartup + max; while (!f() && EditorApplication.timeSinceStartup < t) yield return null; if (!f()) { _bad++; Note("attesa scaduta"); } }
         static void Tap(string name) { var b = Find(name); if (b == null) { _bad++; Note("manca " + name); } else b.onClick.Invoke(); }
 
+        /// <summary>Segnala i testi tagliati o rimpiccioliti troppo per entrare nel loro spazio.</summary>
+        static void CheckTexts(string shot)
+        {
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+            {
+                if (!t.isActiveAndEnabled || t.text == "") continue;
+                var g = t.cachedTextGenerator; float used = !t.resizeTextForBestFit ? 1f : g.fontSizeUsedForBestFit / (t.resizeTextMaxSize * t.pixelsPerUnit);
+                if (g.characterCountVisible < t.text.TrimEnd().Length || used < 0.8f) Note("stretto " + shot + " " + used.ToString("0.00") + ": " + t.text.Replace("\n", " / "));
+            }
+        }
+
         static void Shot(string name)
         {
-            Canvas.ForceUpdateCanvases(); _cam.Render();
+            Canvas.ForceUpdateCanvases(); _cam.Render(); CheckTexts(name);
             var old = RenderTexture.active; RenderTexture.active = _rt;
             var t = new Texture2D(_rt.width, _rt.height, TextureFormat.RGB24, false);
             t.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0); t.Apply(); RenderTexture.active = old;
@@ -113,6 +124,35 @@ namespace Catena4.EditorTools
             yield return Until(() => Find("next") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
             Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
             Tap("Infinity"); yield return Until(() => Find("Column3") != null || Find("Column0") != null, 20f); yield return Wait(0.3f); Shot("11_continua");
+
+            // le altre lingue
+            foreach (string code in new[] { "it", "es", "pt", "ja" })
+            {
+                app.Languages(); yield return Wait(0.1f); Tap("Lang_" + code); yield return Wait(0.1f);
+                app.Home(); yield return Wait(0.8f); Shot("20_" + code + "_1");
+                app.Settings(); yield return Wait(0.35f); Shot("20_" + code + "_2");
+                app.Rules(); yield return Wait(0.35f); Shot("20_" + code + "_3");
+                app.Shop(); yield return Wait(0.35f); Shot("20_" + code + "_4");
+                app.MissionsPage(); yield return Wait(0.35f); Shot("21_" + code + "_1");
+                app.Riscatti(); yield return Wait(0.35f); Shot("21_" + code + "_2");
+                app.Profile(); yield return Wait(0.35f); Shot("21_" + code + "_3");
+                app.Tutorial(); yield return Wait(0.35f); Shot("21_" + code + "_4");
+            }
+            // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
+            app.Home(); bool banner = false, flipped = false;
+            app.Save.SaveRun(new Catena4.Core.RunState { Level = 7, Lives = 5 }); app.Home(); yield return Wait(0.2f); Tap("Infinity");
+            var rnd = new System.Random(3); double end = EditorApplication.timeSinceStartup + 45;
+            while (EditorApplication.timeSinceStartup < end && !(banner && flipped))
+            {
+                if (Find("next") != null) { Tap("next"); yield return Wait(0.3f); if (Find("go") != null) Tap("go"); }
+                if (Find("end") != null) break;
+                if (!banner && GameObject.Find("Banner") != null) { banner = true; yield return Wait(0.4f); Shot("30_evento"); }
+                if (!flipped && GameObject.Find("GravityUp") != null) { flipped = true; yield return Wait(1.2f); Shot("31_gravita"); }
+                var cols = Enumerable.Range(0, 7).Where(c => Find("Column" + c) != null).ToList();
+                if (cols.Count > 0) Tap("Column" + cols[rnd.Next(cols.Count)]);
+                yield return Wait(0.15f);
+            }
+            Note("evento visto: " + banner + ", tavola ribaltata: " + flipped);
         }
     }
 }

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Catena4.Core;
+using static Catena4.Core.Loc;
 
 namespace Catena4.Game
 {
@@ -42,8 +43,8 @@ namespace Catena4.Game
         public Sheet Text(string text) { return Text(text, UiKit.Muted, 34); }
         public Sheet Text(string text, Color color, int size)
         {
-            float h = UiKit.EstimateLines(text, size, Inner) * size * 1.25f;
-            UiKit.At(UiKit.MakeLabel(_content, "Text", text, size, color, TextAnchor.UpperLeft), Pad, _y, Inner, h);
+            float h = UiKit.EstimateLines(text, size, Inner) * size * UiKit.LineHeight;
+            UiKit.At(UiKit.Paragraph(UiKit.MakeLabel(_content, "Text", text, size, color, TextAnchor.UpperLeft)), Pad, _y, Inner, h);
             _y += h + 16f; return this;
         }
 
@@ -98,11 +99,11 @@ namespace Catena4.Game
         public Sheet Peek()
         {
             Text t;
-            var back = UiKit.MakeAction(_root, "PeekBack", "Torna al risultato", true, () => SetPeek(false), out t);
+            var back = UiKit.MakeAction(_root, "PeekBack", T("Back to result"), true, () => SetPeek(false), out t);
             var rt = (RectTransform)back.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f); rt.sizeDelta = new Vector2(W, 110f); rt.anchoredPosition = new Vector2(0f, 90f);
             _peekBar = back.gameObject; _peekBar.SetActive(false);
-            var b = UiKit.MakeAction(_content, "Peek", "Tavola", false, () => SetPeek(true), out t);
+            var b = UiKit.MakeAction(_content, "Peek", T("Board"), false, () => SetPeek(true), out t);
             _y += 8f; UiKit.At(b, Pad, _y, Inner, 100f); _y += 108f;
             return this;
         }
@@ -151,7 +152,8 @@ namespace Catena4.Game
     /// <summary>Nome, colore e aspetto dei voti.</summary>
     public static class RatingUi
     {
-        public static string Name(MoveClass c) { return c.ToString(); }
+        static readonly string[] Names = { "Brilliant", "Best", "Good", "Inaccuracy", "Blunder" };
+        public static string Name(MoveClass c) { return T(Names[(int)c]); }
 
         public static Color ColorOf(MoveClass c)
         {

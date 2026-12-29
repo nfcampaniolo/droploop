@@ -19,7 +19,7 @@ namespace Catena4.Backend
     {
         public int best;            // record di Infinity
         public int bestLevels;
-        public int reserve;         // vite di riserva (max 3)
+        public int reserve;         // energia di riserva (max 3)
         public int risDone;         // Riscatti risolti in totale
         public int[] puzzleStars = new int[1000];
         public List<RiscattoEntry> riscatti = new List<RiscattoEntry>();
@@ -31,6 +31,7 @@ namespace Catena4.Backend
         public int runRecordScore;
         public int dailyShareDay = -1;   // giorno a cui si riferisce dailyShare
         public string dailyShare;   // testo da condividere del problema del giorno
+        public string lang = "en";  // codice di Loc
         public bool tutorialSeen;   // «Come si gioca» gia' mostrato
         public bool soundOff, hapticsOff;
         public bool reminders;      // promemoria attivi

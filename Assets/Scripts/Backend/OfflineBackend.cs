@@ -10,7 +10,7 @@ namespace Catena4.Backend
         public OfflineBackend(SaveStore save) { _save = save; }
 
         public string UserId { get { return "offline"; } }
-        public string DisplayName { get { return "Tu"; } }
+        public string DisplayName { get { return Catena4.Core.Loc.T("You"); } }
 
         public Task InitAsync() { return Task.CompletedTask; }
         public Task<string> FetchRulesJsonAsync() { return Task.FromResult<string>(null); }

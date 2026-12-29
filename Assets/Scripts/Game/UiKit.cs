@@ -40,7 +40,7 @@ namespace Catena4.Game
         /// <summary>Cerchio pieno.</summary>
         public static Sprite Circle { get { if (_circle == null) _circle = MakeRounded(128, 64); return _circle; } }
 
-        /// <summary>Zen Kaku Gothic New (Resources/Fonts, licenza OFL), ridotto ai caratteri latini.</summary>
+        /// <summary>Zen Kaku Gothic New (Resources/Fonts, licenza OFL), ridotto ai caratteri usati (Assets/Art/make_fonts.py).</summary>
         public static Font FontOf(bool bold)
         {
             if (_font == null)
@@ -235,12 +235,19 @@ namespace Catena4.Game
 
         public static Color Alpha(Color c, float a) { c.a = a; return c; }
 
+        /// <summary>Testo su piu' righe a corpo fisso: con l'adattamento automatico Unity rimpicciolisce il giapponese invece di andare a capo.</summary>
+        public static Text Paragraph(Text t) { t.resizeTextForBestFit = false; t.verticalOverflow = VerticalWrapMode.Overflow; return t; }
+        public const float LineHeight = 1.45f;     // interlinea naturale di Zen Kaku
+
         /// <summary>Stima delle righe che un testo occupa: basta per impilare pannelli senza dipendere dal layout di uGUI.</summary>
         public static int EstimateLines(string text, int size, float width)
         {
             int lines = 0;
             foreach (var part in text.Split('\n'))
-                lines += Mathf.Max(1, Mathf.CeilToInt(part.Length * size * 0.5f / width));
+            {
+                float em = 0f; foreach (char ch in part) em += ch >= 0x3000 ? 1f : 0.5f;                  // i caratteri giapponesi sono larghi il doppio
+                lines += Mathf.Max(1, Mathf.CeilToInt(em * size / width));
+            }
             return lines;
         }
 
