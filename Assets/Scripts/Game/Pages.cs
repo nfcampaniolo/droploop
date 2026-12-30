@@ -502,7 +502,7 @@ namespace Catena4.Game
             };
             text(T("Four in a row wins. Your clock runs only on your turn."));
             head(T("Move grades"));
-            string[] notes = { T("very rare: right, but hard to see"), T("the strongest move"), T("same result, less precise"), T("the result slips one step"), T("throws the game away") };
+            string[] notes = { T("very rare: right, but hard to see"), T("the strongest move"), T("the result does not change"), T("from win to draw, or from draw to loss"), T("you were winning, now you are losing") };
             for (int i = 0; i < 5; i++)
             {
                 var cls = (MoveClass)i;

@@ -12,7 +12,8 @@ namespace Catena4.Game
     /// <summary>
     /// La revisione a tutto schermo, a partita finita (o tra una mossa e l'altra di un problema): una mossa alla volta, col voto esatto,
     /// il perche', com'e' andata e come poteva andare. Toccando una delle due righe la continuazione si gioca sulla tavola.
-    /// I calcoli girano fuori dal thread principale, prima la mossa guardata, poi dall'ultima alla prima (il finale aiuta a calcolare l'inizio).
+    /// I calcoli girano fuori dal thread principale, prima la mossa guardata, poi dall'ultima alla prima (il finale aiuta a calcolare l'inizio):
+    /// un giro breve per tutte, poi quello lungo per le poche rimaste stimate. Aprire una mossa ancora da calcolare la fa passare davanti.
     /// </summary>
     public sealed class ReviewScreen
     {
@@ -30,7 +31,9 @@ namespace Catena4.Game
         readonly CancellationToken _ct;
         CancellationTokenSource _show = new CancellationTokenSource();
         Transform _disc;
-        int _i;
+        int _i, _at = -1;                    // mossa guardata, mossa in calcolo
+        bool _long;                          // in calcolo c'e' il giro lungo
+        CancellationTokenSource _job;
         bool _closed;
 
         public static async Task ShowAsync(App app, List<PlayedMove> history, bool live, CancellationToken ct)
@@ -106,15 +109,18 @@ namespace Catena4.Game
                 while (true)
                 {
                     int at = _h[_i].Review == null ? _i : _h.FindLastIndex(m => m.Review == null);
+                    bool full = at < 0;
+                    if (full) at = _h[_i].Review.Provisional ? _i : _h.FindLastIndex(m => m.Review.Provisional);
                     if (at < 0) return;
-                    var move = _h[at]; var stop = _ct;
+                    _at = at; _long = full; _job = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+                    var move = _h[at]; var stop = _job.Token;
                     var r = await Anim.Await(lane.Run(an =>
                     {
                         an.Cancel = stop;
-                        try { return stop.IsCancellationRequested ? null : Reviewer.Analyze(an, move); }
+                        try { return stop.IsCancellationRequested ? null : full ? Reviewer.Analyze(an, move) : Reviewer.Quick(an, move); }
                         finally { an.Cancel = CancellationToken.None; }
                     }), _ct);
-                    if (r == null) return;
+                    if (r == null) continue;                                   // interrotto: un'altra mossa e' passata davanti
                     move.Review = r; RefreshStrip();
                     if (at == _i) ShowReview();
                 }
@@ -150,7 +156,9 @@ namespace Catena4.Game
 
         async void Open(int i)
         {
-            _i = i; var m = _h[i]; bool mine = m.Mover == Piece.Hum;
+            _i = i; var m = _h[i];
+            if (_job != null && _at != i && (m.Review == null || (_long && m.Review.Provisional))) _job.Cancel();
+            bool mine = m.Mover == Piece.Hum;
             _count.text = i + 1 + " / " + _h.Count;
             _prev.interactable = i > 0; _next.interactable = i < _h.Count - 1;
             _cursor.gameObject.SetActive(mine);

@@ -12,6 +12,7 @@ namespace Catena4.Game
 
         public static Sprite Star { get { return Get("star", () => Poly(StarPoints(5, 0.48f, 0.2f))); } }
         public static Sprite Sparkle { get { return Get("sparkle", () => Poly(StarPoints(4, 0.49f, 0.15f))); } }
+        public static Sprite Dash { get { return Get("dash", () => Lines(0.075f, V(0.2f, 0.5f), V(0.8f, 0.5f))); } }
         public static Sprite Check { get { return Get("check", () => Lines(0.075f, V(0.17f, 0.5f), V(0.41f, 0.25f), V(0.83f, 0.74f))); } }
         public static Sprite Back { get { return Get("back", () => Lines(0.06f, V(0.62f, 0.2f), V(0.34f, 0.5f), V(0.62f, 0.8f))); } }
         public static Sprite Ring { get { return Get("ring", () => Fill((x, y) =>
@@ -151,7 +152,7 @@ namespace Catena4.Game
         /// <summary>Icona del voto; null per Imprecisione e Svista, che usano il testo "?!" e "??".</summary>
         public static Sprite Of(MoveClass c)
         {
-            return c == MoveClass.Brillante ? Sparkle : c == MoveClass.Migliore ? Star : c == MoveClass.Buona ? Check : null;
+            return c == MoveClass.Brillante ? Sparkle : c == MoveClass.Migliore ? Star : c == MoveClass.Buona ? Dash : null;
         }
 
         static Vector2 V(float x, float y) { return new Vector2(x, y); }

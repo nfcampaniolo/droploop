@@ -11,9 +11,9 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 ## Mappa
 - `Core/Solver.cs` solutore esatto (bitboard, alfa-beta, tabella di trasposizione). Istanza per thread: ~18 MB ciascuna.
 - `Core/State.cs` posizione "dal muro" (Piece.Hum=1 tu, Ai=2, Neu=3 pedina neutra). `Flip()` = Gravita'.
-- `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista) e valore delle mosse speciali. Brillante e' molto rara (circa una ogni 70 partite simulate): unica mossa giusta e a prima vista non sembra la migliore (`Hidden`); mai da una stima o da uno strumento.
+- `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista; `Buona` per il giocatore e' «Neutra») e valore delle mosse speciali. Brillante e' molto rara (circa una ogni 70 partite simulate): unica mossa giusta e a prima vista non sembra la migliore (`Hidden`); mai da una stima o da uno strumento.
 - `Core/ExactSearch.cs` valore esatto delle mosse con gli eventi gia' annunciati; `ScoresForGrade` calcola solo quanto serve al voto. `Core/OpeningBook.cs` valori esatti delle prime mosse (`Resources/opening_book.bytes`, generato da `reference/tools/make_book.c`).
-- `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`.
+- `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`. Due giri: `Quick` per tutte le mosse, poi il calcolo lungo per quelle rimaste stimate (`Provisional`).
 - `Core/SearchAi.cs` ricerca euristica a profondita' limitata che conosce gli eventi in coda.
 - `Core/Analyzer.cs` sceglie esatto/euristico (`Judgement.Estimated`), da' i punteggi, vota le mosse (`Rate`), sceglie la mossa dell'IA (`AiMove`).
 - `Core/Events.cs` eventi (Gravita', Intruso, Turbo) annunciati 4 mosse prima; `EventFx` e' l'unico posto che li applica.

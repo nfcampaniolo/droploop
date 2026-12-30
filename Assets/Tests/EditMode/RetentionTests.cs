@@ -82,7 +82,7 @@ namespace Catena4.Tests
         {
             var t = Daily.ShareText(349, new List<MoveClass> { MoveClass.Migliore, MoveClass.Brillante, MoveClass.Buona }, true, 2, 5);
             Assert.IsTrue(t.Contains("#350"));
-            Assert.IsTrue(t.Contains("\U0001F7E9\U0001F7E6\U0001F7E8"));
+            Assert.IsTrue(t.Contains("\U0001F7E9\U0001F7E6\u2B1C"));
             Assert.IsTrue(t.Contains("5 days"));
             Assert.IsFalse(t.Contains("column"));
         }

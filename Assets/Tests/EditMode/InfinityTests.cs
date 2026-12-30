@@ -184,7 +184,7 @@ namespace Catena4.Tests
             Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, 6));
             Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, -4));      // senza prove non si da' un errore
             Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, -30));
-            Assert.AreEqual(MoveClass.Svista, Analyzer.ClassifyHeuristic(3, -SearchAi.Win));
+            Assert.AreEqual(MoveClass.Imprecisione, Analyzer.ClassifyHeuristic(3, -SearchAi.Win));   // perde, ma non e' provato che prima si vincesse
             Assert.AreEqual(MoveClass.Imprecisione, Analyzer.ClassifyHeuristic(SearchAi.Win + 3, 4));
             Assert.AreEqual(MoveClass.Svista, Analyzer.ClassifyHeuristic(SearchAi.Win + 3, -SearchAi.Win));
         }

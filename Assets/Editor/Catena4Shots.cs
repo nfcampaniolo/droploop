@@ -95,7 +95,10 @@ namespace Catena4.EditorTools
             yield return Until(() => Find("ReviewMove0") != null, 5f); if (full) { yield return Wait(0.1f); Shot(shot + "_calcolo"); }
             var h = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine.History;
             double t0 = EditorApplication.timeSinceStartup;
+            if (full) for (int i = 0; i < 6; i++) { Tap(i < 3 ? "ReviewNext" : "ReviewPrev"); yield return Wait(0.05f); }      // cambiare mossa a calcolo in corso
             yield return Until(() => h.All(m => m.Review != null), 60f);
+            Note(shot + ": primo giro in " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, da rifinire " + h.Count(m => m.Review != null && m.Review.Provisional));
+            yield return Until(() => h.All(m => m.Review != null && !m.Review.Provisional), 120f);
             Note(shot + ": " + h.Count + " mosse in " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, stimate " + h.Count(m => m.Review != null && m.Review.J.Estimated));
             int n = 0;
             for (int i = 0; i < h.Count; i++)

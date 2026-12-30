@@ -49,7 +49,7 @@ namespace Catena4.Core
             {
                 case MoveClass.Brillante: return "\U0001F7E6";   // blu
                 case MoveClass.Migliore: return "\U0001F7E9";    // verde
-                case MoveClass.Buona: return "\U0001F7E8";       // giallo
+                case MoveClass.Buona: return "\u2B1C";           // bianco
                 case MoveClass.Imprecisione: return "\U0001F7E7"; // arancio
                 default: return "\U0001F7E5";                    // rosso
             }

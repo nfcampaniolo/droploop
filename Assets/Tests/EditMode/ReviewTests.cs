@@ -233,7 +233,19 @@ namespace Catena4.Tests
             var miss = at("00112244556655", 6); Assert.AreEqual(3, miss.MissedWin); Assert.AreEqual(3, miss.BestCol); StringAssert.Contains("column 4", miss.Why());
             // l'avversario ha 0,1,2 in basso: la colonna 4 si para o si lascia. I fatti valgono anche se il voto e' stimato
             var stop = at("06162", 3); Assert.AreEqual(3, stop.Stopped); Assert.AreEqual(-1, stop.LeftOpen); StringAssert.Contains("It stops the four in column 4", stop.Why());
-            var open = at("06162", 5); Assert.AreEqual(3, open.LeftOpen); Assert.AreEqual(MoveClass.Svista, open.J.Cls); StringAssert.Contains("the four in column 4", open.Why());
+            var open = at("06162", 5); Assert.AreEqual(3, open.LeftOpen); Assert.IsTrue(open.J.Estimated); Assert.AreEqual(MoveClass.Imprecisione, open.J.Cls); StringAssert.Contains("the four in column 4", open.Why());
+        }
+
+        [Test]
+        public void TheQuickPassSaysWhenItIsOnlyAFirstEstimate()
+        {
+            var an = new Analyzer(); var m = new MatchEngine(Progression.Plan(1), 3);
+            foreach (int c in new[] { 3, 3, 2, 4, 3, 3 }) m.Play(c, SpecialKind.None);      // senza libro, l'apertura non sta nel primo giro
+            var r = Reviewer.Quick(an, m.History[m.History.Count - 1]);
+            Assert.IsTrue(r.J.Estimated); Assert.IsTrue(r.Provisional); StringAssert.Contains("first estimate", r.Why());
+            r = Reviewer.Analyze(an, m.History[m.History.Count - 1], 1000); Assert.IsTrue(r.J.Estimated); Assert.IsFalse(r.Provisional); StringAssert.Contains("takes too long", r.Why());
+            var rnd = new Random(4); while (!m.Over) { var l = m.S.Legal(); m.Play(l[rnd.Next(l.Count)], SpecialKind.None); }
+            r = Reviewer.Quick(an, m.History[m.History.Count - 1]); Assert.IsFalse(r.J.Estimated); Assert.IsFalse(r.Provisional);
         }
 
         [Test]

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Catena4.Core
 {
+    /// <summary>Buona per il giocatore si chiama «Neutra»: il risultato non cambia.</summary>
     public enum MoveClass { Brillante, Migliore, Buona, Imprecisione, Svista }
 
     public struct Judgement

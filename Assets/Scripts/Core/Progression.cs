@@ -54,6 +54,8 @@ namespace Catena4.Core
         public const long RateExactNodes = 1500000L;
         /// <summary>Nella revisione non c'e' fretta: il voto resta stimato solo in rare posizioni d'apertura (mosse 6-8).</summary>
         public const long ReviewNodes = 400000000L;
+        /// <summary>Primo giro della revisione: basta quasi sempre; le mosse che non ci stanno mostrano una stima mentre si rifa' il calcolo con ReviewNodes.</summary>
+        public const long ReviewQuickNodes = 10000000L;
 
         static double At(int level, int column)
         {

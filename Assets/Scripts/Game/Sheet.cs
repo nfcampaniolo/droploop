@@ -152,7 +152,7 @@ namespace Catena4.Game
     /// <summary>Nome, colore e aspetto dei voti.</summary>
     public static class RatingUi
     {
-        static readonly string[] Names = { "Brilliant", "Best", "Good", "Inaccuracy", "Blunder" };
+        static readonly string[] Names = { "Brilliant", "Best", "Neutral", "Inaccuracy", "Blunder" };
         public static string Name(MoveClass c) { return T(Names[(int)c]); }
 
         public static Color ColorOf(MoveClass c)
@@ -161,7 +161,7 @@ namespace Catena4.Game
             {
                 case MoveClass.Brillante: return UiKit.Violet;
                 case MoveClass.Migliore: return UiKit.Best;
-                case MoveClass.Buona: return UiKit.Good;
+                case MoveClass.Buona: return UiKit.Muted;
                 case MoveClass.Imprecisione: return UiKit.Bonus;
                 default: return UiKit.Red;
             }

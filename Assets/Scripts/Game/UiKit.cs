@@ -22,7 +22,6 @@ namespace Catena4.Game
         public static readonly Color Neutral = Hex(0x969B9D);
         public static readonly Color Violet = Hex(0x6A4A94);
         public static readonly Color Best = Hex(0x2D6A50);
-        public static readonly Color Good = Hex(0x5F7D2C);
         public static readonly Color Red = Hex(0xA3213A);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
 
