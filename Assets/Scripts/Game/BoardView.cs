@@ -159,6 +159,9 @@ namespace Catena4.Game
             await Anim.Run(0.1f, t => rt.anchoredPosition = end + new Vector2(0f, dir * Mathf.Sin(t * Mathf.PI) * Cell * 0.035f), ct);
         }
 
+        /// <summary>La pedina in quella casella (riga dal muro).</summary>
+        public Transform DiscAt(int col, int row) { return _cols[col][row].transform; }
+
         void MarkLast(Image disc)
         {
             if (_last != null) UnityEngine.Object.Destroy(_last);

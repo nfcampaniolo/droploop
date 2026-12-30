@@ -10,7 +10,7 @@ namespace Catena4.Core
         public MoveClass Cls;
         public int Best;      // punteggio della mossa ottima
         public double Chosen; // punteggio della mossa giocata (per l'Intruso: esito medio)
-        public int Keep;      // quante mosse conservano l'esito migliore
+        public int Keep;      // quante mosse conservano l'esito migliore (vale solo se la mossa giocata e' la migliore)
         public int E;         // caselle vuote prima della mossa
         public bool Estimated; // true = voto dalla ricerca euristica (apertura / eventi pendenti), non dal solutore esatto
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace Catena4.Core
 {
@@ -20,23 +21,37 @@ namespace Catena4.Core
     {
         public const int Illegal = -99;
 
-        const int TtLog = 21;
-        const int TtSize = 1 << TtLog;
+        /// <summary>Voci della tabella (2^n, 10 byte l'una): 18 MB di norma, di piu' per i calcoli lunghi della revisione.</summary>
+        public const int DefaultLog = 21;
+        readonly int _shift;
         const ulong Bottom = 1UL | (1UL << 7) | (1UL << 14) | (1UL << 21) | (1UL << 28) | (1UL << 35) | (1UL << 42);
         const ulong BoardMask = Bottom * 63UL;
         static readonly int[] Order = { 3, 2, 4, 1, 5, 0, 6 };
 
-        readonly ulong[] _ttKey = new ulong[TtSize];
-        readonly sbyte[] _ttLo = new sbyte[TtSize];
-        readonly sbyte[] _ttHi = new sbyte[TtSize];
+        readonly ulong[] _ttKey;
+        readonly sbyte[] _ttLo, _ttHi;
         readonly ulong[] _mv = new ulong[44 * 7];
         readonly int[] _sc = new int[44 * 7];
 
+        public Solver() : this(DefaultLog) { }
+        public Solver(int tableLog)
+        {
+            _shift = 64 - tableLog;
+            _ttKey = new ulong[1 << tableLog]; _ttLo = new sbyte[1 << tableLog]; _ttHi = new sbyte[1 << tableLog];
+        }
+
         public long Nodes;
+
+        // tetto di lavoro: oltre `_stop` nodi, o se il token viene annullato, il calcolo si interrompe e i risultati non valgono
+        long _stop = long.MaxValue; CancellationToken _cancel;
+        /// <summary>L'ultimo calcolo e' stato interrotto: quello che ha restituito va scartato.</summary>
+        public bool Aborted { get; private set; }
+        /// <summary>Da qui in poi al massimo `nodes` nodi (in tutto, su piu' chiamate). long.MaxValue = nessun limite.</summary>
+        public void Limit(long nodes, CancellationToken cancel) { _stop = nodes == long.MaxValue ? nodes : Nodes + nodes; _cancel = cancel; Aborted = false; }
 
         public void Reset() { Array.Clear(_ttKey, 0, _ttKey.Length); }
 
-        static int Pop(ulong x)
+        internal static int Pop(ulong x)
         {
             unchecked
             {
@@ -47,11 +62,11 @@ namespace Catena4.Core
             }
         }
 
-        static ulong PossibleMask(ulong mask) { return (mask + Bottom) & BoardMask; }
-        static ulong ColMask(int c) { return 63UL << (c * 7); }
+        internal static ulong PossibleMask(ulong mask) { return (mask + Bottom) & BoardMask; }
+        internal static ulong ColMask(int c) { return 63UL << (c * 7); }
 
         // Caselle vuote che completerebbero un quattro per il giocatore con le pedine p.
-        static ulong WinCells(ulong p, ulong mask)
+        internal static ulong WinCells(ulong p, ulong mask)
         {
             ulong r = (p << 1) & (p << 2) & (p << 3);
             ulong q = (p << 7) & (p << 14);
@@ -86,14 +101,15 @@ namespace Catena4.Core
             return k | (1UL << 63);
         }
 
-        static int IndexOf(ulong key)
+        int IndexOf(ulong key)
         {
-            unchecked { return (int)((key * 0x9E3779B97F4A7C15UL) >> (64 - TtLog)); }
+            unchecked { return (int)((key * 0x9E3779B97F4A7C15UL) >> _shift); }
         }
 
         int Negamax(ulong pos, ulong mask, ulong neu, int alpha, int beta)
         {
-            Nodes++;
+            if (Aborted) return 0;
+            if (++Nodes > _stop || ((Nodes & 4095) == 0 && _cancel.IsCancellationRequested)) { Aborted = true; return 0; }
             int nb = Pop(mask), E = 42 - nb;
             ulong poss = PossibleMask(mask);
             ulong opp = (pos ^ mask) & ~neu;
@@ -144,6 +160,7 @@ namespace Catena4.Core
             for (int i = 0; i < n; i++)
             {
                 int s = -Negamax(npos, mask | _mv[bi + i], neu, -beta, -alpha);
+                if (Aborted) return 0;
                 if (s > best) best = s;
                 if (best > alpha) alpha = best;
                 if (alpha >= beta) break;
@@ -159,12 +176,15 @@ namespace Catena4.Core
         }
 
         /// <summary>Punteggio esatto per chi muove (pos = sue pedine).</summary>
-        public int Solve(ulong pos, ulong mask, ulong neu)
+        public int Solve(ulong pos, ulong mask, ulong neu) { return Solve(pos, mask, neu, -21, 21); }
+
+        /// <summary>Come Solve, ma serve solo sapere dove cade tra alpha e beta: un punteggio fuori viene riportato al bordo. Molto piu' veloce.</summary>
+        public int Solve(ulong pos, ulong mask, ulong neu, int alpha, int beta)
         {
             int nb = Pop(mask), E = 42 - nb;
             if ((WinCells(pos, mask) & PossibleMask(mask)) != 0UL) return (E + 1) / 2;
-            int mn = -(E / 2), mx = (E + 1) / 2;
-            while (mn < mx)
+            int mn = Math.Max(-(E / 2), alpha), mx = Math.Min((E + 1) / 2, beta);
+            while (mn < mx && !Aborted)
             {
                 int med = mn + (mx - mn) / 2;
                 if (med <= 0 && mn / 2 < med) med = mn / 2;

@@ -89,6 +89,25 @@ namespace Catena4.EditorTools
         /// <summary>Caso truccato: il prossimo evento annunciato e' un Turbo (l'ultima fascia di EventScheduler).</summary>
         sealed class AlwaysTurbo : System.Random { public override double NextDouble() { return 0.999; } }
 
+        /// <summary>Scorre la revisione aperta: tutte le mosse devono avere un voto; poi gioca una continuazione e chiude.</summary>
+        static IEnumerator ReviewTour(App app, string shot, bool full)
+        {
+            yield return Until(() => Find("ReviewMove0") != null, 5f); if (full) { yield return Wait(0.1f); Shot(shot + "_calcolo"); }
+            var h = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine.History;
+            double t0 = EditorApplication.timeSinceStartup;
+            yield return Until(() => h.All(m => m.Review != null), 60f);
+            Note(shot + ": " + h.Count + " mosse in " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, stimate " + h.Count(m => m.Review != null && m.Review.J.Estimated));
+            int n = 0;
+            for (int i = 0; i < h.Count; i++)
+            {
+                if (i > 0) Tap("ReviewNext");
+                if (h[i].Review == null || (h[i].Review.IsBest && i != h.Count - 1) || n++ > 5) continue;
+                yield return Wait(1.6f); Shot(shot + "_" + (i + 1)); Note((i + 1) + ". " + h[i].Review.J.Cls + " · " + h[i].Review.Why());
+                if (n == 1 && Find("ReviewBest") != null) { Tap("ReviewBest"); yield return Wait(3.5f); Shot(shot + "_linea"); }
+            }
+            app.Back(); yield return Until(() => GameObject.Find("Review") == null && (Find("back") != null || Find("home") != null), 5f); yield return Wait(0.4f);
+        }
+
         static IEnumerator Script()
         {
             yield return Until(() => Find("Skip") != null, 20f);
@@ -113,6 +132,7 @@ namespace Catena4.EditorTools
             Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi"); Tap("go");
             yield return Until(() => Find("Column0") != null, 10f); Tap("Column0");
             yield return Until(() => Find("retry") != null || Find("back") != null, 30f); yield return Wait(1f); Shot("04_errore");
+            Tap("review"); yield return ReviewTour(app, "18_revisione_problema", false);
             app.Home(); yield return Wait(0.3f);
             Tap("Infinity");
             int n = 0;
@@ -137,6 +157,7 @@ namespace Catena4.EditorTools
                 if (n == 4) { yield return Wait(0.32f); Shot("07_caduta"); }
             }
             yield return Until(() => Find("next") != null || Find("again") != null, 25f); yield return Wait(1.2f); Shot("08_fine_livello");
+            Tap("review"); yield return ReviewTour(app, "18_revisione", true);
             Tap("Peek"); yield return Wait(0.3f); Shot("09_tavola"); app.Home(); yield return Wait(1f); Shot("10_home_dopo");
             Tap("Infinity"); yield return Until(() => Find("Column3") != null || Find("Column0") != null, 20f); yield return Wait(0.3f); Shot("11_continua");
 
@@ -156,6 +177,11 @@ namespace Catena4.EditorTools
                     yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("back") != null, 20f);
                     if (Find("back") != null) break;
                     if (mine == 1) Shot("13_riscatto_" + k);
+                    if (mine == 1 && k == 0)
+                    {
+                        Tap("ReviewLive"); yield return Until(() => GameObject.Find("Review") != null, 5f); yield return Wait(1.5f); Shot("18_revisione_durante");
+                        app.Back(); yield return Until(() => GameObject.Find("Review") == null && Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null), 5f);
+                    }
                     var sc = best.Scores(((MatchConfig)cfg.GetValue(app.Match)).Engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
                     int col = Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First();
                     Tap("Column" + col); mine++; yield return Wait(0.1f);
@@ -201,6 +227,13 @@ namespace Catena4.EditorTools
                 app.Riscatti(); yield return Wait(0.35f); Shot("21_" + code + "_2");
                 app.Profile(); yield return Wait(0.35f); Shot("21_" + code + "_3");
                 app.Tutorial(); yield return Wait(0.35f); Shot("21_" + code + "_4");
+                app.Home(); var g = new Catena4.Core.MatchEngine(Catena4.Core.Progression.Plan(1), 1);
+                foreach (int c in new[] { 3, 3, 3, 3, 2, 4, 1, 0, 4, 4, 5, 2, 2, 1, 1, 5 }) if (!g.Over) g.Play(c, Catena4.Core.SpecialKind.None);
+                app.Run(ct => ReviewScreen.ShowAsync(app, g.History, false, ct));
+                yield return Until(() => g.History.All(m => m.Review != null), 60f);
+                int longest = Enumerable.Range(0, g.History.Count).OrderByDescending(i => g.History[i].Review.Why().Length).First();
+                for (int i = 0; i < longest; i++) Tap("ReviewNext");
+                yield return Wait(1.6f); Shot("22_revisione_" + code);
             }
             // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
             app.Ranking(true); yield return Wait(0.5f); Shot("33_classifica"); Tap("ByScore"); yield return Wait(0.4f);

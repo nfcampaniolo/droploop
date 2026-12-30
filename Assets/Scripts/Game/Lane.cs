@@ -10,7 +10,9 @@ namespace Catena4.Game
     /// </summary>
     public sealed class Lane
     {
-        readonly Analyzer _an = new Analyzer();
+        readonly Analyzer _an;
+        public Lane() : this(Solver.DefaultLog) { }
+        public Lane(int tableLog) { _an = new Analyzer(tableLog); }
         Task _tail = Task.CompletedTask;
         /// <summary>Durata dell'ultimo calcolo e massimo della sessione (ms), per la diagnostica sul telefono.</summary>
         public double LastMs, MaxMs;

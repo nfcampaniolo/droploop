@@ -15,6 +15,16 @@ namespace Catena4.Core
         public MatchResult Result;              // End (dal punto di vista del giocatore)
     }
 
+    /// <summary>Una mossa giocata, con la partita com'era prima: e' quello che serve alla revisione.</summary>
+    public sealed class PlayedMove
+    {
+        public Position Before;
+        public int Mover, Col;
+        public SpecialKind Special;
+        public List<Step> Steps;
+        public MoveReview Review;      // quando e' stata calcolata
+    }
+
     public sealed class MoveReport
     {
         public readonly List<Step> Steps = new List<Step>();
@@ -41,6 +51,8 @@ namespace Catena4.Core
         public bool GravityHappened;            // la tavola si e' ribaltata almeno una volta (missione)
         public int TurboUntilPly;
         readonly Random _rnd;
+        /// <summary>Le mosse giocate, di entrambi. L'Annulla toglie quelle riprese.</summary>
+        public readonly List<PlayedMove> History = new List<PlayedMove>();
 
         // com'era la partita prima dell'ultima mossa del giocatore (per Undo)
         sealed class Saved { public State S; public int Ply, Events, Turbo; public bool Grav, Intr, Flipped; public List<GameEvent> Pending; }
@@ -60,6 +72,8 @@ namespace Catena4.Core
             UsedGravity = b.Grav; UsedIntruder = b.Intr; GravityHappened = b.Flipped;
             Pending.Clear(); Pending.AddRange(b.Pending);
             Turn = Piece.Hum; Over = false; Result = default(MatchResult);
+            int last = History.Count - 1; while (History[last].Mover != Piece.Hum) last--;
+            History.RemoveRange(last, History.Count - last);
         }
 
         public MatchEngine(LevelPlan plan, int seed)
@@ -78,6 +92,15 @@ namespace Catena4.Core
             var m = new MatchEngine(plan, seed);
             var c = start.Clone();
             m.Load(c, allowSpecials);
+            return m;
+        }
+
+        /// <summary>Riprende da una fotografia, con gli eventi gia' annunciati e senza annunciarne altri: serve a mostrare come poteva andare.</summary>
+        public static MatchEngine FromSnapshot(Position p, int turn)
+        {
+            var m = FromPosition(p.S, 0, true);
+            m.Ply = p.Ply; m.Turn = turn;
+            foreach (var e in p.Events) m.Pending.Add(e.Copy());
             return m;
         }
 
@@ -123,6 +146,7 @@ namespace Catena4.Core
             if (piece == Piece.Hum && !UsedUndo)
                 _before = new Saved { S = S.Clone(), Ply = Ply, Events = SystemEventsSoFar, Turbo = TurboUntilPly, Grav = UsedGravity, Intr = UsedIntruder, Flipped = GravityHappened, Pending = new List<GameEvent>(Pending) };
 
+            History.Add(new PlayedMove { Before = Snapshot(), Mover = piece, Col = col, Special = special, Steps = rep.Steps });
             int row = S.Drop(col, piece); Ply++;
             rep.Steps.Add(new Step { Kind = StepKind.Drop, Col = col, Row = row, Piece = piece });
             if (S.IsWin(col, row, piece)) { End(rep, piece == Piece.Hum ? MatchResult.Win : MatchResult.Loss, S.LineCellsAt(col, row, piece)); return rep; }

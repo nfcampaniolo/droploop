@@ -110,6 +110,10 @@ namespace Catena4.Game
             Match.Root.gameObject.SetActive(true);
         }
 
+        /// <summary>Una schermata sopra le altre prende il tasto Indietro; alla chiusura lo restituisce, se intanto non si e' andati altrove.</summary>
+        public Action SwapBack(Action back) { var old = _back; _back = back; return old; }
+        public void RestoreBack(Action mine, Action old) { if (_back == mine) _back = old; }
+
         /// <summary>Tasto Indietro di Android.</summary>
         public void Back() { if (_back != null) _back(); }
 

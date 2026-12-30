@@ -50,6 +50,10 @@ namespace Catena4.Core
         /// <summary>I voti alle mosse sono uguali a ogni livello: non dipendono dalla forza dell'avversario.</summary>
         public const int RateDepth = 8;
         public const long RateNodeBudget = 400000L;
+        /// <summary>Durante la partita il voto e' esatto se il calcolo sta in questi nodi (qualche decimo di secondo), altrimenti stimato.</summary>
+        public const long RateExactNodes = 1500000L;
+        /// <summary>Nella revisione non c'e' fretta: il voto resta stimato solo in rare posizioni d'apertura (mosse 6-8).</summary>
+        public const long ReviewNodes = 400000000L;
 
         static double At(int level, int column)
         {

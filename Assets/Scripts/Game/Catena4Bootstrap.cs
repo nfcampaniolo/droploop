@@ -42,6 +42,8 @@ namespace Catena4.Game
             if (this == null) return;                                      // uscita da Play durante il collegamento
 
             var data = JsonUtility.FromJson<CatenaData>(Resources.Load<TextAsset>("catena_data").text);
+            var book = Resources.Load<TextAsset>("opening_book");           // voti esatti nell'apertura; si prepara mentre si gioca
+            if (book != null) { var bytes = book.bytes; _ = System.Threading.Tasks.Task.Run(() => OpeningBook.Load(bytes)); }
             Destroy(label.gameObject);
             App = new App(gameObject, root, save, backend, data.puzzles);
             App.Log("app_open");

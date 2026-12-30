@@ -12,6 +12,8 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Solver.cs` solutore esatto (bitboard, alfa-beta, tabella di trasposizione). Istanza per thread: ~18 MB ciascuna.
 - `Core/State.cs` posizione "dal muro" (Piece.Hum=1 tu, Ai=2, Neu=3 pedina neutra). `Flip()` = Gravita'.
 - `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista) e valore delle mosse speciali.
+- `Core/ExactSearch.cs` valore esatto delle mosse con gli eventi gia' annunciati; `ScoresForGrade` calcola solo quanto serve al voto. `Core/OpeningBook.cs` valori esatti delle prime mosse (`Resources/opening_book.bytes`, generato da `reference/tools/make_book.c`).
+- `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`.
 - `Core/SearchAi.cs` ricerca euristica a profondita' limitata che conosce gli eventi in coda.
 - `Core/Analyzer.cs` sceglie esatto/euristico (`Judgement.Estimated`), da' i punteggi, vota le mosse (`Rate`), sceglie la mossa dell'IA (`AiMove`).
 - `Core/Events.cs` eventi (Gravita', Intruso, Turbo) annunciati 4 mosse prima; `EventFx` e' l'unico posto che li applica.
@@ -22,10 +24,10 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
 - `Core/Loc.cs`, `LocTable.cs` lingue (en, it, es, pt, ja): ogni testo per il giocatore si scrive in inglese come `T("...")` e ha una riga in `LocTable`. Dopo nuovi caratteri giapponesi: `python3 Assets/Art/make_fonts.py`.
 - Serie dropLoop: una sconfitta (o il tempo scaduto) la chiude, si riparte dal livello 1 con 0 punti. Restano solo i due record, livello massimo e punteggio massimo, che sono i dati della classifica (`Pages.RankingAsync`). Niente energia o vite.
-- I voti usano sempre `Progression.RateDepth`/`RateNodeBudget`, uguali a ogni livello; la forza dell'avversario viene dalla `Curve`.
+- I voti sono esatti se il calcolo sta in `Progression.RateExactNodes`, altrimenti stimati (`RateDepth`/`RateNodeBudget`), uguali a ogni livello; una stima da' un errore solo se ha trovato la sconfitta o la vittoria mancata. Nella revisione il limite e' `ReviewNodes`. La forza dell'avversario viene dalla `Curve`.
 - `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
 - `Game/` interfaccia uGUI costruita da codice, nessun prefab. `App` (navigazione, servizi), `Flows` (Infinity, Problemi, Riscatti), `MatchScreen` (ciclo della partita),
-  `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, classifica, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
+  `ReviewScreen` (revisione delle mosse, a fine partita e nei problemi), `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, classifica, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
 - `Notifications/Reminders.cs` promemoria locali (asmdef a parte, attivo solo col pacchetto Mobile Notifications). `Editor/Catena4Setup.cs` menu "DropLooP": scena, impostazioni, APK.
 - `Editor/Catena4Shots.cs` prova in Play da riga di comando (`-executeMethod Catena4.EditorTools.Catena4Shots.Run`): tocca i pulsanti veri e salva le schermate in `Builds/shots`.
 - `Resources/catena_data.json` 1000 problemi gia' verificati.
@@ -40,7 +42,7 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
   Usa `Task.Run` con un `Analyzer` per ruolo (uno per l'IA, uno per i voti), continua sul thread principale con `await`.
 - `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
-- Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated`.
+- Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated` e la posizione e' un finale senza eventi (`Analyzer.IsPlainEndgame`).
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
 - Eventi (Gravita', Intruso, Turbo) casuali. In piu', solo in dropLoop, il giocatore puo' usare gli strumenti del negozio, presi con le gemme: Annulla e Gravita', al massimo uno per tipo a partita (`MatchEngine.Undo`, `CanArm`).
 - Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; l'identificativo dell'app e' `com.nfcampaniolo.droploop` (dopo la pubblicazione non si cambia).

@@ -22,6 +22,7 @@ namespace Catena4.Game
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
         public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
+        public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante, a orologio fermo
     }
 
     public sealed class MatchOutcome
@@ -40,7 +41,7 @@ namespace Catena4.Game
     /// </summary>
     public sealed class MatchScreen
     {
-        const int Timeout = -2, Abandon = -3, Undone = -4, None = -1;
+        const int Timeout = -2, Abandon = -3, Undone = -4, Reviewed = -5, None = -1;
         const float ContentHeight = 1290f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
 
         public readonly RectTransform Root;
@@ -52,11 +53,13 @@ namespace Catena4.Game
         readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
         readonly RectTransform _banners, _badge, _strip;
         readonly Image _chainPill, _turnLine;
+        readonly Text _reviewText;
 
         // strumenti sotto la tavola, per ToolKind
         readonly Image[] _tools = new Image[Tools.Count], _toolIcons = new Image[Tools.Count];
         readonly Text[] _toolTexts = new Text[Tools.Count];
-        bool _undoAsked, _armed;
+        bool _undoAsked, _armed, _reviewAsked;
+        readonly Button _review;
 
         MatchConfig _cfg;
         double _left;
@@ -109,6 +112,10 @@ namespace Catena4.Game
                 _toolIcons[i] = UiKit.At(UiKit.MakeIcon(_tools[i].transform, kind == ToolKind.Undo ? Icons.Undo : Icons.UpDown, UiKit.Me), 28f, 26f, 48f, 48f);
                 _toolTexts[i] = UiKit.At(UiKit.MakeLabel(_tools[i].transform, "Text", "", 34, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 98f, 0f, 366f, 100f);
             }
+
+            Text rt;
+            _review = UiKit.At(UiKit.MakeAction(box, "ReviewLive", "", false, () => { if (_waiting && !_confirming) { app.Sfx.Tap(); _reviewAsked = true; } }, out rt), 50f, 1312f, 980f, 100f);
+            _review.gameObject.SetActive(false); _reviewText = rt;
 
             Root.gameObject.SetActive(false);
         }
@@ -207,6 +214,8 @@ namespace Catena4.Game
         void RefreshTools()
         {
             bool show = _cfg != null && _cfg.Tools;
+            _review.gameObject.SetActive(_cfg != null && _cfg.Review && _stripCount > 0); _reviewText.text = T("Review");
+            _review.interactable = _waiting;
             for (int i = 0; i < Tools.Count; i++)
             {
                 _tools[i].gameObject.SetActive(show);
@@ -288,7 +297,7 @@ namespace Catena4.Game
         {
             var e = _cfg.Engine;
             _chosen = None; _waiting = true; _lastTick = 6;
-            _undoAsked = _armed = false; RefreshTools();
+            _undoAsked = _armed = _reviewAsked = false; RefreshTools();
             Board.SetInteractable(e.S, true);
             try
             {
@@ -296,6 +305,7 @@ namespace Catena4.Game
                 {
                     if (_abandon) return Abandon;
                     if (_undoAsked) return Undone;
+                    if (_reviewAsked) return Reviewed;
                     if (_chosen >= 0 && e.S.H[_chosen] < 6) return _chosen;
                     await Anim.Frame(ct);
                     _left -= Anim.Dt * e.ClockSpeed;
@@ -335,6 +345,7 @@ namespace Catena4.Game
                         if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
 
                         if (col == Undone) { ApplyUndo(o); continue; }
+                        if (col == Reviewed) { await ReviewScreen.ShowAsync(_app, e.History, true, ct); continue; }
 
                         var before = e.Snapshot();
                         var special = _armed && _app.Prog.UseTool(ToolKind.Gravity) ? SpecialKind.Gravity : SpecialKind.None;
@@ -352,7 +363,7 @@ namespace Catena4.Game
                         var j = await Anim.Await(rate, ct);
                         ShowRating(j, o, rep.Steps[0]);
                         bool error = RatingUi.IsError(j.Cls);
-                        if (error && !j.Estimated && special == SpecialKind.None && cfg.RiscattoSource != null
+                        if (error && !j.Estimated && Analyzer.IsPlainEndgame(before) && special == SpecialKind.None && cfg.RiscattoSource != null
                             && _app.Save.AddRiscatto(cfg.RiscattoStart ?? before.S, cfg.RiscattoSource, cfg.RiscattoPuzzle)) o.NewRiscatti++;
 
                         if (error && cfg.StopOnError)

@@ -513,6 +513,7 @@ namespace Catena4.Game
             }
             y += 8f;
             text(T("Hollow stamp: estimated grade."));
+            text(T("After a game or a puzzle, Review shows the exact grade of every move, why, and how it could have gone."));
             head(T("Chain"));
             text(T("Best and Brilliant moves in a row: +10% points each, up to double. A mistake breaks it."));
             head("dropLoop");

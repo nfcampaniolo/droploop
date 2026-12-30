@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Catena4.Core
 {
@@ -24,18 +25,25 @@ namespace Catena4.Core
     /// </summary>
     public sealed class Analyzer
     {
-        public readonly Solver Exact = new Solver();
+        public readonly Solver Exact;
         readonly SearchAi _ai = new SearchAi();
+        readonly ExactSearch _exactSearch;
+        /// <summary>Annulla il calcolo esatto in corso (la revisione, quando si chiude).</summary>
+        public CancellationToken Cancel;
+        public Analyzer() : this(Solver.DefaultLog) { }
+        public Analyzer(int tableLog) { Exact = new Solver(tableLog); _exactSearch = new ExactSearch(Exact); }
         public int ExactMaxEmpties = 28;
         public bool LastWasExact;
         public int LastDepth;
+        /// <summary>I punteggi usati dall'ultimo voto: esatti quello giocato e il migliore (vedi ExactSearch.ScoresForGrade).</summary>
+        public int[] LastScores;
 
-        public bool CanUseExact(Position p)
+        /// <summary>Finale senza eventi che toccano la tavola: il solutore da solo basta sempre, ed e' una posizione che si puo' rigiocare (Riscatti).</summary>
+        public static bool IsPlainEndgame(Position p)
         {
-            if (p.S.Empties() > ExactMaxEmpties) return false;
-            if (p.S.NeutralCount() > 1) return false;
-            if (p.Events.Length == 0) return true;
-            return false;
+            if (p.S.Empties() > 28 || p.S.NeutralCount() > 1) return false;
+            foreach (var e in p.Events) if (e.Kind != EventKind.Turbo) return false;
+            return true;
         }
 
         static bool IsLonePlayerFlip(Position p)
@@ -71,7 +79,10 @@ namespace Catena4.Core
 
         // ---- voto delle mosse -------------------------------------------------------------
 
-        /// <summary>Soglie del voto stimato, in unita' della valutazione euristica (una "doppietta" vale 2, un "tris" 5).</summary>
+        /// <summary>
+        /// Voto stimato. Una differenza di valutazione non basta per dare un errore: confrontata col solutore, sbagliava una volta su due.
+        /// Imprecisione e Svista solo se la ricerca ha trovato la vittoria mancata o la sconfitta.
+        /// </summary>
         public static MoveClass ClassifyHeuristic(int best, double chosen)
         {
             bool bestWin = best >= SearchAi.WinThreshold, bestLoss = best <= -SearchAi.WinThreshold;
@@ -80,59 +91,76 @@ namespace Catena4.Core
             if (bestLoss) return chosen >= best ? MoveClass.Migliore : MoveClass.Buona;   // tutte perdono: si premia chi resiste di piu'
             if (chLoss) return MoveClass.Svista;
             if (chWin) return MoveClass.Brillante;
-            double d = best - chosen;
-            if (d <= 0.0001) return MoveClass.Migliore;
-            if (d <= 6) return MoveClass.Buona;
-            if (d <= 20) return MoveClass.Imprecisione;
-            return MoveClass.Svista;
+            return best - chosen <= 0.0001 ? MoveClass.Migliore : MoveClass.Buona;
         }
+
+        /// <summary>Punteggi esatti di ogni colonna, eventi annunciati compresi; null se non bastano `nodes` nodi.</summary>
+        public int[] ExactScores(Position p, int mover, long nodes) { return _exactSearch.Scores(p, mover, nodes, Cancel); }
+
+        /// <summary>Una mossa che ottiene il valore gia' noto della posizione; -1 se non si e' trovata nei nodi dati.</summary>
+        public int BestMove(Position p, int mover, int score, int first, long nodes) { return _exactSearch.BestMove(p, mover, score, first, nodes, Cancel); }
 
         /// <summary>Voto di una mossa del giocatore (col, con eventuale mossa speciale annunciata) nella posizione `before`.</summary>
         public Judgement Rate(Position before, int col, SpecialKind special, int maxDepth, long nodeBudget)
         {
-            int me = Piece.Hum;
-            bool exactOk = CanUseExact(before);
-            var sc = Scores(before, me, maxDepth, nodeBudget);
-            bool plainExact = LastWasExact;
-            int best = Max(sc);
+            return Rate(before, Piece.Hum, col, special, IsPlainEndgame(before) ? long.MaxValue : Progression.RateExactNodes, maxDepth, nodeBudget);
+        }
+
+        /// <summary>Voto esatto se bastano `exactNodes` nodi, altrimenti stimato con la ricerca limitata (Judgement.Estimated).</summary>
+        public Judgement Rate(Position before, int me, int col, SpecialKind special, long exactNodes, int maxDepth, long nodeBudget)
+        {
+            var exact = _exactSearch.ScoresForGrade(before, me, col, exactNodes, Cancel);
+            return exact != null ? RateWith(exact, true, before, me, col, special, exactNodes, maxDepth, nodeBudget)
+                                 : RateWith(HeuristicScores(before, me, maxDepth, nodeBudget), false, before, me, col, special, exactNodes, maxDepth, nodeBudget);
+        }
+
+        int[] HeuristicScores(Position p, int mover, int maxDepth, long nodeBudget)
+        {
+            int d; var sc = _ai.Scores(p.S, mover, p.Ply, p.Events, maxDepth, nodeBudget, out d);
+            LastWasExact = false; LastDepth = d;
+            return sc;
+        }
+
+        Judgement RateWith(int[] sc, bool exact, Position before, int me, int col, SpecialKind special, long exactNodes, int maxDepth, long nodeBudget)
+        {
+            LastScores = sc;
+            int best = Max(sc), E = before.S.Empties();
             if (special == SpecialKind.None)
-            {
-                if (plainExact) { var j = Judge.ClassifyPlain(sc, col, before.S, me); return j; }
-                return new Judgement { Cls = ClassifyHeuristic(best, sc[col]), Best = best, Chosen = sc[col], Estimated = true, E = before.S.Empties() };
-            }
+                return exact ? Judge.ClassifyPlain(sc, col, before.S, me)
+                             : new Judgement { Cls = ClassifyHeuristic(best, sc[col]), Best = best, Chosen = sc[col], Estimated = true, E = E };
             if (special == SpecialKind.Gravity)
             {
-                if (exactOk && plainExact)
-                {
-                    int val = Judge.ValueGrav(Exact, before.S, col, me);
-                    return new Judgement { Cls = Judge.ClassifyGrav(best, val), Best = best, Chosen = val, E = before.S.Empties() };
-                }
+                int val;
+                if (exact && _exactSearch.TryGravity(before, me, col, exactNodes, Cancel, out val))
+                    return new Judgement { Cls = Judge.ClassifyGrav(best, val), Best = best, Chosen = val, E = E };
+                if (exact) best = Max(HeuristicScores(before, me, maxDepth, nodeBudget));      // le due scale non si confrontano
                 var evs = new List<GameEvent>(before.Events);
                 evs.Add(new GameEvent { Kind = EventKind.Gravity, Source = EventSource.Player, AnnouncedAtPly = before.Ply, AtPly = before.Ply + 2 });
                 int d; var sc2 = _ai.Scores(before.S, me, before.Ply, evs, maxDepth, nodeBudget, out d);
-                return new Judgement { Cls = ClassifyHeuristic(best, sc2[col]), Best = best, Chosen = sc2[col], Estimated = true, E = before.S.Empties() };
+                return new Judgement { Cls = ClassifyHeuristic(best, sc2[col]), Best = best, Chosen = sc2[col], Estimated = true, E = E };
             }
             // Intruso
-            if (exactOk && plainExact)
+            if (exact && IsPlainEndgame(before))
             {
                 var iv = Judge.ValueIntruder(Exact, before.S, col, me);
-                return new Judgement { Cls = Judge.ClassifyIntruder(best, iv), Best = best, Chosen = iv.Mean, E = before.S.Empties() };
+                return new Judgement { Cls = Judge.ClassifyIntruder(best, iv), Best = best, Chosen = iv.Mean, E = E };
             }
             {
+                if (exact) best = Max(HeuristicScores(before, me, maxDepth, nodeBudget));
                 var t = before.S.Clone(); int r0 = t.Drop(col, me);
-                if (t.IsWin(col, r0, me)) return new Judgement { Cls = MoveClass.Migliore, Best = best, Chosen = best, Estimated = true, E = before.S.Empties() };
+                if (t.IsWin(col, r0, me)) return new Judgement { Cls = MoveClass.Migliore, Best = best, Chosen = best, Estimated = true, E = E };
                 var ks = t.Legal(); double sum = 0;
                 foreach (int k in ks)
                 {
                     var u = t.Clone(); u.Drop(k, Piece.Neu);
                     int dd; var evs = new List<GameEvent>(before.Events);
-                    var sc3 = _ai.Scores(u, Piece.Ai, before.Ply + 1, evs, Math.Max(1, maxDepth - 1), nodeBudget / 4 + 1, out dd);
+                    var sc3 = _ai.Scores(u, Piece.Other(me), before.Ply + 1, evs, Math.Max(1, maxDepth - 1), nodeBudget / 4 + 1, out dd);
                     double v = u.Empties() == 0 ? 0 : -Max(sc3);
                     if (v > SearchAi.Win) v = SearchAi.Win; if (v < -SearchAi.Win) v = -SearchAi.Win;
                     sum += v;
                 }
                 double mean = ks.Count > 0 ? sum / ks.Count : 0;
-                return new Judgement { Cls = ClassifyHeuristic(best, mean), Best = best, Chosen = mean, Estimated = true, E = before.S.Empties() };
+                return new Judgement { Cls = ClassifyHeuristic(best, mean), Best = best, Chosen = mean, Estimated = true, E = E };
             }
         }
     }

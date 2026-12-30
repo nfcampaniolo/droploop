@@ -182,8 +182,8 @@ namespace Catena4.Tests
         {
             Assert.AreEqual(MoveClass.Migliore, Analyzer.ClassifyHeuristic(10, 10));
             Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, 6));
-            Assert.AreEqual(MoveClass.Imprecisione, Analyzer.ClassifyHeuristic(10, -4));
-            Assert.AreEqual(MoveClass.Svista, Analyzer.ClassifyHeuristic(10, -30));
+            Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, -4));      // senza prove non si da' un errore
+            Assert.AreEqual(MoveClass.Buona, Analyzer.ClassifyHeuristic(10, -30));
             Assert.AreEqual(MoveClass.Svista, Analyzer.ClassifyHeuristic(3, -SearchAi.Win));
             Assert.AreEqual(MoveClass.Imprecisione, Analyzer.ClassifyHeuristic(SearchAi.Win + 3, 4));
             Assert.AreEqual(MoveClass.Svista, Analyzer.ClassifyHeuristic(SearchAi.Win + 3, -SearchAi.Win));
@@ -210,7 +210,7 @@ namespace Catena4.Tests
         [Test]
         public void EarlyMovesAreMarkedAsEstimated()
         {
-            var an = new Analyzer(); var s = new State();
+            OpeningBook.Unload(); var an = new Analyzer(); var s = new State();
             var j = an.Rate(new Position(s, 0, new GameEvent[0]), 3, SpecialKind.None, 4, 30000);
             Assert.IsTrue(j.Estimated);
             Assert.AreEqual(MoveClass.Migliore, j.Cls);     // il centro e' la mossa migliore anche per la stima
