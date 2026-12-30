@@ -81,7 +81,7 @@ namespace Catena4.Core
 
         /// <summary>
         /// Voto stimato. Una differenza di valutazione non basta per dare un errore: confrontata col solutore, sbagliava una volta su due.
-        /// Imprecisione e Svista solo se la ricerca ha trovato la vittoria mancata o la sconfitta.
+        /// Imprecisione e Svista solo se la ricerca ha trovato la vittoria mancata o la sconfitta. Brillante mai: va dimostrata.
         /// </summary>
         public static MoveClass ClassifyHeuristic(int best, double chosen)
         {
@@ -90,7 +90,6 @@ namespace Catena4.Core
             if (bestWin) { if (chWin) return chosen >= best ? MoveClass.Migliore : MoveClass.Buona; return chLoss ? MoveClass.Svista : MoveClass.Imprecisione; }
             if (bestLoss) return chosen >= best ? MoveClass.Migliore : MoveClass.Buona;   // tutte perdono: si premia chi resiste di piu'
             if (chLoss) return MoveClass.Svista;
-            if (chWin) return MoveClass.Brillante;
             return best - chosen <= 0.0001 ? MoveClass.Migliore : MoveClass.Buona;
         }
 

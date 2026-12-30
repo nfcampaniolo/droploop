@@ -87,6 +87,7 @@ namespace Catena4.Core
             new[] { "The position was already lost: this holds out the longest.", "La posizione era già persa: così resiste il più a lungo possibile.", "La posición ya estaba perdida: así resiste lo máximo posible.", "A posição já estava perdida: assim resiste o máximo possível.", "すでに負けの局面で、これが一番長く粘れる手です。" },
             new[] { "It is the only move that wins.", "È l'unica mossa che vince.", "Es la única jugada que gana.", "É a única jogada que vence.", "勝てる唯一の手です。" },
             new[] { "It is the only move that holds the draw.", "È l'unica mossa che tiene la patta.", "Es la única jugada que mantiene el empate.", "É a única jogada que mantém o empate.", "引き分けを守る唯一の手です。" },
+            new[] { "At first sight another column looks better.", "A prima vista un'altra colonna sembra migliore.", "A primera vista otra columna parece mejor.", "À primeira vista outra coluna parece melhor.", "一見すると別の列の方が良さそうに見えます。" },
             new[] { "It is the quickest way to win.", "È la via più rapida per vincere.", "Es la forma más rápida de ganar.", "É o caminho mais rápido para vencer.", "一番早く勝てる手です。" },
             new[] { "It keeps the balance: with the best moves it is a draw.", "Tiene l'equilibrio: con le mosse migliori è patta.", "Mantiene el equilibrio: con las mejores jugadas es empate.", "Mantém o equilíbrio: com as melhores jogadas é empate.", "互角を保ちます。最善を続ければ引き分けです。" },
             new[] { "It makes two threats at once: only one can be stopped.", "Crea due minacce insieme: se ne può fermare una sola.", "Crea dos amenazas a la vez: solo se puede parar una.", "Cria duas ameaças ao mesmo tempo: só dá para parar uma.", "同時に二つの狙いができ、止められるのは一つだけです。" },
@@ -247,7 +248,7 @@ namespace Catena4.Core
             // regole
             new[] { "Four in a row wins. Your clock runs only on your turn.", "Quattro in fila vincono. Il tuo tempo scorre solo nel tuo turno.", "Cuatro en raya ganan. Tu reloj solo corre en tu turno.", "Quatro em linha vencem. Seu relógio só corre na sua vez.", "4つ並べると勝ち。時計は自分の番だけ進みます。" },
             new[] { "Move grades", "Il voto alle mosse", "La nota de las jugadas", "A nota das jogadas", "手の評価" },
-            new[] { "the only move that holds, and not an obvious one", "l'unica mossa che tiene il risultato, e non è ovvia", "la única que mantiene el resultado, y no es obvia", "a única que mantém o resultado, e não é óbvia", "結果を守る唯一の、気づきにくい手" },
+            new[] { "very rare: right, but hard to see", "rarissima: giusta, ma difficile da vedere", "muy rara: correcta, pero difícil de ver", "muito rara: certa, mas difícil de ver", "とても珍しい。正しいが気づきにくい手" },
             new[] { "the strongest move", "la mossa ottima", "la jugada más fuerte", "a jogada mais forte", "もっとも強い手" },
             new[] { "same result, less precise", "stesso risultato, ma meno precisa", "mismo resultado, menos precisa", "mesmo resultado, menos precisa", "結果は同じだが、正確さで劣る手" },
             new[] { "the result slips one step", "il risultato peggiora di un gradino", "el resultado empeora un escalón", "o resultado piora um degrau", "結果が一段悪くなる手" },

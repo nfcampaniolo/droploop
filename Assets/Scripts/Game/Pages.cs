@@ -83,10 +83,10 @@ namespace Catena4.Game
             
             // il logo sulla carta, sotto l'unico blocco pieno: indaco, con le onde seigaiha appena visibili
             const float top = 130f, icons = 250f, foot = 130f;
-            float free = height - top - icons - foot, h = Mathf.Clamp(free * 0.33f, 430f, 560f), logo = Mathf.Clamp(free - h - 260f, 360f, 480f);
-            float gap = (free - h - logo) / 3f, y = top + gap;
-            Logo.Make(c, 540f, y, logo);
-            y += logo + gap;
+            float free = height - top - icons - foot, h = Mathf.Clamp(free * 0.33f, 430f, 560f), logo = Mathf.Clamp((free - h - 200f) / Logo.Ratio, 520f, 760f);
+            float gap = (free - h - logo * Logo.Ratio) / 3f, y = top + gap;
+            Logo.Make(c, 540f - logo / 2f, y, logo);
+            y += logo * Logo.Ratio + gap;
             var run = _app.Save.LoadRun(); Color white = UiKit.OnFill, soft = UiKit.Hex(0xC6D0E6);
             var card = UiKit.At(UiKit.MakePanel(c, "Hero", UiKit.Me, true), X, y, W, h);
             var waves = UiKit.At(UiKit.MakePanel(card.transform, "Waves", UiKit.Alpha(white, 0.07f)), 12f, 12f, W - 24f, h - 24f);
@@ -502,7 +502,7 @@ namespace Catena4.Game
             };
             text(T("Four in a row wins. Your clock runs only on your turn."));
             head(T("Move grades"));
-            string[] notes = { T("the only move that holds, and not an obvious one"), T("the strongest move"), T("same result, less precise"), T("the result slips one step"), T("throws the game away") };
+            string[] notes = { T("very rare: right, but hard to see"), T("the strongest move"), T("same result, less precise"), T("the result slips one step"), T("throws the game away") };
             for (int i = 0; i < 5; i++)
             {
                 var cls = (MoveClass)i;

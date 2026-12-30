@@ -68,7 +68,7 @@ namespace Catena4.Core
             return best;
         }
 
-        /// <summary>Giudizio di una mossa normale. sc = punteggi esatti di tutte le colonne prima della mossa.</summary>
+        /// <summary>Giudizio di una mossa normale. Brillante e' rara: l'unica che conserva l'esito, lontana dalla fine e che non sembra la migliore (Hidden). sc = punteggi esatti di tutte le colonne prima della mossa.</summary>
         public static Judgement ClassifyPlain(int[] sc, int col, State s, int mover)
         {
             int E = s.Empties();
@@ -95,13 +95,29 @@ namespace Catena4.Core
                         for (int i = 0; i < 7; i++) if (sc[i] != Solver.Illegal && sc[i] < 0) minL = Math.Min(minL, LoseN(sc[i], E));
                         deep = minL >= 3;
                     }
-                    if (deep) j.Cls = MoveClass.Brillante;
+                    if (deep && Hidden(s, col, mover)) j.Cls = MoveClass.Brillante;
                 }
                 return j;
             }
             if (cs == bs) { j.Cls = MoveClass.Buona; return j; }
             j.Cls = bs - cs == 1 ? MoveClass.Imprecisione : MoveClass.Svista;
             return j;
+        }
+
+        /// <summary>Quante mosse in avanti si guarda "a prima vista".</summary>
+        public const int SightDepth = 3;
+
+        /// <summary>La mossa non si vede: guardando avanti 1, 2 e 3 mosse (senza eventi) c'e' sempre un'altra colonna che sembra migliore.</summary>
+        public static bool Hidden(State s, int col, int mover)
+        {
+            var sight = new SearchAi { StopEarly = false };
+            for (int d = 1; d <= SightDepth; d++)
+            {
+                int done; bool better = false; var look = sight.Scores(s, mover, 0, null, d, long.MaxValue, out done);
+                foreach (int v in look) if (v != Solver.Illegal && v > look[col]) better = true;
+                if (!better) return false;
+            }
+            return true;
         }
 
         // ---- Mosse speciali --------------------------------------------------------------
@@ -194,10 +210,10 @@ namespace Catena4.Core
             return res;
         }
 
+        /// <summary>Uno strumento non e' mai Brillante: il merito e' suo, non della mossa trovata.</summary>
         public static MoveClass ClassifyGrav(int best, int val)
         {
             int bs = Sgn(best), cs = Sgn(val);
-            if (cs > bs) return MoveClass.Brillante;
             if (val >= best) return MoveClass.Migliore;
             if (cs == bs) return MoveClass.Buona;
             return bs - cs == 1 ? MoveClass.Imprecisione : MoveClass.Svista;
@@ -207,7 +223,6 @@ namespace Catena4.Core
         {
             int bs = Sgn(best);
             double x = v.Mean;
-            if (x >= bs + 0.5) return MoveClass.Brillante;
             if (x > bs + 0.05) return MoveClass.Migliore;
             if (x >= bs - 0.05) return MoveClass.Buona;
             return bs - x < 0.75 ? MoveClass.Imprecisione : MoveClass.Svista;

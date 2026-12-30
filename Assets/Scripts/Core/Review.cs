@@ -93,6 +93,7 @@ namespace Catena4.Core
                 else if (OnlyMove && Stopped < 0) t.Add(Loc.T("It is the only move that holds the draw."));
                 else if (bs > 0) t.Add(Loc.T("It is the quickest way to win."));
                 else if (Stopped < 0) t.Add(Loc.T("It keeps the balance: with the best moves it is a draw."));
+                if (J.Cls == MoveClass.Brillante) t.Add(Loc.T("At first sight another column looks better."));
                 if (bs > 0) t.Add(TwoThreats ? Loc.T("It makes two threats at once: only one can be stopped.") : EndText(Played.End));
             }
             if (!J.Estimated && !Over && worse && Move.Special != SpecialKind.None) t.Add(Loc.T("It was better without the tool."));

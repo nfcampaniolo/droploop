@@ -28,7 +28,7 @@ namespace Catena4.Core
                 B("level25", Loc.T("Veteran"), Loc.T("Reach level {0}", 25), 25, 20),
                 B("level50", Loc.T("Champion"), Loc.T("Reach level {0}", 50), 50, 40),
                 B("level100", Loc.T("Genius"), Loc.T("Reach level {0}", 100), 100, 100),
-                B("brilliant", Loc.T("Inspired"), Loc.T("Play {0} Brilliant moves in dropLoop", 10), 10, 10),
+                B("brilliant", Loc.T("Inspired"), Loc.T("Play {0} Brilliant moves in dropLoop", 3), 3, 10),
                 B("chain", Loc.T("Unbroken"), Loc.T("Make a chain of {0} best moves", 10), 10, 15),
                 B("clean", Loc.T("Flawless"), Loc.T("Win {0} games with no Inaccuracies or Blunders", 10), 10, 20),
                 B("gravity", Loc.T("Upside down"), Loc.T("Win {0} games with Gravity", 5), 5, 10),

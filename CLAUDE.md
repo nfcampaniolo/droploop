@@ -11,7 +11,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 ## Mappa
 - `Core/Solver.cs` solutore esatto (bitboard, alfa-beta, tabella di trasposizione). Istanza per thread: ~18 MB ciascuna.
 - `Core/State.cs` posizione "dal muro" (Piece.Hum=1 tu, Ai=2, Neu=3 pedina neutra). `Flip()` = Gravita'.
-- `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista) e valore delle mosse speciali.
+- `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista) e valore delle mosse speciali. Brillante e' molto rara (circa una ogni 70 partite simulate): unica mossa giusta e a prima vista non sembra la migliore (`Hidden`); mai da una stima o da uno strumento.
 - `Core/ExactSearch.cs` valore esatto delle mosse con gli eventi gia' annunciati; `ScoresForGrade` calcola solo quanto serve al voto. `Core/OpeningBook.cs` valori esatti delle prime mosse (`Resources/opening_book.bytes`, generato da `reference/tools/make_book.c`).
 - `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`.
 - `Core/SearchAi.cs` ricerca euristica a profondita' limitata che conosce gli eventi in coda.
@@ -34,7 +34,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
 
 ## Stile
-Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco dropLoop della Home. Logo (una pedina che scende con la sua scia) e icone: `Assets/Art/make_logo.py`; in gioco `Game/Logo.cs`.
+Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco dropLoop della Home. Icona: la pedina blu che cade su quella arancio; Home: «Drop/Loop» con le pedine al posto delle o. Entrambi da `Assets/Art/make_logo.py`; in gioco `Game/Logo.cs`.
 Poche parole per schermata: un titolo, al massimo un dato, un'azione principale. Le spiegazioni stanno nel tutorial e nelle Regole. Suoni brevi e naturali (pietra, koto, campana, bambu').
 
 ## Vincoli tecnici

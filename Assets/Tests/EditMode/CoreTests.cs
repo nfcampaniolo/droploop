@@ -273,6 +273,31 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void BrilliantIsRareAndDoesNotLookLikeTheBestMove()
+        {
+            var solver = new Solver(); var look = new SearchAi { StopEarly = false }; var rnd = new Random(5); int moves = 0, brilliant = 0, only = 0;
+            for (int t = 0; t < 1500; t++)
+            {
+                int mover; var s = Brute.Random(rnd, 14 + rnd.Next(12), false, out mover); var sc = Judge.PlainScores(solver, s, mover);
+                foreach (int c in s.Legal())
+                {
+                    var j = Judge.ClassifyPlain(sc, c, s, mover); moves++;
+                    if (j.Chosen == j.Best && j.Best >= 0 && j.Keep == 1) only++;
+                    if (j.Cls != MoveClass.Brillante) continue;
+                    brilliant++; Assert.AreEqual(j.Best, j.Chosen); Assert.AreEqual(1, j.Keep); Assert.GreaterOrEqual(j.Best, 0);
+                    Assert.AreEqual(0, Judge.ThreatCols(s, Piece.Other(mover)).Count);
+                    for (int d = 1; d <= 3; d++)
+                    {
+                        int done; var v = look.Scores(s, mover, 0, null, d, long.MaxValue, out done); int top = int.MinValue;
+                        foreach (int x in v) if (x != Solver.Illegal) top = Math.Max(top, x);
+                        Assert.Greater(top, v[c]);
+                    }
+                }
+            }
+            Assert.Greater(brilliant, 0); Assert.Less(brilliant * 100, moves); Assert.Less(brilliant * 10, only);
+        }
+
+        [Test]
         public void PerfectOpponentNeverPicksAWorseMove()
         {
             var solver = new Solver(); var rnd = new Random(8); var pick = new Random(9);
@@ -292,7 +317,7 @@ namespace Catena4.Tests
             // vittoria -> patta e' un'imprecisione; vittoria -> sconfitta e' una svista
             Assert.AreEqual(MoveClass.Imprecisione, Judge.ClassifyGrav(5, 0));
             Assert.AreEqual(MoveClass.Svista, Judge.ClassifyGrav(5, -3));
-            Assert.AreEqual(MoveClass.Brillante, Judge.ClassifyGrav(0, 2));
+            Assert.AreEqual(MoveClass.Migliore, Judge.ClassifyGrav(0, 2));   // uno strumento non e' mai Brillante
             Assert.AreEqual(MoveClass.Buona, Judge.ClassifyGrav(5, 3));
         }
     }
