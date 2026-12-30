@@ -34,7 +34,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
 
 ## Stile
-Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco dropLoop della Home. Logo e icone: `Assets/Art/make_logo.py`; in gioco `Game/Logo.cs`.
+Minimale, corporate con un accento giapponese: fondo carta, indaco = tu, vermiglio = avversario, voti come timbri (pieno esatto, vuoto stima), onde solo nel blocco dropLoop della Home. Logo (una pedina che scende con la sua scia) e icone: `Assets/Art/make_logo.py`; in gioco `Game/Logo.cs`.
 Poche parole per schermata: un titolo, al massimo un dato, un'azione principale. Le spiegazioni stanno nel tutorial e nelle Regole. Suoni brevi e naturali (pietra, koto, campana, bambu').
 
 ## Vincoli tecnici
