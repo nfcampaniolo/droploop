@@ -30,7 +30,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
   `ReviewScreen` (revisione delle mosse, a fine partita e nei problemi), `BoardView` (tavola), `Pages` (Home, Profilo, Impostazioni, elenco, negozio, classifica, regole), `Tutorial` (primo avvio), `Sheet` (schede), `Skin` (cosmetici), `Icons`/`Sfx` (generati da codice), `Lane` (un Analyzer con coda per thread di lavoro).
 - `Notifications/Reminders.cs` promemoria locali (asmdef a parte, attivo solo col pacchetto Mobile Notifications). `Editor/Catena4Setup.cs` menu "DropLooP": scena, impostazioni, APK.
 - `Editor/Catena4Shots.cs` prova in Play da riga di comando (`-executeMethod Catena4.EditorTools.Catena4Shots.Run`): tocca i pulsanti veri e salva le schermate in `Builds/shots`.
-- `Resources/catena_data.json` 1000 problemi gia' verificati.
+- `Resources/catena_data.json` 1000 problemi, generati da `reference/tools/MakePuzzles.cs` + `pick_puzzles.py` e ricontrollati tutti nei test (`EveryPuzzleIsSound`): una sola prima mossa giusta, mai ovvia a prima vista. La difficolta' viene solo dalla posizione: l'avversario gioca sempre perfetto e non c'e' orologio (nemmeno nei Riscatti).
 - `reference/` NON e' compilato da Unity: prototipo web (specifica visiva e di flusso), strumenti che hanno generato i problemi, vecchia UI v1.
 
 ## Stile
@@ -42,6 +42,7 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
   Usa `Task.Run` con un `Analyzer` per ruolo (uno per l'IA, uno per i voti), continua sul thread principale con `await`.
 - `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
+- Nei problemi si va sempre avanti e indietro tra le mosse fatte (revisione), ma non si cambiano; dopo un errore la scheda dice perche'.
 - Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated` e la posizione e' un finale senza eventi (`Analyzer.IsPlainEndgame`).
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
 - Eventi (Gravita', Intruso, Turbo) casuali. In piu', solo in dropLoop, il giocatore puo' usare gli strumenti del negozio, presi con le gemme: Annulla e Gravita', al massimo uno per tipo a partita (`MatchEngine.Undo`, `CanArm`).

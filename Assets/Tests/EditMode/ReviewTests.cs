@@ -204,6 +204,13 @@ namespace Catena4.Tests
                         Assert.IsTrue(after.Over); Assert.AreEqual(h.Mover == Piece.Hum ? MatchResult.Loss : MatchResult.Win, after.Result);
                         Assert.Less(r.J.Chosen, 0.0);
                     }
+                    if (r.Cols != null)
+                    {
+                        var all = an.ExactScores(h.Before, h.Mover, long.MaxValue); CollectionAssert.AreEqual(all, r.Cols);
+                        if (h.Special == SpecialKind.None) Assert.AreEqual(r.J.Chosen, (double)r.Cols[h.Col]); Assert.AreEqual(r.J.Best, r.Cols[r.IsBest && h.Special == SpecialKind.None ? h.Col : Array.IndexOf(r.Cols, r.J.Best)]);
+                    }
+                    else Assert.Greater(h.Before.S.Empties(), Reviewer.AllColumns);
+                    if (r.Tempting >= 0) { Assert.AreNotEqual(h.Col, r.Tempting); if (r.Cols != null) Assert.Less(Judge.Sgn(r.Cols[r.Tempting]), Judge.Sgn(r.J.Best)); }
                     if (r.MissedWin >= 0) { facts++; Assert.AreEqual(1, Judge.WinN(r.J.Best, r.J.E)); }
                     if (r.TwoThreats) Assert.AreEqual(2, Judge.WinN((int)r.J.Chosen, r.J.E));
                     if (r.OnlyMove && r.J.Best > 0) Assert.AreEqual(1, r.J.Keep);

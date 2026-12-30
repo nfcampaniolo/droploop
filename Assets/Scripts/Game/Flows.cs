@@ -148,31 +148,19 @@ namespace Catena4.Game
         /// <summary>Un problema dopo l'altro. dailyDay >= 0: e' il problema di quel giorno.</summary>
         public async Task PuzzleAsync(int index, int dailyDay, CancellationToken ct)
         {
-            bool retry = false;
             while (true)
             {
                 bool daily = dailyDay >= 0;
                 var p = _app.Puzzles[index];
-                int seconds = Progression.PuzzleSeconds(p);
                 Action exit = daily ? (Action)_app.Home : () => _app.PuzzleList(PuzzlePath.League(p));
                 _app.ShowMatch(exit);
                 var start = State.FromMoves(p.m);
-                _app.Match.Setup(daily ? T("Today") : T("Puzzle {0}", index + 1), GoalOf(p), "", -1, seconds);
-                _app.Match.Board.SetState(new State(), Skin.From(_app.Prog));      // la posizione si scopre con «Via», insieme all'orologio
+                _app.Match.Setup(daily ? T("Today") : T("Puzzle {0}", index + 1), GoalOf(p), "", -1, 0);
                 if (daily) _app.Log("daily_started");
-                if (!retry)
-                {
-                    string r = await _app.NewSheet().Title(daily ? T("Today") : T("Puzzle {0}", index + 1), UiKit.Fg)
-                        .Text(GoalOf(p), UiKit.Me, 48)
-                        .Row(T("Time"), seconds + " s", UiKit.Fg)
-                        .Button("go", T("Play"), true).Button("back", T("Back"), false).ShowAsync(ct);
-                    if (r == "back") { exit(); return; }
-                }
-
                 var engine = MatchEngine.FromPosition(start, _seeds.Next(), false);
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
-                    Engine = engine, Seconds = seconds, StopOnError = true, Review = true,
+                    Engine = engine, StopOnError = true, Review = true,
                     RiscattoSource = "puz", RiscattoStart = start, RiscattoPuzzle = index + 1, AiSeed = _seeds.Next(),
                 }, ct);
 
@@ -205,6 +193,7 @@ namespace Catena4.Game
                 }
                 _app.Commit();
                 if (solved) _app.Sfx.Win(); else _app.Sfx.Lose();
+                string why = solved ? null : await WhyAsync(engine, o, ct);
 
                 int next = PuzzlePath.Next(Data.puzzleStars);
                 if (next == index) next = -1;                          // non superato: si riprova questo
@@ -213,26 +202,26 @@ namespace Catena4.Game
                 string choice;
                 while (true)
                 {
-                    choice = await PuzzleSheetAsync(o, solved, stars, rating, reward, daily, next, opened, pathGems, engine.History.Count > 0, ct);
+                    choice = await PuzzleSheetAsync(o, why, solved, stars, rating, reward, daily, next, opened, pathGems, engine.History.Count > 0, ct);
                     if (choice != "share" && choice != "review") break;
                     if (choice == "share") _app.Share(Data.dailyShare); else await ReviewAsync(engine, ct);
                     rating = null;                                     // riaprendo la scheda il numero non riparte
                 }
                 if (solved) await OfferRemindersAsync(ct);
-                if (choice == "retry") { retry = true; continue; }
-                if (choice == "next") { index = next; dailyDay = -1; retry = false; continue; }
+                if (choice == "retry") continue;
+                if (choice == "next") { index = next; dailyDay = -1; continue; }
                 exit(); return;
             }
         }
 
-        Task<string> PuzzleSheetAsync(MatchOutcome o, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int opened, int pathGems, bool review, CancellationToken ct)
+        Task<string> PuzzleSheetAsync(MatchOutcome o, string why, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int opened, int pathGems, bool review, CancellationToken ct)
         {
-            var s = _app.NewSheet().Title(solved ? T("Solved") : o.Result == MatchResult.Timeout ? T("Time's up") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
+            var s = _app.NewSheet().Title(solved ? T("Solved") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
             if (solved) s.Stars(stars);
             s.Moves(o.Moves);
             if (opened > 0) s.Text(T("Unlocked: {0}", PuzzlePath.LeagueName(opened)), PathView.ColorOf(opened), 44);
             if (pathGems > 0) s.Row(T("Stage complete"), T("+{0} gems", pathGems), UiKit.Violet);
-            if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
+            if (why != null) s.Text(why, UiKit.Fg, 34);
             if (rating.HasValue)
             {
                 var r = rating.Value; int d = r.RatingAfter - r.RatingBefore;
@@ -247,6 +236,15 @@ namespace Catena4.Game
             if (next >= 0) s.Button("next", daily ? T("Another puzzle") : T("Next puzzle"), solved && !daily);
             if (review) s.Button("review", T("Review"), false);
             return s.Button("back", daily ? T("Home") : T("All puzzles"), false).Peek().ShowAsync(ct);
+        }
+
+        /// <summary>Perche' la mossa che ha chiuso il tentativo e' sbagliata: la stessa spiegazione, esatta, della revisione.</summary>
+        async Task<string> WhyAsync(MatchEngine engine, MatchOutcome o, CancellationToken ct)
+        {
+            if (o.GoodCols == null) return null;
+            var move = engine.History.FindLast(m => m.Mover == Piece.Hum);
+            if (move.Review == null) move.Review = await Anim.Await(_app.RateLane.Run(an => Reviewer.Analyze(an, move)), ct);
+            return move.Review == null || move.Review.J.Estimated ? GoodText(o.GoodCols) : move.Review.Why();
         }
 
         static string GoodText(List<int> cols)
@@ -290,11 +288,11 @@ namespace Catena4.Game
                 var r = Data.riscatti[index];
                 var start = State.FromGrid(r.g, r.gg);
                 var engine = MatchEngine.FromPosition(start, _seeds.Next(), false);
-                var puzzle = r.p > 0 ? _app.Puzzles[r.p - 1] : null;
-                int seconds = puzzle != null ? Progression.PuzzleSeconds(puzzle) : Progression.RiscattoSeconds(start);
+                var puzzle = r.p > 0 && r.p <= _app.Puzzles.Length ? _app.Puzzles[r.p - 1] : null;
+                if (puzzle != null && State.FromMoves(puzzle.m).GridString() != r.g) puzzle = null;      // salvato da un elenco di problemi precedente
                 bool win = puzzle != null ? puzzle.k == "w" : await CanWinAsync(engine.Snapshot(), ct);
-                _app.Match.Setup(T("Redemption"), puzzle != null ? GoalOf(puzzle) : win ? T("Win from here") : T("Hold the draw"), "", -1, seconds);
-                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Seconds = seconds, StopOnError = true, Review = true, AiSeed = _seeds.Next() }, ct);
+                _app.Match.Setup(T("Redemption"), puzzle != null ? GoalOf(puzzle) : win ? T("Win from here") : T("Hold the draw"), "", -1, 0);
+                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, StopOnError = true, Review = true, AiSeed = _seeds.Next() }, ct);
 
                 bool solved = o.Result == MatchResult.Win || (!win && o.Result == MatchResult.Draw), shield = false; int gems = 0;
                 if (solved)
@@ -305,15 +303,15 @@ namespace Catena4.Game
                 }
                 else _app.Sfx.Lose();
                 _app.Commit();
-                string choice;
+                string why = solved ? null : await WhyAsync(engine, o, ct), choice;
                 while (true)
                 {
                     var s = _app.NewSheet();
                     if (solved) s.Title(T("Solved"), UiKit.Me).Text(T("This mistake is off your list.") + (gems > 0 ? " " + T("+{0} gems.", gems) : ""));
                     else
                     {
-                        s.Title(o.Result == MatchResult.Timeout ? T("Time's up") : T("Not yet"), UiKit.Red);
-                        if (o.GoodCols != null) s.Text(GoodText(o.GoodCols));
+                        s.Title(T("Not yet"), UiKit.Red);
+                        if (why != null) s.Text(why, UiKit.Fg, 34);
                         s.Text(T("It stays on your list: try again whenever you like."));
                         s.Button("retry", T("Try again"), true);
                     }

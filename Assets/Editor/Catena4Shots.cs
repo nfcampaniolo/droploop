@@ -132,7 +132,7 @@ namespace Catena4.EditorTools
                 if (page == "Puzzles" && (Find("P0") == null || Find("P1") != null)) { _bad++; Note("problemi non in ordine"); }
             }
             app.Home(); yield return Wait(0.3f);
-            Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi"); Tap("go");
+            Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi");
             yield return Until(() => Find("Column0") != null, 10f); Tap("Column0");
             yield return Until(() => Find("retry") != null || Find("back") != null, 30f); yield return Wait(1f); Shot("04_errore");
             Tap("review"); yield return ReviewTour(app, "18_revisione_problema", false);
@@ -183,7 +183,7 @@ namespace Catena4.EditorTools
                     if (mine == 1 && k == 0)
                     {
                         Tap("ReviewLive"); yield return Until(() => GameObject.Find("Review") != null, 5f); yield return Wait(1.5f); Shot("18_revisione_durante");
-                        app.Back(); yield return Until(() => GameObject.Find("Review") == null && Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null), 5f);
+                        Tap("ReviewNext"); yield return Wait(1.2f); Shot("18_revisione_durante_2"); Tap("ReviewNext"); yield return Until(() => GameObject.Find("Review") == null && Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null), 5f);
                     }
                     var sc = best.Scores(((MatchConfig)cfg.GetValue(app.Match)).Engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
                     int col = Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First();
@@ -202,8 +202,8 @@ namespace Catena4.EditorTools
                 var stars = app.Save.Data.puzzleStars; Array.Clear(stars, 0, stars.Length);
                 for (int i = 0; i < at; i++) stars[i] = 1 + i % 3;
                 int gems = app.Prog.Gems;
-                app.Run(ct => app.Flows.PuzzleAsync(at, -1, ct)); yield return Wait(0.4f); Tap("go"); yield return Wait(0.3f);
-                for (int mine = 0; mine < 10; mine++)
+                app.Run(ct => app.Flows.PuzzleAsync(at, -1, ct)); yield return Wait(0.4f);
+                for (int mine = 0; mine < 22; mine++)
                 {
                     yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || GameObject.Find("PathShow") != null || Find("retry") != null, 20f);
                     if (GameObject.Find("PathShow") != null || Find("retry") != null) break;

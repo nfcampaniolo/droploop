@@ -24,7 +24,8 @@ namespace Catena4.Game
         readonly bool _live;                 // problema ancora in corso: niente continuazioni, svelerebbero la soluzione
         readonly RectTransform _root, _grade, _strip;
         readonly BoardView _board;
-        readonly Text _count, _why;
+        readonly Text _count, _why, _nextText, _prevText;
+        readonly Text[] _cols = new Text[7];  // sotto la tavola: come finisce ogni colonna
         readonly Image[] _rows = new Image[2]; readonly Text[] _labels = new Text[2], _values = new Text[2]; readonly Image[] _icons = new Image[2];
         readonly Image _cursor;
         readonly Button _prev, _next;
@@ -76,7 +77,8 @@ namespace Catena4.Game
             _board = new BoardView(box);
             UiKit.At(_board.Root, 50f, 84f, BoardView.Width, BoardView.Height);
             _board.Landed += (row, piece) => app.Sfx.Drop(row, piece);
-            _why = UiKit.At(UiKit.Paragraph(UiKit.MakeLabel(box, "Why", "", 32, UiKit.Fg, TextAnchor.UpperLeft)), 50f, 938f, 980f, 236f);
+            _why = UiKit.At(UiKit.Paragraph(UiKit.MakeLabel(box, "Why", "", 32, UiKit.Fg, TextAnchor.UpperLeft)), 50f, 984f, 980f, 194f);
+            for (int c = 0; c < 7; c++) _cols[c] = UiKit.At(UiKit.MakeLabel(box, "Outcome" + c, "", 32, UiKit.Muted, TextAnchor.MiddleCenter), 50f + c * BoardView.Cell, 928f, BoardView.Cell, 46f);
             for (int k = 0; k < 2; k++)
             {
                 bool best = k == 1;
@@ -89,14 +91,14 @@ namespace Catena4.Game
             _strip = UiKit.At(UiKit.NewRect("Strip", box), 50f, 1364f, 980f, 50f);
             _cursor = UiKit.At(UiKit.MakePanel(box, "Cursor", UiKit.Me), 50f, 1412f, Chip, 4f);
             Text t;
-            _prev = UiKit.At(UiKit.MakeAction(box, "ReviewPrev", T("Previous"), false, () => Go(_i - 1), out t), 50f, 1428f, 482f, 96f);
-            _next = UiKit.At(UiKit.MakeAction(box, "ReviewNext", T("Next"), true, () => Go(_i + 1), out t), 548f, 1428f, 482f, 96f);
+            _prev = UiKit.At(UiKit.MakeAction(box, "ReviewPrev", T("Previous"), false, () => Go(_i - 1), out t), 50f, 1428f, 482f, 96f); _prevText = t;
+            _next = UiKit.At(UiKit.MakeAction(box, "ReviewNext", T("Next"), true, () => Go(_i + 1), out t), 548f, 1428f, 482f, 96f); _nextText = t;
             Anim.Appear(_root, box, 0f, 0.2f);
             RefreshStrip();
             Open(live ? _h.FindLastIndex(m => m.Mover == Piece.Hum) : 0);
         }
 
-        void Go(int i) { if (i < 0 || i >= _h.Count) return; _app.Sfx.Tap(); Open(i); }
+        void Go(int i) { if (_live && i == _h.Count) { _app.Sfx.Tap(); _closed = true; return; } if (i < 0 || i >= _h.Count) return; _app.Sfx.Tap(); Open(i); }
 
         // ---- calcolo ----
 
@@ -160,7 +162,8 @@ namespace Catena4.Game
             if (_job != null && _at != i && (m.Review == null || (_long && m.Review.Provisional))) _job.Cancel();
             bool mine = m.Mover == Piece.Hum;
             _count.text = i + 1 + " / " + _h.Count;
-            _prev.interactable = i > 0; _next.interactable = i < _h.Count - 1;
+            _prev.interactable = i > 0; _prevText.color = i > 0 ? UiKit.Fg : UiKit.Neutral; _next.interactable = _live || i < _h.Count - 1;
+            _nextText.text = _live && i == _h.Count - 1 ? T("Play") : T("Next");      // problema in corso: oltre l'ultima mossa si torna a giocare
             _cursor.gameObject.SetActive(mine);
             if (mine) UiKit.At(_cursor, 50f + _h.FindAll(x => x.Mover == Piece.Hum).IndexOf(m) * Step, 1412f, Chip, 4f);
             var ct = Restart();
@@ -181,6 +184,7 @@ namespace Catena4.Game
             UiKit.At(UiKit.MakeLabel(_grade, "Who", who, 32, UiKit.Muted, TextAnchor.MiddleRight), 480f, 0f, 500f, 68f);
             _rows[0].gameObject.SetActive(r != null && !r.J.Estimated);
             _rows[1].gameObject.SetActive(r != null && !r.J.Estimated && !r.IsBest);
+            ShowColumns(r);
             _why.text = r == null ? T("Analysing…") : r.Why();
             _why.color = r == null ? UiKit.Muted : UiKit.Fg;
             if (r == null) return;
@@ -189,6 +193,18 @@ namespace Catena4.Game
             Row(0, T(r.IsBest ? "Best: column {0}" : "Played: column {0}", m.Col + 1), r.PlayedOutcome, r.SideOf(r.J.Chosen), r.Played);
             Row(1, T("Best: column {0}", r.BestCol + 1), r.BestOutcome, r.SideOf(r.J.Best), r.Best);
             Stamp(); MarkBest();
+        }
+
+        /// <summary>L'esito esatto di ogni colonna, dal punto di vista del giocatore: +4 vince in 4 mosse, = patta, −3 perde in 3. In grassetto quella giocata.</summary>
+        void ShowColumns(MoveReview r)
+        {
+            for (int c = 0; c < 7; c++)
+            {
+                int v = r == null || r.Cols == null ? Solver.Illegal : r.Cols[c], side = v == Solver.Illegal ? 0 : r.SideOf(v);
+                _cols[c].text = v == Solver.Illegal ? "" : v == 0 ? "=" : (side > 0 ? "+" : "−") + (v > 0 ? Judge.WinN(v, r.J.E) : Judge.LoseN(v, r.J.E));
+                _cols[c].color = side > 0 ? UiKit.Me : side < 0 ? UiKit.Red : UiKit.Bonus;
+                _cols[c].fontStyle = c == _h[_i].Col ? FontStyle.Bold : FontStyle.Normal;
+            }
         }
 
         void Row(int k, string label, string value, int side, ReviewLine line)

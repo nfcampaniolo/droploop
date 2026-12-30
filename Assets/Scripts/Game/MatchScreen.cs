@@ -13,7 +13,7 @@ namespace Catena4.Game
     {
         public MatchEngine Engine;
         public string Title, Goal;
-        public double Seconds, Increment;
+        public double Seconds, Increment;   // Seconds 0 = senza orologio (Problemi e Riscatti: la difficolta' e' solo la posizione)
         public bool StopOnError;        // Problemi e Riscatti: Imprecisione o Svista chiudono la partita
         public string RiscattoSource;   // "inf" | "puz"; null = non salvare gli errori
         public State RiscattoStart;     // Problemi: si salva l'inizio, per rigiocarlo tutto; null = la posizione dell'errore
@@ -22,7 +22,7 @@ namespace Catena4.Game
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
         public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
-        public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante, a orologio fermo
+        public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante
     }
 
     public sealed class MatchOutcome
@@ -53,13 +53,13 @@ namespace Catena4.Game
         readonly Text _title, _clock, _score, _scoreLabel, _goal, _chainText, _you, _foe;
         readonly RectTransform _banners, _badge, _strip;
         readonly Image _chainPill, _turnLine;
-        readonly Text _reviewText;
+        readonly Text _reviewText, _aheadText;
 
         // strumenti sotto la tavola, per ToolKind
         readonly Image[] _tools = new Image[Tools.Count], _toolIcons = new Image[Tools.Count];
         readonly Text[] _toolTexts = new Text[Tools.Count];
         bool _undoAsked, _armed, _reviewAsked;
-        readonly Button _review;
+        readonly Button _review, _ahead;    // indietro tra le mosse fatte; avanti si accende nella revisione, che sta allo stesso posto
 
         MatchConfig _cfg;
         double _left;
@@ -114,8 +114,10 @@ namespace Catena4.Game
             }
 
             Text rt;
-            _review = UiKit.At(UiKit.MakeAction(box, "ReviewLive", "", false, () => { if (_waiting && !_confirming) { app.Sfx.Tap(); _reviewAsked = true; } }, out rt), 50f, 1312f, 980f, 100f);
+            _review = UiKit.At(UiKit.MakeAction(box, "ReviewLive", "", false, () => { if (_waiting && !_confirming) { app.Sfx.Tap(); _reviewAsked = true; } }, out rt), 50f, 1312f, 482f, 96f);
             _review.gameObject.SetActive(false); _reviewText = rt;
+            _ahead = UiKit.At(UiKit.MakeAction(box, "Ahead", "", false, () => { }, out rt), 548f, 1312f, 482f, 96f);
+            _ahead.gameObject.SetActive(false); _ahead.interactable = false; _aheadText = rt;
 
             Root.gameObject.SetActive(false);
         }
@@ -130,6 +132,9 @@ namespace Catena4.Game
             App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); _stripCount = 0;
             SetChain(0, false); ShowTurn(0);
             _left = seconds; _playing = false; ShowClock(1.0);
+            // senza orologio l'obiettivo prende il suo posto
+            bool timed = seconds > 0; _clock.gameObject.SetActive(timed);
+            _goal.fontSize = _goal.resizeTextMaxSize = timed ? 34 : 54; _goal.color = timed ? UiKit.Muted : UiKit.Fg; UiKit.At(_goal, 50f, timed ? 122f : 98f, 640f, timed ? 46f : 74f);
         }
 
         /// <summary>
@@ -214,8 +219,10 @@ namespace Catena4.Game
         void RefreshTools()
         {
             bool show = _cfg != null && _cfg.Tools;
-            _review.gameObject.SetActive(_cfg != null && _cfg.Review && _stripCount > 0); _reviewText.text = T("Review");
-            _review.interactable = _waiting;
+            bool steps = _cfg != null && _cfg.Review;
+            _review.gameObject.SetActive(steps); _ahead.gameObject.SetActive(steps); _reviewText.text = T("Previous"); _aheadText.text = T("Next");
+            _review.interactable = _waiting && _stripCount > 0;
+            _reviewText.color = _stripCount > 0 ? UiKit.Fg : UiKit.Neutral; _aheadText.color = UiKit.Neutral;
             for (int i = 0; i < Tools.Count; i++)
             {
                 _tools[i].gameObject.SetActive(show);
@@ -308,6 +315,7 @@ namespace Catena4.Game
                     if (_reviewAsked) return Reviewed;
                     if (_chosen >= 0 && e.S.H[_chosen] < 6) return _chosen;
                     await Anim.Frame(ct);
+                    if (_cfg.Seconds <= 0) continue;
                     _left -= Anim.Dt * e.ClockSpeed;
                     ShowClock(e.ClockSpeed);
                     if (_left <= 0.0) { _left = 0.0; return Timeout; }

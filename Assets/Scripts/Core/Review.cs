@@ -25,9 +25,11 @@ namespace Catena4.Core
         public int BestCol;
         public bool Provisional;       // stima del primo giro: il calcolo esatto deve ancora essere fatto
         public ReviewLine Played = new ReviewLine(), Best = new ReviewLine();   // vuote se il voto e' stimato
+        /// <summary>Punteggio esatto di ogni colonna (Illegal = piena), da AllColumns caselle libere in giu'; altrimenti null.</summary>
+        public int[] Cols;
         // fatti
         public bool Over; public MatchResult Result; public bool ByFlip;         // la mossa chiude la partita
-        public int MissedWin = -1, LeftOpen = -1, OpenedFor = -1, Stopped = -1;  // colonne, -1 = non e' successo
+        public int MissedWin = -1, LeftOpen = -1, OpenedFor = -1, Stopped = -1, Tempting = -1;  // colonne, -1 = non e' successo
         public bool TwoThreats, OnlyMove, EventsCounted;
 
         /// <summary>Nessuna mossa valeva di piu'. Con uno strumento la colonna migliore puo' essere la stessa, ma senza usarlo.</summary>
@@ -61,6 +63,8 @@ namespace Catena4.Core
             }
         }
 
+        string Reply() { return Played.Cols.Count > 1 ? Loc.T("The other side answers in column {0}.", Col(Played.Cols[1])) : ""; }
+
         /// <summary>Perche' la mossa ha questo voto.</summary>
         public string Why()
         {
@@ -83,7 +87,8 @@ namespace Catena4.Core
             else if (!Over && worse && cs != bs)
             {
                 if (bs > 0 && MissedWin < 0) { t.Add(Loc.T("There was a forced win in column {0}.", Col(BestCol))); if (cs == 0) t.Add(EndText(Best.End)); }
-                if (cs < 0 && LeftOpen < 0 && OpenedFor < 0) { t.Add(Loc.T("With the best replies it now loses.")); t.Add(EndText(Played.End)); }
+                if (cs < 0 && LeftOpen < 0 && OpenedFor < 0) { t.Add(Loc.T("With the best replies it now loses.")); t.Add(Reply()); t.Add(EndText(Played.End)); }
+                if (cs == 0) t.Add(Reply());
                 if (cs < 0 && bs == 0) t.Add(Loc.T("Column {0} held the draw.", Col(BestCol)));
             }
             else if (!Over && worse && bs > 0 && MissedWin < 0) t.Add(Loc.T("It still wins, but in {0} instead of {1}.", Moves(Judge.WinN((int)Math.Round(J.Chosen), J.E)), Moves(Judge.WinN(best, J.E))));
@@ -95,7 +100,9 @@ namespace Catena4.Core
                 else if (OnlyMove && Stopped < 0) t.Add(Loc.T("It is the only move that holds the draw."));
                 else if (bs > 0) t.Add(Loc.T("It is the quickest way to win."));
                 else if (Stopped < 0) t.Add(Loc.T("It keeps the balance: with the best moves it is a draw."));
-                if (J.Cls == MoveClass.Brillante) t.Add(Loc.T("At first sight another column looks better."));
+                if (J.Cls == MoveClass.Brillante) t.Add(Tempting < 0 || Cols == null ? Loc.T("At first sight another column looks better.")
+                    : Cols[Tempting] == 0 ? Loc.T("At first sight column {0} looks better, but it only draws.", Col(Tempting))
+                    : Loc.T("At first sight column {0} looks better, but it loses in {1}.", Col(Tempting), Moves(Judge.LoseN(Cols[Tempting], J.E))));
                 if (bs > 0) t.Add(TwoThreats ? Loc.T("It makes two threats at once: only one can be stopped.") : EndText(Played.End));
             }
             if (!J.Estimated && !Over && worse && Move.Special != SpecialKind.None) t.Add(Loc.T("It was better without the tool."));
@@ -112,6 +119,8 @@ namespace Catena4.Core
         public const int TableLog = 23;
         /// <summary>Una linea vinta si segue fino alla fine se finisce entro queste mosse (di entrambi), altrimenti se ne mostra l'inizio.</summary>
         public const int FullLine = 15, ShortLine = 7;
+        /// <summary>Fino a queste caselle libere si calcola l'esito di tutte le colonne (tutti i problemi ci stanno).</summary>
+        public const int AllColumns = 28;
         const long ShortLineNodes = 1000000L;
         static readonly int[] Order = { 3, 2, 4, 1, 5, 0, 6 };
 
@@ -156,6 +165,8 @@ namespace Catena4.Core
             r.OnlyMove = r.IsBest && !r.J.Estimated && m.Special == SpecialKind.None && r.J.Keep == 1 && legal > 1;
             if (r.J.Estimated) return r;
 
+            if (s.Empties() <= AllColumns) r.Cols = an.ExactScores(m.Before, me, nodes);
+            if (r.J.Cls == MoveClass.Brillante) r.Tempting = Judge.Tempting(s, me);
             r.Played = Line(an, m.Before, me, m.Col, m.Special, (int)Math.Round(r.J.Chosen), nodes);
             r.Best = r.IsBest ? r.Played : Line(an, m.Before, me, r.BestCol, SpecialKind.None, r.J.Best, nodes);
             return an.Cancel.IsCancellationRequested ? null : r;

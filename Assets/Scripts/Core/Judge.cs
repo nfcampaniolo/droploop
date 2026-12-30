@@ -121,6 +121,14 @@ namespace Catena4.Core
             return true;
         }
 
+        /// <summary>La colonna che a prima vista sembra la migliore.</summary>
+        public static int Tempting(State s, int mover)
+        {
+            int done, best = -1; var look = new SearchAi { StopEarly = false }.Scores(s, mover, 0, null, SightDepth, long.MaxValue, out done);
+            foreach (int c in new[] { 3, 2, 4, 1, 5, 0, 6 }) if (look[c] != Solver.Illegal && (best < 0 || look[c] > look[best])) best = c;
+            return best;
+        }
+
         // ---- Mosse speciali --------------------------------------------------------------
 
         /// <summary>

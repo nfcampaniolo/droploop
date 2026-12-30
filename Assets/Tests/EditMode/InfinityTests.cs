@@ -415,6 +415,42 @@ namespace Catena4.Tests
             }
         }
 
+        /// <summary>I problemi pubblicati: una sola prima mossa giusta, mai ovvia, e con l'avversario perfetto l'esito e' quello promesso, in quante mosse promesse.</summary>
+        static void CheckPuzzles(int part, int of)
+        {
+            var text = System.IO.File.ReadAllText("Assets/Resources/catena_data.json"); var an = new Analyzer(); var look = new SearchAi { StopEarly = false }; var rnd = new Random(part); int i = -1;
+            foreach (System.Text.RegularExpressions.Match x in System.Text.RegularExpressions.Regex.Matches(text, "\\{\"m\":\"(\\d+)\",\"k\":\"(.)\",\"n\":(\\d+),\"o\":(\\d+),\"t\":(\\d+)\\}"))
+            {
+                i++; int n = int.Parse(x.Groups[3].Value), tier = int.Parse(x.Groups[5].Value); bool win = x.Groups[2].Value == "w";
+                Assert.AreEqual(1 + i / 100, tier); if (i % of != part) continue;
+                var s = State.FromMoves(x.Groups[1].Value); var sc = Judge.PlainScores(an.Exact, s, Piece.Hum); int best = int.MinValue, right = -1, keep = 0, done;
+                foreach (int c in s.Legal()) if (sc[c] > best) { best = sc[c]; right = c; }
+                foreach (int c in s.Legal()) if (Judge.Sgn(sc[c]) == Judge.Sgn(best)) keep++;
+                Assert.AreEqual(win ? 1 : 0, Judge.Sgn(best)); Assert.AreEqual(1, keep, "problema " + (i + 1));
+                Assert.AreEqual(0, Judge.ThreatCols(s, Piece.Hum).Count + Judge.ThreatCols(s, Piece.Ai).Count);
+                var v = look.Scores(s, Piece.Hum, 0, null, 1, long.MaxValue, out done); bool other = false; foreach (int c in s.Legal()) if (c != right && v[c] >= v[right]) other = true;
+                Assert.IsTrue(other, "ovvio " + (i + 1));
+                var m = MatchEngine.FromPosition(s, 5, false); int mine = 0;
+                while (!m.Over)
+                {
+                    int col = m.Turn == Piece.Hum ? BestCol(an, m) : -1;
+                    if (col >= 0) mine++;
+                    else
+                    {
+                        var a = an.Scores(m.Snapshot(), Piece.Ai, 4, 1000); Assert.IsTrue(an.LastWasExact); int top = int.MinValue; foreach (int q in a) if (q != Solver.Illegal) top = Math.Max(top, q);
+                        col = MatchEngine.ChooseAiMove(an, m.Snapshot(), m.Plan, rnd); Assert.AreEqual(top, a[col]);      // l'avversario gioca sempre una mossa ottima
+                    }
+                    m.Play(col, SpecialKind.None);
+                }
+                Assert.AreEqual(win ? MatchResult.Win : MatchResult.Draw, m.Result); if (win) Assert.AreEqual(n, mine, "mosse " + (i + 1));
+            }
+            Assert.AreEqual(999, i);
+        }
+        [Test] public void EveryPuzzleIsSoundA() { CheckPuzzles(0, 4); }
+        [Test] public void EveryPuzzleIsSoundB() { CheckPuzzles(1, 4); }
+        [Test] public void EveryPuzzleIsSoundC() { CheckPuzzles(2, 4); }
+        [Test] public void EveryPuzzleIsSoundD() { CheckPuzzles(3, 4); }
+
         static string Dump(MatchEngine m)
         {
             string s = m.S.GridString() + "|" + m.S.G + "|" + m.Ply + "|" + m.Turn + "|" + m.Over + "|" + m.SystemEventsSoFar + "|" + m.TurboUntilPly + "|" + m.UsedGravity + "|" + m.GravityHappened;
@@ -470,7 +506,6 @@ namespace Catena4.Tests
                 if (best > 0) wins++; else draws++;
             }
             Assert.AreEqual(4, wins); Assert.AreEqual(4, draws);
-            Assert.AreEqual(18 + 3 * 21, Progression.RiscattoSeconds(new State()));
         }
 
         [Test]
