@@ -88,7 +88,8 @@ namespace Catena4.Game
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
         public void Masters() { _pages.MastersPage(NewPage(Home, "Masters")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
-        public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
+        /// <summary>mine: si apre intorno alla posizione del giocatore invece che dal primo.</summary>
+        public void Ranking(bool byLevel, bool mine = false) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, mine, ct)); }
         public void Shop() { Shop("disc"); }
         /// <summary>tab: disc, board, fx oppure tool.</summary>
         public void Shop(string tab) { _pages.Shop(NewPage(Profile, "Shop"), tab); }

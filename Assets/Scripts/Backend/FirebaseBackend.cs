@@ -72,26 +72,56 @@ namespace Catena4.Backend
             await InTime(_db.Collection(UsersCollection).Document(UserId).SetAsync(doc));
         }
 
-        public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
+        public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after)
         {
-            Task<QuerySnapshot> query = _db.Collection(ScoresCollection)
-                .OrderByDescending(byLevel ? "levels" : "score").Limit(count).GetSnapshotAsync(Source.Server);   // mai dalla cache: senza rete si deve sapere
+            // le due coppie di campi hanno un indice in firebase/firestore.indexes.json
+            Query q = _db.Collection(ScoresCollection).OrderByDescending(byLevel ? "levels" : "score").OrderByDescending(byLevel ? "score" : "levels").Limit(count);
+            var last = after as DocumentSnapshot;
+            if (last != null) q = q.StartAfter(last);
+            Task<QuerySnapshot> query = q.GetSnapshotAsync(Source.Server);   // mai dalla cache: senza rete si deve sapere
             await InTime(query);
-            QuerySnapshot snap = query.Result;
             var list = new List<ScoreEntry>();
-            foreach (DocumentSnapshot doc in snap.Documents)
-            {
-                Dictionary<string, object> d = doc.ToDictionary();
-                list.Add(new ScoreEntry
-                {
-                    Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "?",
-                    Tag = Catena4.Core.Nickname.Tag(doc.Id),
-                    Score = d.ContainsKey("score") ? Convert.ToInt32(d["score"]) : 0,
-                    Levels = d.ContainsKey("levels") ? Convert.ToInt32(d["levels"]) : 0,
-                    Me = doc.Id == UserId,
-                });
-            }
+            foreach (DocumentSnapshot doc in query.Result.Documents) list.Add(Entry(doc));
             return list;
+        }
+
+        public async Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel)
+        {
+            var list = new List<ScoreEntry>();
+            Task<DocumentSnapshot> mine = _db.Collection(ScoresCollection).Document(UserId).GetSnapshotAsync(Source.Server);
+            await InTime(mine);
+            if (!mine.Result.Exists) return list;
+            Task<QuerySnapshot> query = _db.Collection(ScoresCollection).OrderBy(byLevel ? "levels" : "score").OrderBy(byLevel ? "score" : "levels")
+                .StartAfter(mine.Result).Limit(above).GetSnapshotAsync(Source.Server);          // al contrario: da chi mi sta appena sopra in su
+            await InTime(query);
+            foreach (DocumentSnapshot doc in query.Result.Documents) list.Insert(0, Entry(doc));
+            list.Add(Entry(mine.Result));
+            return list;
+        }
+
+        ScoreEntry Entry(DocumentSnapshot doc)
+        {
+            Dictionary<string, object> d = doc.ToDictionary();
+            return new ScoreEntry
+            {
+                Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "?",
+                Tag = Catena4.Core.Nickname.Tag(doc.Id),
+                Score = d.ContainsKey("score") ? Convert.ToInt32(d["score"]) : 0,
+                Levels = d.ContainsKey("levels") ? Convert.ToInt32(d["levels"]) : 0,
+                Me = doc.Id == UserId, Cursor = doc,
+            };
+        }
+
+        public async Task<int> RankAsync(int bestScore, int bestLevels, bool byLevel)
+        {
+            if (bestScore <= 0 && bestLevels <= 0) return 0;
+            string main = byLevel ? "levels" : "score", other = byLevel ? "score" : "levels";
+            int a = byLevel ? bestLevels : bestScore, b = byLevel ? bestScore : bestLevels;
+            CollectionReference all = _db.Collection(ScoresCollection);      // li conta il server: non si scaricano
+            Task<AggregateQuerySnapshot> above = all.WhereGreaterThan(main, a).Count.GetSnapshotAsync(AggregateSource.Server);
+            Task<AggregateQuerySnapshot> tied = all.WhereEqualTo(main, a).WhereGreaterThan(other, b).Count.GetSnapshotAsync(AggregateSource.Server);
+            await InTime(Task.WhenAll(above, tied));
+            return (int)(above.Result.Count + tied.Result.Count) + 1;
         }
 
         static async Task InTime(Task task)

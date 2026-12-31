@@ -10,6 +10,7 @@ namespace Catena4.Backend
         public int Score;
         public int Levels;     // livelli superati: quello raggiunto e' uno in piu'
         public bool Me;
+        public object Cursor;  // da qui riparte la pagina dopo (solo il backend sa cos'e')
     }
 
     /// <summary>
@@ -28,7 +29,12 @@ namespace Catena4.Backend
         Task SubmitScoreAsync(string nick, int bestScore, int bestLevels);
         /// <summary>Riscrive per intero il documento privato del giocatore (UserDoc).</summary>
         Task SaveUserAsync(Dictionary<string, object> doc);
-        Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel);
+        /// <summary>Una pagina della classifica, dal primo oppure da dopo `after` (Cursor dell'ultima riga). A pari dato principale conta l'altro.</summary>
+        Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after);
+        /// <summary>Il giocatore e fino a `above` righe subito sopra di lui, in ordine: l'ultima e' la sua. Vuota se non e' in classifica.</summary>
+        Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel);
+        /// <summary>La posizione di chi ha questi record (da 1); 0 se non si sa.</summary>
+        Task<int> RankAsync(int bestScore, int bestLevels, bool byLevel);
         void LogEvent(string name, Dictionary<string, object> parameters);
     }
 }

@@ -222,9 +222,9 @@ namespace Catena4.Game
         // ================================================================ Classifica
 
         /// <summary>Solo due dati per giocatore: livello massimo e punteggio massimo. Si ordina per l'uno o per l'altro.</summary>
-        public async Task RankingAsync(RectTransform page, bool byLevel, CancellationToken ct)
+        public async Task RankingAsync(RectTransform page, bool byLevel, bool mine, CancellationToken ct)
         {
-            const int top = 20;
+            const int pageSize = 50, above = 8; const float near = 900f;      // quanto manca al fondo quando si carica la pagina dopo
             var content = UiKit.MakeScroll(page, 400f); var c = Column(content, 400f);
             Header(c, T("Leaderboard"));
             for (int i = 0; i < 2; i++)
@@ -235,25 +235,62 @@ namespace Catena4.Game
                 UiKit.At(UiKit.MakePanel(tab.transform, "Line", on ? UiKit.Me : UiKit.Line), 0f, on ? 96f : 98f, 490f, on ? 4f : 2f);
                 UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.Ranking(level); });
             }
-            List<Backend.ScoreEntry> list = null;
+            var save = _app.Save; var view = (RectTransform)content.parent; List<Backend.ScoreEntry> list = null; int rank = 0;
             try
             {
-                await _app.Backend.SubmitScoreAsync(_app.Save.Data.nick, _app.Save.TopScore, _app.Save.TopLevels);
-                list = await _app.Backend.TopScoresAsync(top, byLevel);
+                await _app.Backend.SubmitScoreAsync(save.Data.nick, save.TopScore, save.TopLevels);
+                rank = await _app.Backend.RankAsync(save.TopScore, save.TopLevels, byLevel);
+                if (mine) list = await _app.Backend.AroundMeAsync(above, byLevel);
+                if (list == null || list.Count == 0) { mine = false; list = await _app.Backend.TopScoresAsync(pageSize, byLevel, null); }
             }
-            catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); list = null; }
             ct.ThrowIfCancellationRequested();
 
-            float y = 280f;
+            // in cima sempre la propria riga con la posizione vera, e il modo per arrivarci
+            float y = 280f, myY = -1f;
+            UiKit.At(UiKit.MakePanel(c, "Mine", UiKit.Alpha(UiKit.Me, 0.08f), true), X - 20f, y, W + 40f, 118f);
+            RankRow(c, rank > 0 ? App.Num(rank) : "–", new Backend.ScoreEntry { Name = save.Data.nick, Score = save.TopScore, Levels = save.TopLevels, Me = true }, byLevel, y, false);
+            y += 138f;
+            if (mine) { Btn(c, "GoTop", T("Back to the top"), false, X, y, W, 88f, () => _app.Ranking(byLevel)); y += 108f; }
+            else if (list != null && rank > 0)
+            {
+                Btn(c, "GoMine", T("Go to your position"), false, X, y, W, 88f, () =>
+                {
+                    if (myY < 0f) _app.Ranking(byLevel, true);                       // non ancora caricata: si riapre la classifica da li'
+                    else GlideTo(content, Mathf.Clamp(myY - view.rect.height * 0.4f, 0f, Mathf.Max(0f, content.rect.height - view.rect.height)), ct);
+                });
+                y += 108f;
+            }
             string note = list == null ? T("No connection. Try again later.") : _app.Backend.Online ? null : T("The world leaderboard is coming soon.");
-            bool me = false;
-            if (list != null) for (int i = 0; i < list.Count; i++) { RankRow(c, (i + 1).ToString(), list[i], byLevel, y); me |= list[i].Me; y += 120f; }
-            if (!me) { RankRow(c, "–", new Backend.ScoreEntry { Name = _app.Save.Data.nick, Score = _app.Save.TopScore, Levels = _app.Save.TopLevels, Me = true }, byLevel, y); y += 120f; }
             if (note != null) { Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f); y += 84f; }
-            content.sizeDelta = new Vector2(0f, y + 60f); c.sizeDelta = new Vector2(1080f, y + 60f);     // lunga quanto l'elenco: cosi' scorre fino in fondo
+
+            Action fit = () => { content.sizeDelta = new Vector2(0f, y + 60f); c.sizeDelta = new Vector2(1080f, y + 60f); };     // lunga quanto l'elenco
+            int place = mine && list.Count > above ? Mathf.Max(0, rank - list.Count) : 0;
+            bool more = mine;                                                        // dopo la propria riga ci sono gli altri
+            while (list != null)
+            {
+                foreach (var e in list) { if (e.Me) myY = y; RankRow(c, App.Num(++place), e, byLevel, y); y += 120f; }
+                fit();
+                if (!more && list.Count < pageSize) return;
+                more = false;
+                while (content.anchoredPosition.y + view.rect.height < y - near) await Anim.Frame(ct);
+                object after = list[list.Count - 1].Cursor;
+                try { list = await _app.Backend.TopScoresAsync(pageSize, byLevel, after); }
+                catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); Label(c, T("No connection. Try again later."), 34, UiKit.Muted, X, y + 24f, W, 60f); y += 84f; list = null; }
+                ct.ThrowIfCancellationRequested();
+                if (list != null && list.Count == 0) return;
+            }
+            fit();
         }
 
-        void RankRow(Transform c, string place, Backend.ScoreEntry e, bool byLevel, float y)
+        static async void GlideTo(RectTransform content, float to, CancellationToken ct)
+        {
+            float from = content.anchoredPosition.y;
+            try { for (float t = 0f; t < 1f; ) { t = Mathf.Min(1f, t + Anim.Dt / 0.4f); content.anchoredPosition = new Vector2(0f, Mathf.Lerp(from, to, Anim.Smooth(t))); await Anim.Frame(ct); } }
+            catch (OperationCanceledException) { }
+        }
+
+        void RankRow(Transform c, string place, Backend.ScoreEntry e, bool byLevel, float y, bool rule = true)
         {
             var color = e.Me ? UiKit.Me : UiKit.Fg;
             Label(c, place, 38, UiKit.Muted, X, y, 80f, 118f);
@@ -262,7 +299,7 @@ namespace Catena4.Game
             if (tag) Label(c, e.Tag, 28, UiKit.Muted, X + 90f, y + 68f, 420f, 40f);
             Label(c, T("Level {0}", e.Levels + 1), 38, byLevel ? color : UiKit.Muted, X + 500f, y, 240f, 118f, TextAnchor.MiddleRight, byLevel);
             Label(c, App.Num(e.Score), 38, byLevel ? UiKit.Muted : color, X + 750f, y, 230f, 118f, TextAnchor.MiddleRight, !byLevel);
-            Rule(c, y + 118f);
+            if (rule) Rule(c, y + 118f);
         }
 
         // ================================================================ Impostazioni
