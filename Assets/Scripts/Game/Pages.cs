@@ -224,8 +224,8 @@ namespace Catena4.Game
         /// <summary>Solo due dati per giocatore: livello massimo e punteggio massimo. Si ordina per l'uno o per l'altro.</summary>
         public async Task RankingAsync(RectTransform page, bool byLevel, CancellationToken ct)
         {
-            const float height = 2400f; const int top = 20;
-            var c = Column(UiKit.MakeScroll(page, height), height);
+            const int top = 20;
+            var content = UiKit.MakeScroll(page, 400f); var c = Column(content, 400f);
             Header(c, T("Leaderboard"));
             for (int i = 0; i < 2; i++)
             {
@@ -249,7 +249,8 @@ namespace Catena4.Game
             bool me = false;
             if (list != null) for (int i = 0; i < list.Count; i++) { RankRow(c, (i + 1).ToString(), list[i], byLevel, y); me |= list[i].Me; y += 120f; }
             if (!me) { RankRow(c, "–", new Backend.ScoreEntry { Name = _app.Save.Data.nick, Score = _app.Save.TopScore, Levels = _app.Save.TopLevels, Me = true }, byLevel, y); y += 120f; }
-            if (note != null) Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f);
+            if (note != null) { Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f); y += 84f; }
+            content.sizeDelta = new Vector2(0f, y + 60f); c.sizeDelta = new Vector2(1080f, y + 60f);     // lunga quanto l'elenco: cosi' scorre fino in fondo
         }
 
         void RankRow(Transform c, string place, Backend.ScoreEntry e, bool byLevel, float y)
