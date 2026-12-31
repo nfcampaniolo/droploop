@@ -51,4 +51,4 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
 - Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated` e la posizione e' un finale senza eventi (`Analyzer.IsPlainEndgame`).
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
 - Eventi (Gravita', Intruso, Turbo) casuali. In piu', solo in dropLoop, il giocatore puo' usare gli strumenti del negozio, presi con le gemme: Annulla e Gravita', al massimo uno per tipo a partita (`MatchEngine.Undo`, `CanArm`).
-- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; l'identificativo dell'app e' `com.nfcampaniolo.droploop` (dopo la pubblicazione non si cambia).
+- Nome commerciale: "Forza 4"/"Connect 4" sono marchi registrati, non usarli. DropLooP va verificato prima di pubblicare; l'identificativo dell'app e' `com.ggg.droploop` (dopo la pubblicazione non si cambia).

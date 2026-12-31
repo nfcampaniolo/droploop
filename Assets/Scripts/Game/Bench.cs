@@ -9,7 +9,7 @@ namespace Catena4.Game
 {
     /// <summary>
     /// Misura sul telefono i tempi di mossa dell'IA e dei voti, con le stesse chiamate della partita. Solo nelle build di sviluppo:
-    /// adb shell am start -S -n com.nfcampaniolo.droploop/com.unity3d.player.UnityPlayerGameActivity --ez catena_bench true
+    /// adb shell am start -S -n com.ggg.droploop/com.unity3d.player.UnityPlayerGameActivity --ez catena_bench true
     /// </summary>
     public static class Bench
     {
