@@ -53,6 +53,7 @@ namespace Catena4.Backend
 
         public async Task SubmitScoreAsync(int bestScore, int bestLevels)
         {
+            if (bestScore <= 0 && bestLevels <= 0) return;   // chi non ha ancora un record non entra in classifica
             var data = new Dictionary<string, object>
             {
                 { "score", bestScore },
@@ -66,7 +67,7 @@ namespace Catena4.Backend
         public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
         {
             Task<QuerySnapshot> query = _db.Collection(ScoresCollection)
-                .OrderByDescending(byLevel ? "levels" : "score").Limit(count).GetSnapshotAsync();
+                .OrderByDescending(byLevel ? "levels" : "score").Limit(count).GetSnapshotAsync(Source.Server);   // mai dalla cache: senza rete si deve sapere
             await InTime(query);
             QuerySnapshot snap = query.Result;
             var list = new List<ScoreEntry>();
