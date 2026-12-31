@@ -65,6 +65,9 @@ namespace Catena4.Core
             return Curve[i, column] * (1.0 - f) + Curve[i + 1, column] * f;
         }
 
+        /// <summary>Orologio uguale a ogni livello: un minuto di partenza e 10 secondi in piu' a ogni mossa.</summary>
+        public const int StartSeconds = 60, MoveSeconds = 10;
+
         public static LevelPlan Plan(int level)
         {
             if (level < 1) level = 1;
@@ -79,8 +82,7 @@ namespace Catena4.Core
                 NodeBudget = Math.Min(400000L, 30000L + 4000L * level),
                 // il solutore perfetto entra solo nel finale dei livelli altissimi
                 ExactEmpties = level <= 100 ? 0 : Math.Min(28, (level - 100) / 2),
-                TotalSeconds = Math.Max(60, 180 - 6 * (level - 1) / 5),
-                Increment = level <= 25 ? 5.0 : level <= 50 ? 4.0 : level <= 75 ? 3.0 : 2.0,
+                TotalSeconds = StartSeconds, Increment = MoveSeconds,
             };
             if (level >= 2)
                 plan.Events = new EventRules

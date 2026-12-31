@@ -249,6 +249,7 @@ namespace Catena4.Core
 
             // regole
             new[] { "Four in a row wins. Your clock runs only on your turn.", "Quattro in fila vincono. Il tuo tempo scorre solo nel tuo turno.", "Cuatro en raya ganan. Tu reloj solo corre en tu turno.", "Quatro em linha vencem. Seu relógio só corre na sua vez.", "4つ並べると勝ち。時計は自分の番だけ進みます。" },
+            new[] { "You start with 1 minute; every move gives back 10 seconds.", "Parti con 1 minuto; ogni mossa ti ridà 10 secondi.", "Empiezas con 1 minuto; cada jugada te devuelve 10 segundos.", "Você começa com 1 minuto; cada jogada devolve 10 segundos.", "持ち時間は1分。1手ごとに10秒増えます。" },
             new[] { "Move grades", "Il voto alle mosse", "La nota de las jugadas", "A nota das jogadas", "手の評価" },
             new[] { "very rare: right, but hard to see", "rarissima: giusta, ma difficile da vedere", "muy rara: correcta, pero difícil de ver", "muito rara: certa, mas difícil de ver", "とても珍しい。正しいが気づきにくい手" },
             new[] { "the strongest move", "la mossa ottima", "la jugada más fuerte", "a jogada mais forte", "もっとも強い手" },

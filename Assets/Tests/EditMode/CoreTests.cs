@@ -408,7 +408,7 @@ namespace Catena4.Tests
                 Assert.IsTrue(b.Blunder <= a.Blunder + 1e-9 && a.Blunder - b.Blunder < 0.1, "salto di errori al livello " + l);
                 Assert.IsTrue(db >= da - 1e-9 && db - da < 0.25, "salto di profondita' al livello " + l);
                 Assert.IsTrue(b.ExactEmpties >= a.ExactEmpties && b.ExactEmpties - a.ExactEmpties <= 1);
-                Assert.IsTrue(b.TotalSeconds <= a.TotalSeconds && b.TotalSeconds >= 60);
+                Assert.AreEqual(60, b.TotalSeconds); Assert.AreEqual(10.0, b.Increment);
                 Assert.IsTrue(b.Events.MaxEvents >= (a.Events == null ? 0 : a.Events.MaxEvents));
             }
             Assert.IsTrue(Progression.Plan(100).Blunder > 0.0);      // difficilissimo, non impossibile

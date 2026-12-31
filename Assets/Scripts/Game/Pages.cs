@@ -518,6 +518,7 @@ namespace Catena4.Game
             head(T("Chain"));
             text(T("Best and Brilliant moves in a row: +10% points each, up to double. A mistake breaks it."));
             head("dropLoop");
+            text(T("You start with 1 minute; every move gives back 10 seconds."));
             text(T("Win to level up. If you lose, or run out of time, you start again from level 1 with 0 points. A draw replays the level. The leaderboard keeps your highest level and highest score."));
             head(T("Events, from level 2"));
             text(T("They come at random, announced 4 moves ahead.\nGravity: the board flips.\nIntruder: a neutral disc drops in.\nTurbo: the clock runs twice as fast for 6 moves."));

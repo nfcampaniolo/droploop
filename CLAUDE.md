@@ -23,6 +23,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Badges.cs` 12 stemmi (obiettivi a lungo termine, danno gemme); si assegnano in `App.Commit`. Simboli in `Icons.Crest`.
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
 - `Core/Loc.cs`, `LocTable.cs` lingue (en, it, es, pt, ja): ogni testo per il giocatore si scrive in inglese come `T("...")` e ha una riga in `LocTable`. Dopo nuovi caratteri giapponesi: `python3 Assets/Art/make_fonts.py`.
+- Orologio di dropLoop uguale a ogni livello: 1 minuto e +10 s a mossa (`Progression.StartSeconds`, `MoveSeconds`).
 - Serie dropLoop: una sconfitta (o il tempo scaduto) la chiude, si riparte dal livello 1 con 0 punti. Restano solo i due record, livello massimo e punteggio massimo, che sono i dati della classifica (`Pages.RankingAsync`). Niente energia o vite.
 - I voti sono esatti se il calcolo sta in `Progression.RateExactNodes`, altrimenti stimati (`RateDepth`/`RateNodeBudget`), uguali a ogni livello; una stima da' un errore solo se ha trovato la sconfitta o la vittoria mancata. Nella revisione il limite e' `ReviewNodes`. La forza dell'avversario viene dalla `Curve`.
 - `Backend/` IBackend + OfflineBackend (sempre) + FirebaseBackend (solo con `CATENA_FIREBASE`) + SaveStore (un JSON in PlayerPrefs).
