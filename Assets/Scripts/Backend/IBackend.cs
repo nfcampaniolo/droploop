@@ -13,22 +13,51 @@ namespace Catena4.Backend
         public object Cursor;  // da qui riparte la pagina dopo (solo il backend sa cos'e')
     }
 
+    public enum SignInResult
+    {
+        Cancelled,
+        Linked,      // l'account Google si e' aggiunto a quello del telefono: stesso UserId, stessi dati
+        Switched,    // quell'account Google aveva gia' un giocatore: ora UserId e' il suo
+    }
+
+    /// <summary>Esito di un salvataggio: scritto (Rev), oppure fermato perche' un altro telefono ha scritto dopo l'ultima volta (Other, il suo documento).</summary>
+    public struct SaveReply { public int Rev; public Dictionary<string, object> Other; }
+
     /// <summary>
     /// Tutto ciò che il gioco chiede al "mondo online". Ha due implementazioni:
     /// OfflineBackend (sempre presente) e FirebaseBackend (attivo con CATENA_FIREBASE).
     /// </summary>
     public interface IBackend
     {
-        /// <summary>C'e' una classifica mondiale?</summary>
+        /// <summary>Collegati adesso. Cambia durante il gioco: senza rete si gioca lo stesso e si sincronizza al ritorno.</summary>
         bool Online { get; }
+        /// <summary>Vuoto finche' non ci si e' collegati la prima volta.</summary>
         string UserId { get; }
+        /// <summary>Si collega, o si ricollega. Si puo' richiamare quando si vuole.</summary>
         Task InitAsync();
+
+        // ---- account ----
+        /// <summary>Su questo telefono si puo' accedere con Google?</summary>
+        bool CanSignIn { get; }
+        /// <summary>false: account anonimo.</summary>
+        bool SignedIn { get; }
+        string Email { get; }
+        Task<SignInResult> SignInAsync();
+        /// <summary>Esce e ricomincia con un account anonimo nuovo.</summary>
+        Task SignOutAsync();
+        /// <summary>Elimina dati, punteggio e account, poi ricomincia con uno anonimo nuovo. false se il giocatore ha annullato la conferma di Google.</summary>
+        Task<bool> DeleteAccountAsync();
+
         /// <summary>JSON con le regole di bilanciamento da Remote Config, oppure null/vuoto.</summary>
         Task<string> FetchRulesJsonAsync();
         /// <summary>I due record del giocatore, indipendenti tra loro (possono venire da serie diverse).</summary>
         Task SubmitScoreAsync(string nick, int bestScore, int bestLevels);
-        /// <summary>Riscrive per intero il documento privato del giocatore (UserDoc).</summary>
-        Task SaveUserAsync(Dictionary<string, object> doc);
+        /// <summary>Toglie il giocatore dalla classifica (i record non possono scendere: per abbassarli si riparte da zero).</summary>
+        Task DeleteScoreAsync();
+        /// <summary>Riscrive per intero il documento privato del giocatore (UserDoc), se dopo la revisione `rev` non l'ha scritto un telefono diverso da `device`.</summary>
+        Task<SaveReply> SaveUserAsync(Dictionary<string, object> doc, string device, int rev);
+        /// <summary>Il documento privato del giocatore; null se non c'e'.</summary>
+        Task<Dictionary<string, object>> LoadUserAsync();
         /// <summary>Una pagina della classifica, dal primo oppure da dopo `after` (Cursor dell'ultima riga). A pari dato principale conta l'altro.</summary>
         Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after);
         /// <summary>Il giocatore e fino a `above` righe subito sopra di lui, in ordine: l'ultima e' la sua. Vuota se non e' in classifica.</summary>

@@ -14,7 +14,7 @@ service cloud.firestore {
 
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['v', 'nick', 'createdAt', 'updatedAt', 'drop', 'puzzles', 'riscatti', 'daily', 'items', 'goals'])
+        && request.resource.data.keys().hasOnly(['v', 'nick', 'createdAt', 'updatedAt', 'drop', 'puzzles', 'riscatti', 'daily', 'items', 'goals', 'device', 'rev'])
         && request.resource.data.keys().hasAll(['v', 'nick', 'createdAt', 'updatedAt', 'drop', 'puzzles', 'riscatti', 'daily', 'items', 'goals'])
         && request.resource.data.v is int
         && validNick(request.resource.data.nick)
@@ -31,9 +31,14 @@ service cloud.firestore {
         && request.resource.data.items.gems >= 0
         && request.resource.data.items.owned is list
         && request.resource.data.items.owned.size() <= 200
-        && request.resource.data.goals is map;
+        && request.resource.data.goals is map
+        // quale telefono ha scritto e quante volte: cosi' due telefoni dello stesso account non si coprono a vicenda
+        && request.resource.data.get('device', '') is string
+        && request.resource.data.get('device', '').size() <= 40
+        && request.resource.data.get('rev', 0) is int;
 
-      allow list, delete: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;    // eliminazione dell'account
+      allow list: if false;
     }
 
     // Classifica: un documento per giocatore (scores/{uid}), scrivibile solo dal proprietario.
@@ -58,7 +63,7 @@ service cloud.firestore {
         // i due record non possono scendere
         && (resource == null || (request.resource.data.score >= resource.data.score && request.resource.data.levels >= resource.data.levels));
 
-      allow delete: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;    // eliminazione dell'account, o progressi sostituiti
     }
   }
 }

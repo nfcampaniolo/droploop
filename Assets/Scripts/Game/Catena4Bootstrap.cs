@@ -13,7 +13,7 @@ namespace Catena4.Game
     /// </summary>
     public sealed class Catena4Bootstrap : MonoBehaviour
     {
-        const int ConnectMs = 5000;   // attesa massima del collegamento all'avvio; oltre, si gioca offline fino al prossimo avvio
+        const int ConnectMs = 2500;   // attesa massima del collegamento all'avvio; oltre si comincia offline e App si collega appena puo'
         public App App { get; private set; }
 
         async void Start()
@@ -42,8 +42,7 @@ namespace Catena4.Game
             }
             catch (Exception e)
             {
-                Debug.LogWarning("Firebase non disponibile, gioco offline: " + e.Message);
-                backend = new OfflineBackend();
+                Debug.LogWarning("Si comincia offline: " + e.Message);
             }
             if (this == null) return;                                      // uscita da Play durante il collegamento
 
@@ -67,6 +66,7 @@ namespace Catena4.Game
 
         void Update()
         {
+            if (App != null) App.Tick();
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (App != null && Input.GetKeyDown(KeyCode.Escape)) App.Back();
 #elif ENABLE_INPUT_SYSTEM
@@ -96,8 +96,12 @@ namespace Catena4.Game
             if (FindFirstObjectByType<AudioListener>() == null) new GameObject("AudioListener", typeof(AudioListener));
         }
 
+        /// <summary>Le prove automatiche mettono qui un server finto (Editor/CloudCheck).</summary>
+        public static Func<IBackend> TestBackend;
+
         static IBackend CreateBackend()
         {
+            if (TestBackend != null) return TestBackend();
 #if CATENA_FIREBASE
             if (Application.isBatchMode) return new OfflineBackend();   // le prove automatiche non toccano il database vero
             return new FirebaseBackend();

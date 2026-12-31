@@ -80,7 +80,13 @@ namespace Catena4.Game
             for (int i = 0; i < 3; i++) claim |= Prog.Missions.IsDone(i) && !Prog.Missions.Claimed[i];
             Badge(BarIcon(c, "Profile", Icons.Person, 50f, _app.Profile), claim ? "" : null, 66f, 2f);
             BarIcon(c, "Settings", Icons.Gear, 942f, _app.Settings);
-            
+            if (_app.Backend.CanSignIn && !_app.Backend.Online)
+            {
+                var off = UiKit.At(UiKit.MakePanel(c, "Offline", UiKit.Bg), 340f, 32f, 400f, 88f);
+                Label(off.transform, T("Offline"), 34, UiKit.Muted, 0f, 0f, 400f, 88f, TextAnchor.MiddleCenter);
+                UiKit.Tappable(off, () => { _app.Sfx.Tap(); _app.Run(OfflineAsync); });
+            }
+
             // il logo sulla carta, sotto l'unico blocco pieno: indaco, con le onde seigaiha appena visibili
             const float top = 130f, icons = 250f, foot = 130f;
             float free = height - top - icons - foot, h = Mathf.Clamp(free * 0.33f, 430f, 560f), logo = Mathf.Clamp((free - h - 200f) / Logo.Ratio, 520f, 760f);
@@ -111,6 +117,12 @@ namespace Catena4.Game
             var how = UiKit.At(UiKit.MakePanel(c, "HowTo", UiKit.Bg), 290f, height - foot, 500f, 96f);
             Label(how.transform, T("How to play"), 36, UiKit.Muted, 0f, 0f, 500f, 96f, TextAnchor.MiddleCenter);
             UiKit.Tappable(how, () => { _app.Sfx.Tap(); _app.Tutorial(); });
+        }
+
+        async Task OfflineAsync(CancellationToken ct)
+        {
+            await _app.NewSheet().Title(T("Offline"), UiKit.Fg).Text(T("You can play everything. Only the leaderboard and your account need a connection. Results sync by themselves when you're back online."))
+                .Button("close", T("Close"), true).ShowAsync(ct);
         }
 
         Transform BarIcon(Transform p, string name, Sprite icon, float x, Action onClick)
@@ -159,13 +171,13 @@ namespace Catena4.Game
 
         public void Profile(RectTransform page)
         {
-            var c = Column(page, 1500f);
+            var c = Column(page, 1560f);
             Header(c, T("Profile"));
             string nick = _app.Save.Data.nick; bool named = !string.IsNullOrEmpty(nick);
             var row = UiKit.At(UiKit.MakePanel(c, "Nick", UiKit.Bg), X, 150f, W, 130f);
             UiKit.Tappable(row, () => { _app.Sfx.Tap(); _app.Run(async ct => { await _app.AskNickAsync(ct); _app.Profile(); }); });
             Label(row.transform, named ? nick : T("Your nickname"), 60, named ? UiKit.Me : UiKit.Muted, 0f, 0f, 680f, 130f, TextAnchor.MiddleLeft, true);
-            if (named && _app.Backend.Online) Label(row.transform, Nickname.Tag(_app.Backend.UserId), 34, UiKit.Muted, 690f, 0f, 200f, 130f, TextAnchor.MiddleRight);
+            if (named && _app.Backend.UserId != "") Label(row.transform, Nickname.Tag(_app.Backend.UserId), 34, UiKit.Muted, 690f, 0f, 200f, 130f, TextAnchor.MiddleRight);
             UiKit.At(UiKit.MakeIcon(row.transform, Icons.Pencil, UiKit.Muted), W - 56f, 39f, 52f, 52f);
             Rule(c, 290f);
             Label(c, PuzzleRating.Rank(Prog.Rating), 56, UiKit.Fg, X, 320f, 600f, 90f, TextAnchor.MiddleLeft, true);
@@ -185,6 +197,47 @@ namespace Catena4.Game
             MenuRow(c, "Badges", T("Badges"), Prog.Earned.Count + " / " + Badges.Count, UiKit.Muted, menu + 2f * RowH, _app.BadgesPage);
             MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, menu, _app.MissionsPage);
             MenuRow(c, "Shop", T("Shop"), Cosmetics.OwnedCount(Prog) + " / " + Cosmetics.All.Length, UiKit.Muted, menu + RowH, _app.Shop);
+            if (_app.Backend.CanSignIn) MenuRow(c, "Account", T("Account"), _app.Backend.SignedIn ? "Google" : T("Guest"), UiKit.Muted, menu + 3f * RowH, _app.Account);
+        }
+
+        // ================================================================ Account
+
+        /// <summary>Accedere e' facoltativo: serve solo a ritrovare i progressi su un altro telefono.</summary>
+        public void Account(RectTransform page)
+        {
+            var c = Column(page, 1500f); bool signed = _app.Backend.SignedIn;
+            Header(c, T("Account"), _app.Profile);
+            Label(c, signed ? _app.Backend.Email : T("Guest"), 54, UiKit.Me, X, 160f, W, 90f, TextAnchor.MiddleLeft, true);
+            UiKit.At(UiKit.Paragraph(UiKit.MakeLabel(c, "Text", signed ? T("Your progress is saved in your Google account.") : T("Sign in to keep your progress if you change phone. It's optional."),
+                38, UiKit.Muted, TextAnchor.UpperLeft)), X, 262f, W, 170f);
+            if (signed) Btn(c, "SignOut", T("Sign out"), false, X, 460f, W, 116f, () => _app.Run(SignOutAsync));
+            else Btn(c, "Google", T("Sign in with Google"), true, X, 460f, W, 116f, () => _app.Run(async ct =>
+            {
+                bool entered = await _app.SignInAsync();
+                ct.ThrowIfCancellationRequested();
+                if (!entered) return;
+                _app.Toast(T("Signed in")); _app.Home();             // la Home adotta o fa scegliere i progressi trovati
+            }));
+            var delete = UiKit.At(UiKit.MakePanel(c, "DeleteAccount", UiKit.Bg), X, 610f, W, 100f);
+            Label(delete.transform, T("Delete account"), 38, UiKit.Red, 0f, 0f, W, 100f, TextAnchor.MiddleCenter);
+            UiKit.Tappable(delete, () => { _app.Sfx.Tap(); _app.Run(DeleteAccountAsync); });
+        }
+
+        async Task SignOutAsync(CancellationToken ct)
+        {
+            if (await _app.NewSheet().Title(T("Sign out?"), UiKit.Fg).Text(T("Your progress stays in the account. This phone starts again from zero."))
+                .Button("sign_out", T("Sign out"), true).Button("close", T("Close"), false).ShowAsync(ct) != "sign_out") return;
+            await _app.SignOutAsync();
+            if (!ct.IsCancellationRequested) _app.Account();
+        }
+
+        async Task DeleteAccountAsync(CancellationToken ct)
+        {
+            if (await _app.NewSheet().Title(T("Delete account?"), UiKit.Red).Text(T("Progress, nickname and leaderboard score are deleted forever."))
+                .Button("delete", T("Delete forever"), true).Button("close", T("Close"), false).ShowAsync(ct) != "delete") return;
+            bool gone = await _app.DeleteAccountAsync();
+            if (ct.IsCancellationRequested) return;
+            if (gone) { _app.Toast(T("Account deleted")); _app.Home(); }
         }
 
         // ================================================================ Stemmi
@@ -238,7 +291,7 @@ namespace Catena4.Game
             var save = _app.Save; var view = (RectTransform)content.parent; List<Backend.ScoreEntry> list = null; int rank = 0;
             try
             {
-                await _app.Backend.SubmitScoreAsync(save.Data.nick, save.TopScore, save.TopLevels);
+                await _app.SendScoreAsync();
                 rank = await _app.Backend.RankAsync(save.TopScore, save.TopLevels, byLevel);
                 if (mine) list = await _app.Backend.AroundMeAsync(above, byLevel);
                 if (list == null || list.Count == 0) { mine = false; list = await _app.Backend.TopScoresAsync(pageSize, byLevel, null); }

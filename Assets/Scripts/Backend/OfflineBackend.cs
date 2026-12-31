@@ -7,13 +7,22 @@ namespace Catena4.Backend
     public sealed class OfflineBackend : IBackend
     {
         public bool Online { get { return false; } }
-        public string UserId { get { return "offline"; } }
+        public string UserId { get { return ""; } }
+        public bool CanSignIn { get { return false; } }
+        public bool SignedIn { get { return false; } }
+        public string Email { get { return ""; } }
 
         public Task InitAsync() { return Task.CompletedTask; }
         public Task<string> FetchRulesJsonAsync() { return Task.FromResult<string>(null); }
 
         public Task SubmitScoreAsync(string nick, int bestScore, int bestLevels) { return Task.CompletedTask; }
-        public Task SaveUserAsync(Dictionary<string, object> doc) { return Task.CompletedTask; }
+        public Task DeleteScoreAsync() { return Task.CompletedTask; }
+        public Task<SaveReply> SaveUserAsync(Dictionary<string, object> doc, string device, int rev) { return Task.FromResult(new SaveReply { Rev = rev }); }
+        public Task<Dictionary<string, object>> LoadUserAsync() { return Task.FromResult<Dictionary<string, object>>(null); }
+
+        public Task<SignInResult> SignInAsync() { return Task.FromResult(SignInResult.Cancelled); }
+        public Task SignOutAsync() { return Task.CompletedTask; }
+        public Task<bool> DeleteAccountAsync() { return Task.FromResult(false); }
 
         public Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after) { return Task.FromResult(new List<ScoreEntry>()); }
         public Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel) { return Task.FromResult(new List<ScoreEntry>()); }

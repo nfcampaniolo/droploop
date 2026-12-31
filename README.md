@@ -72,7 +72,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 ## Firebase
 
-Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima, Firestore `scores/{uid}` per la classifica (pubblica) e `users/{uid}` per i dati del giocatore (privati), Analytics.
+Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima e Google (facoltativo), Firestore `scores/{uid}` per la classifica (pubblica) e `users/{uid}` per i dati del giocatore (privati), Analytics.
 SDK e configurazione **non sono nel repo** (290 MB e file del progetto, vedi `.gitignore`): senza, il gioco compila lo stesso e resta offline. Per attivarlo su un computer nuovo:
 
 1. Firebase Unity SDK 14.3.0: importa i pacchetti Auth, Firestore, Analytics e RemoteConfig.
@@ -81,7 +81,8 @@ SDK e configurazione **non sono nel repo** (290 MB e file del progetto, vedi `.g
 4. **DropLooP > Build Android** scarica da solo le librerie Android.
 
 Regole della classifica: `cd firebase && firebase deploy --only firestore:rules --project droploop-ggg`.
-Se il collegamento fallisce, o non risponde entro 5 secondi, il gioco passa da solo a OfflineBackend.
+Senza rete il gioco funziona per intero, tranne classifica e account; si ricollega e sincronizza da solo quando la rete torna.
+Accesso con Google: il provider va attivato in Authentication e `google-services.json` riscaricato dopo; ogni firma dell'app (debug, Google Play) deve avere la sua impronta SHA-1 nel progetto Firebase.
 Remote Config non e' collegato al bilanciamento: per ora i numeri stanno nel codice.
 
 ## Strumenti (`reference/tools`)

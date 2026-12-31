@@ -29,6 +29,10 @@ namespace Catena4.Backend
         public string lastRecord;   // MatchRecord (JSON) della partita record, per il fantasma
         public string nick;         // nome scelto dal giocatore; vuoto finche' non lo ha scelto
         public string cloudSig;     // impronta dell'ultimo documento salvato online (CloudSync)
+        public int cloudRev;        // revisione dell'ultimo documento scritto o adottato; -1: account appena cambiato, da confrontare
+        public string device;       // codice casuale di questa installazione: distingue i telefoni dello stesso account
+        public string scoreSent;    // ultimi record arrivati in classifica
+        public bool scoreReset;     // si e' scelto di sostituire i progressi dell'account: la sua riga in classifica va rifatta
         // interfaccia
         public string runRecord;    // MatchRecord (JSON) della partita migliore della serie in corso
         public int runRecordScore;
@@ -76,6 +80,18 @@ namespace Catena4.Backend
         }
 
         public void Save() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data)); PlayerPrefs.Save(); }
+
+        /// <summary>Si ricomincia da capo (uscita o eliminazione dell'account). Restano le preferenze del telefono.</summary>
+        public void Reset()
+        {
+            PlayerSave o = Data;
+            _d = new PlayerSave
+            {
+                lang = o.lang, soundOff = o.soundOff, hapticsOff = o.hapticsOff, reminders = o.reminders, remindersAsked = o.remindersAsked,
+                reminderHour = o.reminderHour, tutorialSeen = o.tutorialSeen, turboSeen = o.turboSeen,
+            };
+            Save();
+        }
 
         public int Best { get { return Data.best; } set { Data.best = value; Save(); } }
         public int BestLevels { get { return Data.bestLevels; } set { Data.bestLevels = value; Save(); } }

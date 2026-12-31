@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -18,7 +19,7 @@ namespace Catena4.EditorTools
     [InitializeOnLoad]
     public static class Catena4Shots
     {
-        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/";
+        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/", Short = "catena4.shots.account";
         static IEnumerator _run; static RenderTexture _rt; static Camera _cam; static int _bad;
 
         static Catena4Shots()
@@ -30,6 +31,15 @@ namespace Catena4.EditorTools
             };
             EditorApplication.update += Tick;
         }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void FakeServer()
+        {
+            if (SessionState.GetBool(Key, false) && SessionState.GetBool(Short, false)) Catena4Bootstrap.TestBackend = () => _phone = new CloudCheck.Phone(new CloudCheck.Server()) { In = false };
+        }
+
+        /// <summary>Solo account, scelta dei progressi e rete che va e viene, con un server finto (circa un minuto).</summary>
+        public static void RunAccount() { SessionState.SetBool(Short, true); Run(); }
 
         public static void Run()
         {
@@ -46,7 +56,7 @@ namespace Catena4.EditorTools
         static void Tick()
         {
             if (!EditorApplication.isPlaying) return;
-            if (_run == null) _run = Script();
+            if (_run == null) _run = SessionState.GetBool(Short, false) ? AccountScript() : Script();
             try { if (Step(_run)) return; } catch (Exception e) { _bad++; Note(e.ToString()); }
             EditorApplication.update -= Tick;
             PlayerPrefs.DeleteKey(Save); PlayerPrefs.Save();
@@ -110,12 +120,69 @@ namespace Catena4.EditorTools
             app.Back(); yield return Until(() => GameObject.Find("Review") == null && (Find("back") != null || Find("home") != null), 5f); yield return Wait(0.4f);
         }
 
-        static IEnumerator Script()
+        static CloudCheck.Phone _phone;
+        static void Check(string what, bool ok) { if (!ok) _bad++; Note((ok ? "ok " : "KO ") + what); }
+
+        static IEnumerator AccountScript()
+        {
+            yield return Stage();
+            var app = UnityEngine.Object.FindFirstObjectByType<Catena4Bootstrap>().App;
+            Tap("Skip"); yield return Wait(0.6f); Check("online: nessun avviso", Find("Offline") == null);
+
+            // telefono nuovo, dalla scheda del nome: Google annullato, poi l'account che ha gia' dei progressi
+            var old = new CloudCheck.Server { Doc = CloudCheck.Wire(Backend.UserDoc.Of(CloudCheck.Played("Marco Neri", 5000))) }; old.Doc["rev"] = 4L; old.Doc["device"] = "altro";
+            Tap("Daily"); yield return Wait(0.5f); Shot("30_nickname_account"); Tap("google"); yield return Wait(0.5f); Check("annullato: si torna al nome", Find("nick_ok") != null && !_phone.In);
+            _phone.Google = Backend.SignInResult.Switched; _phone.Existing = old; Tap("google"); yield return Wait(1.2f);
+            Check("telefono nuovo: progressi ritrovati senza chiedere", app.Save.Data.nick == "Marco Neri" && app.Save.TopScore == 5000 && Find("keep_phone") == null && Find("Daily") != null); Shot("31_home_ritrovati");
+            app.Profile(); yield return Wait(0.4f); Shot("32_profilo"); Tap("Account"); yield return Wait(0.4f); Shot("33_account");
+
+            // in aereo: si gioca, l'avviso c'e', al ritorno si sincronizza
+            app.Home(); yield return Wait(0.3f); _phone.Net = false; yield return Wait(0.6f); Shot("34_home_offline"); Check("offline: avviso", Find("Offline") != null);
+            Tap("Offline"); yield return Wait(0.5f); Shot("35_offline"); Tap("close"); yield return Wait(0.4f);
+            Tap("Infinity"); yield return Until(() => Find("Column3") != null, 20f); Check("offline si gioca", Find("Column3") != null); app.Home(); yield return Wait(0.3f);
+            app.Save.Best = 6000; app.Commit(); app.Account(); yield return Wait(0.3f); Tap("SignOut"); yield return Wait(0.4f); Shot("36_esci"); Tap("sign_out"); yield return Wait(0.6f);
+            Check("offline non si esce: si perderebbe qualcosa", _phone.In && app.Save.Best == 6000); app.Home(); yield return Wait(3f);
+            int writes = old.Writes; _phone.Net = true; yield return Wait(0.8f); Shot("37_di_nuovo_online");
+            Check("al ritorno tutto sincronizzato", Find("Offline") == null && old.Writes == writes + 1 && old.Score == 6000);
+
+            // un altro telefono e' andato avanti e anche questo: si sceglie
+            var other = CloudCheck.Wire(Backend.UserDoc.Of(app.Save)); ((Dictionary<string, object>)other["items"])["gems"] = 999L; other["rev"] = 40L; other["device"] = "altro";
+            _phone.Net = false; yield return Wait(0.3f); app.Save.Best = 7000; app.Commit(); old.Doc = other; _phone.Net = true; yield return Wait(1f);
+            Shot("38_scelta"); Check("due progressi: si sceglie", Find("keep_phone") != null && Find("keep_account") != null);
+            app.Back(); app.Resume(); yield return Wait(0.6f); Check("la scelta non si salta", Find("keep_phone") != null);
+            Tap("keep_phone"); yield return Wait(4f); Check("tenuti quelli del telefono", old.Score == 7000 && Backend.UserDoc.Rev(old.Doc) == 41 && app.Prog.Gems != 999);
+            other["rev"] = 50L; other["device"] = "altro"; _phone.Net = false; yield return Wait(0.3f); app.Save.Best = 7100; app.Commit(); old.Doc = other; _phone.Net = true; yield return Wait(1f);
+            Tap("keep_account"); yield return Wait(0.6f); Check("tenuti quelli dell'account", app.Prog.Gems == 999 && Find("keep_phone") == null);
+
+            // uscita, poi accesso da ospite con un account mai usato, poi eliminazione
+            app.Account(); yield return Wait(0.3f); Tap("SignOut"); yield return Wait(0.4f); Tap("sign_out"); yield return Wait(0.8f); Shot("39_ospite");
+            Check("uscito: telefono da zero, account intatto", !_phone.In && string.IsNullOrEmpty(app.Save.Data.nick) && app.Save.TopScore == 0 && old.Doc != null && app.Save.Data.tutorialSeen);
+            app.Save.Data.nick = "Bruno"; app.Save.Best = 300; app.Commit(); yield return Wait(6.5f); var mine = _phone.S; Check("ospite salvato", mine.Doc != null);
+            _phone.Google = Backend.SignInResult.Linked; Tap("Google"); yield return Wait(0.8f); Shot("40_collegato"); Check("collegato: stessi progressi", _phone.In && app.Save.Data.nick == "Bruno" && _phone.S == mine && Find("Daily") != null);
+            app.Account(); yield return Wait(0.3f); Tap("DeleteAccount"); yield return Wait(0.4f); Shot("41_elimina"); Tap("delete"); yield return Wait(0.8f);
+            Check("eliminato tutto", mine.Doc == null && mine.Score == -1 && !_phone.In && string.IsNullOrEmpty(app.Save.Data.nick));
+            long rev = 90;
+            foreach (string lang in new[] { "it", "es", "pt", "ja" })
+            {
+                app.Save.Data.lang = Catena4.Core.Loc.Lang = lang; _phone.In = false; app.Account(); yield return Wait(0.3f); Shot("42_ospite_" + lang);
+                Tap("DeleteAccount"); yield return Wait(0.4f); Shot("43_elimina_" + lang); Tap("close"); yield return Wait(0.3f);
+                app.Home(); _phone.Net = false; yield return Wait(0.3f); Tap("Offline"); yield return Wait(0.4f); Shot("44_offline_" + lang); Tap("close"); yield return Wait(0.3f);
+                app.Save.Data.nick = "Bruno"; app.Save.Best = 300; app.Commit(); _phone.In = true; other["rev"] = ++rev; _phone.S.Doc = other; _phone.Net = true; yield return Wait(1f); Shot("45_scelta_" + lang);
+                Tap("keep_account"); yield return Wait(0.5f);
+            }
+        }
+
+        static IEnumerator Stage()
         {
             yield return Until(() => Find("Skip") != null, 20f);
             _rt = new RenderTexture(1080, 2280, 24);
             _cam = UnityEngine.Object.FindFirstObjectByType<Camera>(); _cam.cullingMask = -1; _cam.targetTexture = _rt;
             var canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = _cam;
+        }
+
+        static IEnumerator Script()
+        {
+            yield return Stage();
             var app = UnityEngine.Object.FindFirstObjectByType<Catena4Bootstrap>().App;
             app.Tutorial(); yield return Wait(0.6f); Shot("00_a");
             Tap("Column4"); yield return Until(() => Find("TutorialNext") != null, 8f); Shot("00_b"); Tap("TutorialNext");

@@ -1,0 +1,8 @@
+<!-- Accesso con Google (Backend/GoogleSignIn.cs): librerie Android scaricate dall'External Dependency Manager insieme a quelle di Firebase. -->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="androidx.credentials:credentials:1.5.0" />
+    <androidPackage spec="androidx.credentials:credentials-play-services-auth:1.5.0" />
+    <androidPackage spec="com.google.android.libraries.identity.googleid:googleid:1.1.1" />
+  </androidPackages>
+</dependencies>

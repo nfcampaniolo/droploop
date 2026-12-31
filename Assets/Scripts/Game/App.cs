@@ -82,7 +82,14 @@ namespace Catena4.Game
             return rt;
         }
 
-        public void Home() { BeginDay(); _pages.Home(NewPage(null, "Home")); }
+        /// <summary>Qui, e solo qui, si adottano o si scelgono i progressi arrivati da un altro telefono: nessuna partita e' in corso.</summary>
+        public void Home()
+        {
+            if (_cloud.Other != null && _cloud.NothingToLose) { _cloud.TakeOther(); SubmitScore(); Toast(T("Progress updated from your account")); }
+            BeginDay(); _pages.Home(NewPage(null, "Home"));
+            if (_cloud.Other != null) Run(ChooseProgressAsync);
+        }
+        bool AtHome { get { return _page != null && _kind == "Home" && _back == null && _overlay.childCount == 0; } }
         /// <summary>league 0: la pagina del prossimo problema.</summary>
         public void PuzzleList(int league) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), league); }
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
@@ -90,6 +97,7 @@ namespace Catena4.Game
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
         /// <summary>mine: si apre intorno alla posizione del giocatore invece che dal primo.</summary>
         public void Ranking(bool byLevel, bool mine = false) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, mine, ct)); }
+        public void Account() { _pages.Account(NewPage(Profile, "Account")); }
         public void Shop() { Shop("disc"); }
         /// <summary>tab: disc, board, fx oppure tool.</summary>
         public void Shop(string tab) { _pages.Shop(NewPage(Profile, "Shop"), tab); }
@@ -127,9 +135,12 @@ namespace Catena4.Game
         {
             string old = Save.Data.nick; bool first = string.IsNullOrEmpty(old);
             InputField field; Text hint;
-            var sheet = NewSheet().Title(T("Your nickname"), UiKit.Fg).Field("NickField", old, Nickname.Max, out field)
+            string typed = old, choice;
+        again:
+            var sheet = NewSheet().Title(T("Your nickname"), UiKit.Fg).Field("NickField", typed, Nickname.Max, out field)
                 .Hint(T("Others will see it in the leaderboard."), out hint).Button("nick_ok", first ? T("Continue") : T("Save"), true);
             if (!first) sheet.Button("close", T("Close"), false);
+            else if (Backend.CanSignIn && Backend.Online && !Backend.SignedIn) sheet.Button("google", T("I already have an account"), false);
             sheet.Guard(id =>
             {
                 if (id != "nick_ok") return true;
@@ -137,11 +148,146 @@ namespace Catena4.Game
                 if (wrong != null) { hint.text = wrong; hint.color = UiKit.Red; }
                 return wrong == null;
             });
-            if (await sheet.ShowAsync(ct) != "nick_ok") return;
+            choice = await sheet.ShowAsync(ct);
+            if (choice == "google")
+            {
+                typed = field.text;
+                bool entered = await SignInAsync();
+                ct.ThrowIfCancellationRequested();
+                if (entered && (_cloud.Other != null || !string.IsNullOrEmpty(Save.Data.nick))) { Home(); ct.ThrowIfCancellationRequested(); }     // si riparte dalla Home con i progressi ritrovati
+                goto again;
+            }
+            if (choice != "nick_ok") return;
             string nick = Nickname.Clean(field.text);
             if (nick == old) return;
             Save.Data.nick = nick; Commit(); SubmitScore();       // la classifica mostra subito il nome nuovo
             Log(first ? "nick_chosen" : "nick_changed");
+        }
+
+        // ---- account e rete ----
+
+        /// <summary>Accesso con Google. true se ora il telefono e' collegato; gli eventuali progressi da scegliere li propone la Home.</summary>
+        public async Task<bool> SignInAsync()
+        {
+            if (!Backend.Online) { Toast(T("No connection. Try again later.")); return false; }
+            _cloud.Stop();
+            try
+            {
+                var result = await Backend.SignInAsync();
+                if (result == SignInResult.Cancelled) return false;
+                if (result == SignInResult.Switched) { _cloud.NewAccount(true); await CheckCloudAfterSwitch(); }
+                Log("google_sign_in", "existing", result == SignInResult.Switched ? 1 : 0);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Accesso Google: " + e); _cloud.Forget();
+                Toast(T("Something went wrong. Try again later.")); return false;
+            }
+            finally { _cloud.Start(); SubmitScore(); }
+        }
+
+        /// <summary>I progressi dell'account appena trovato. Se la rete cade proprio ora si guardano piu' tardi: finche' non si sa, non si scrive niente.</summary>
+        async Task CheckCloudAfterSwitch()
+        {
+            _cloud.Start();
+            try { await _cloud.CheckAsync(); }
+            catch (Exception e) { Debug.LogWarning("Progressi dell'account: " + e.Message); }
+            finally { _cloud.Stop(); }
+        }
+
+        /// <summary>Due progressi diversi: sceglie il giocatore, l'altro viene sostituito.</summary>
+        async Task ChooseProgressAsync(CancellationToken ct)
+        {
+            var here = UserDoc.SummaryOf(UserDoc.Of(Save)); var there = UserDoc.SummaryOf(_cloud.Other);
+            var sheet = NewSheet().Title(T("Which progress do you keep?"), UiKit.Fg).Text(T("The other one will be replaced."));
+            Describe(sheet, T("On this phone"), here); Describe(sheet, T("In your account"), there);
+            string choice = await sheet.Button("keep_account", T("Keep the account's"), true).Button("keep_phone", T("Keep this phone's"), true).ShowAsync(ct);
+            if (_cloud.Other == null) return;
+            if (choice == "keep_account") _cloud.TakeOther(); else _cloud.KeepPhone();
+            SubmitScore();
+            Log("progress_chosen", "phone", choice == "keep_phone" ? 1 : 0);
+            Home();
+        }
+
+        static void Describe(Sheet s, string title, UserDoc.Summary p)
+        {
+            s.Row(title, p.Nick, UiKit.Me, true).Row(T("Highest level"), Num(p.Level), UiKit.Fg).Row(T("Puzzles"), Num(p.Solved), UiKit.Fg).Row(T("Gems"), Num(p.Gems), UiKit.Fg);
+        }
+
+        /// <summary>Prima si salva tutto nell'account, poi il telefono ricomincia da zero come ospite.</summary>
+        public async Task SignOutAsync()
+        {
+            if (_cloud.Other != null) { Home(); return; }
+            bool saved = false;
+            try { saved = await _cloud.SyncAsync(true); if (saved) await _cloud.SendScoreAsync(); }
+            catch (Exception e) { saved = false; Debug.LogWarning("Uscita: " + e.Message); }
+            if (_cloud.Other != null) { Home(); return; }
+            if (!saved) { Toast(T("No connection. Try again later.")); return; }
+            _cloud.Stop();
+            try { Save.Reset(); _cloud.NewAccount(false); await Backend.SignOutAsync(); }
+            finally { _cloud.Start(); }
+            Log("signed_out");
+        }
+
+        /// <summary>true se l'account e tutti i suoi dati non ci sono piu'.</summary>
+        public async Task<bool> DeleteAccountAsync()
+        {
+            if (!Backend.Online) { Toast(T("No connection. Try again later.")); return false; }
+            _cloud.Stop();
+            try
+            {
+                if (!await Backend.DeleteAccountAsync()) return false;
+                Save.Reset(); _cloud.NewAccount(false);
+                Log("account_deleted"); return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Eliminazione: " + e); _cloud.Forget();
+                Toast(T("Something went wrong. Try again later.")); return false;
+            }
+            finally { _cloud.Start(); }
+        }
+
+        const float RetrySeconds = 15f;
+        bool _online, _wasOffline, _connecting;
+        float _nextTry;
+
+        /// <summary>A ogni fotogramma: si accorge di quando la rete se ne va e torna. Senza rete si gioca a tutto, al ritorno si sincronizza da solo.</summary>
+        public void Tick()
+        {
+            if (_disposed) return;
+            bool now = Backend.Online;
+            if (now != _online)
+            {
+                _online = now;
+                if (now) Reconnected(); else _wasOffline = true;
+                if (AtHome) Home();
+            }
+            if (!now && !_connecting && Time.realtimeSinceStartup >= _nextTry && Application.internetReachability != NetworkReachability.NotReachable) Reconnect();
+        }
+
+        async void Reconnect()
+        {
+            _connecting = true;
+            try { await Backend.InitAsync(); }
+            catch (Exception e) { Debug.LogWarning("Ancora offline: " + e.Message); }
+            finally { _connecting = false; _nextTry = Time.realtimeSinceStartup + RetrySeconds; }
+        }
+
+        async void Reconnected()
+        {
+            bool waiting = _wasOffline && _cloud.Waiting; _wasOffline = false;
+            try
+            {
+                await _cloud.CheckAsync();
+                bool saved = await _cloud.SyncAsync(false);
+                await _cloud.SendScoreAsync();
+                if (_disposed) return;
+                if (_cloud.Other != null) { if (AtHome) Home(); }
+                else if (saved && waiting && AtHome) Toast(T("Back online: results synced"));
+            }
+            catch (Exception e) { Debug.LogWarning("Sincronizzazione: " + e.Message); }
         }
 
         static string NickError(NickCheck c)
@@ -173,8 +319,8 @@ namespace Catena4.Game
         /// <summary>All'avvio e al rientro in primo piano: nuovo giorno, promemoria aggiornati.</summary>
         public void Resume()
         {
-            BeginDay();
-            if (_page != null && _back == null) _pages.Home(NewPage(null, "Home"));
+            if (_page != null && _back == null) Home(); else BeginDay();
+            if (_online) Reconnected();                    // intanto un altro telefono puo' essere andato avanti
         }
 
         void BeginDay() { Prog.BeginDay(Today); Commit(); }
@@ -212,10 +358,14 @@ namespace Catena4.Game
             Backend.LogEvent(name, d);
         }
 
-        /// <summary>Manda alla classifica i due record. Se manca la rete ci riprova la prossima apertura della classifica.</summary>
+        /// <summary>Come SubmitScore, ma si puo' aspettare e segnala gli errori.</summary>
+        public Task SendScoreAsync() { return _cloud.SendScoreAsync(); }
+
+        /// <summary>Manda alla classifica i due record. Se manca la rete ci riprova al suo ritorno.</summary>
         public async void SubmitScore()
         {
-            try { await Backend.SubmitScoreAsync(Save.Data.nick, Save.TopScore, Save.TopLevels); }
+            if (!Backend.Online) return;
+            try { await _cloud.SendScoreAsync(); }
             catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
         }
 
