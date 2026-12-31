@@ -92,14 +92,13 @@ namespace Catena4.EditorTools
         /// <summary>Scorre la revisione aperta: tutte le mosse devono avere un voto; poi gioca una continuazione e chiude.</summary>
         static IEnumerator ReviewTour(App app, string shot, bool full)
         {
-            yield return Until(() => Find("ReviewMove0") != null, 5f); if (full) { yield return Wait(0.1f); Shot(shot + "_calcolo"); }
             var h = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine.History;
             double t0 = EditorApplication.timeSinceStartup;
-            if (full) for (int i = 0; i < 6; i++) { Tap(i < 3 ? "ReviewNext" : "ReviewPrev"); yield return Wait(0.05f); }      // cambiare mossa a calcolo in corso
-            yield return Until(() => h.All(m => m.Review != null), 60f);
-            Note(shot + ": primo giro in " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, da rifinire " + h.Count(m => m.Review != null && m.Review.Provisional));
-            yield return Until(() => h.All(m => m.Review != null && !m.Review.Provisional), 120f);
-            Note(shot + ": " + h.Count + " mosse in " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, stimate " + h.Count(m => m.Review != null && m.Review.J.Estimated));
+            int ready = h.Count(m => m.Review != null);
+            if (full) { yield return Wait(0.25f); Shot(shot + "_calcolo"); }
+            yield return Until(() => Find("ReviewMove0") != null, 120f);
+            if (h.Any(m => m.Review == null)) { _bad++; Note("revisione aperta prima di essere pronta"); }
+            Note(shot + ": " + h.Count + " mosse, gia' pronte " + ready + ", attesa " + (EditorApplication.timeSinceStartup - t0).ToString("0.0") + " s, stimate " + h.Count(m => m.Review != null && m.Review.J.Estimated));
             int n = 0;
             for (int i = 0; i < h.Count; i++)
             {
@@ -139,9 +138,9 @@ namespace Catena4.EditorTools
             app.Home(); yield return Wait(0.3f);
             Tap("Infinity");
             int n = 0;
-            foreach (int c in new[] { 3, 3, 2, 4, 1, 5, 6, 0, 2, 4, 3, 1, 5, 6, 0, 2, 4, 1, 5, 6, 0 })
+            foreach (int c in new[] { 3, 3, 2, 4, 1, 5, 6, 0, 2, 4, 3, 1, 5, 6, 0, 2, 4, 1, 5, 6, 0 }.Concat(Enumerable.Range(0, 70).Select(i => i % 7)))      // poi ogni colonna libera, finche' la partita non finisce
             {
-                yield return Until(() => Find("Column0") != null || Find("Column6") != null || Find("next") != null || Find("again") != null, 20f);
+                yield return Until(() => Enumerable.Range(0, 7).Any(i => Find("Column" + i) != null) || Find("next") != null || Find("again") != null, 20f);
                 if (Find("next") != null || Find("again") != null) break;
                 if (n == 3) Shot("06_partita");
                 if (n == 2 && app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) == 1)
@@ -233,7 +232,7 @@ namespace Catena4.EditorTools
                 app.Home(); var g = new Catena4.Core.MatchEngine(Catena4.Core.Progression.Plan(1), 1);
                 foreach (int c in new[] { 3, 3, 3, 3, 2, 4, 1, 0, 4, 4, 5, 2, 2, 1, 1, 5 }) if (!g.Over) g.Play(c, Catena4.Core.SpecialKind.None);
                 app.Run(ct => ReviewScreen.ShowAsync(app, g.History, false, ct));
-                yield return Until(() => g.History.All(m => m.Review != null), 60f);
+                yield return Until(() => Find("ReviewMove0") != null, 120f);
                 int longest = Enumerable.Range(0, g.History.Count).OrderByDescending(i => g.History[i].Review.Why().Length).First();
                 for (int i = 0; i < longest; i++) Tap("ReviewNext");
                 yield return Wait(1.6f); Shot("22_revisione_" + code);

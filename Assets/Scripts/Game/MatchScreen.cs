@@ -22,6 +22,7 @@ namespace Catena4.Game
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
         public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
+        public bool OnlyBest;           // dropLoop: durante la partita si mostra il voto solo delle mosse migliori; il resto si scopre nella revisione
         public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante
     }
 
@@ -477,13 +478,17 @@ namespace Catena4.Game
             var color = RatingUi.ColorOf(j.Cls);
 
             App.Clear(_badge);
-            var seal = UiKit.At(RatingUi.Chip(_badge, j.Cls, j.Estimated), 0f, 0f, 68f, 68f);
-            Anim.Stamp(seal.transform, 0.16f);
-            UiKit.At(UiKit.MakeLabel(_badge, "Name", RatingUi.Name(j.Cls), 38, color, TextAnchor.MiddleLeft, FontStyle.Bold),
-                     88f, 0f, 380f, 68f);
+            bool show = !_cfg.OnlyBest || j.Cls == MoveClass.Migliore || j.Cls == MoveClass.Brillante;      // i suoni invece restano per tutti
+            if (show)
+            {
+                var seal = UiKit.At(RatingUi.Chip(_badge, j.Cls, j.Estimated), 0f, 0f, 68f, 68f);
+                Anim.Stamp(seal.transform, 0.16f);
+                UiKit.At(UiKit.MakeLabel(_badge, "Name", RatingUi.Name(j.Cls), 38, color, TextAnchor.MiddleLeft, FontStyle.Bold),
+                         88f, 0f, 380f, 68f);
+            }
 
             const float step = 46.6f;                                     // 21 voti, il massimo per partita, stanno in una riga
-            UiKit.At(RatingUi.Chip(_strip, j.Cls, j.Estimated), _stripCount * step, 2f, 40f, 40f);
+            UiKit.At(show ? RatingUi.Chip(_strip, j.Cls, j.Estimated) : UiKit.MakeIcon(_strip, UiKit.Circle, UiKit.Line), _stripCount * step, 2f, 40f, 40f);
             _stripCount++;
 
             SetChain(chain, chain > before);

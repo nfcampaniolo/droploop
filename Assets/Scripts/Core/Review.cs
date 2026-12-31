@@ -23,7 +23,6 @@ namespace Catena4.Core
         public PlayedMove Move;
         public Judgement J;
         public int BestCol;
-        public bool Provisional;       // stima del primo giro: il calcolo esatto deve ancora essere fatto
         public ReviewLine Played = new ReviewLine(), Best = new ReviewLine();   // vuote se il voto e' stimato
         /// <summary>Punteggio esatto di ogni colonna (Illegal = piena), da AllColumns caselle libere in giu'; altrimenti null.</summary>
         public int[] Cols;
@@ -81,8 +80,7 @@ namespace Catena4.Core
             if (LeftOpen >= 0) t.Add(Loc.T("It leaves the other side the four in column {0}.", Col(LeftOpen)));
             else if (OpenedFor >= 0) t.Add(OpenedFor == Move.Col ? Loc.T("It opens the cell above: the other side makes four there.") : Loc.T("Now the other side makes four in column {0}.", Col(OpenedFor)));
 
-            if (Provisional) t.Add(Loc.T("This is a first estimate: the exact calculation is still running."));
-            else if (J.Estimated) t.Add(Loc.T("The exact calculation takes too long here: this grade is an estimate."));
+            if (J.Estimated) t.Add(Loc.T("The exact calculation takes too long here: this grade is an estimate."));
             else if (!Over && Move.Special != SpecialKind.None && cs > bs) t.Add(Loc.T("The tool gives more than any normal move."));
             else if (!Over && worse && cs != bs)
             {
@@ -126,14 +124,6 @@ namespace Catena4.Core
 
         /// <summary>null se il calcolo e' stato annullato (Analyzer.Cancel).</summary>
         public static MoveReview Analyze(Analyzer an, PlayedMove m) { return Analyze(an, m, Progression.ReviewNodes); }
-
-        /// <summary>Primo giro, breve: se non basta il voto e' una stima da rifare con Analyze (Provisional).</summary>
-        public static MoveReview Quick(Analyzer an, PlayedMove m)
-        {
-            var r = Analyze(an, m, Progression.ReviewQuickNodes);
-            if (r != null) r.Provisional = r.J.Estimated;
-            return r;
-        }
 
         public static MoveReview Analyze(Analyzer an, PlayedMove m, long nodes)
         {

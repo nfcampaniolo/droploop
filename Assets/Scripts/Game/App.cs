@@ -19,6 +19,9 @@ namespace Catena4.Game
         public readonly PuzzleEntry[] Puzzles;
         public readonly Sfx Sfx;
         public readonly Lane AiLane = new Lane(), RateLane = new Lane();   // mai condivise tra IA e voti
+        Lane _reviewLane;
+        /// <summary>Per rivedere le partite intere: tabella grande (84 MB), creata alla prima partita.</summary>
+        public Lane ReviewLane { get { return _reviewLane ?? (_reviewLane = new Lane(Reviewer.TableLog)); } }
         public readonly MatchScreen Match;
         public readonly Flows Flows;
 

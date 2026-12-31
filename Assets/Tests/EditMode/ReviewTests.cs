@@ -244,15 +244,11 @@ namespace Catena4.Tests
         }
 
         [Test]
-        public void TheQuickPassSaysWhenItIsOnlyAFirstEstimate()
+        public void AReviewThatDoesNotFitSaysItIsAnEstimate()
         {
-            var an = new Analyzer(); var m = new MatchEngine(Progression.Plan(1), 3);
-            foreach (int c in new[] { 3, 3, 2, 4, 3, 3 }) m.Play(c, SpecialKind.None);      // senza libro, l'apertura non sta nel primo giro
-            var r = Reviewer.Quick(an, m.History[m.History.Count - 1]);
-            Assert.IsTrue(r.J.Estimated); Assert.IsTrue(r.Provisional); StringAssert.Contains("first estimate", r.Why());
-            r = Reviewer.Analyze(an, m.History[m.History.Count - 1], 1000); Assert.IsTrue(r.J.Estimated); Assert.IsFalse(r.Provisional); StringAssert.Contains("takes too long", r.Why());
-            var rnd = new Random(4); while (!m.Over) { var l = m.S.Legal(); m.Play(l[rnd.Next(l.Count)], SpecialKind.None); }
-            r = Reviewer.Quick(an, m.History[m.History.Count - 1]); Assert.IsFalse(r.J.Estimated); Assert.IsFalse(r.Provisional);
+            var an = new Analyzer(); var m = new MatchEngine(Progression.Plan(1), 3); Loc.Lang = "en";
+            foreach (int c in new[] { 3, 3, 2, 4, 3, 3 }) m.Play(c, SpecialKind.None);
+            var r = Reviewer.Analyze(an, m.History[m.History.Count - 1], 1000); Assert.IsTrue(r.J.Estimated); StringAssert.Contains("takes too long", r.Why());
         }
 
         [Test]

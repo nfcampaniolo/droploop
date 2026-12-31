@@ -34,9 +34,10 @@ namespace Catena4.Game
                 var engine = new MatchEngine(plan, seed);
                 _app.Match.Setup(T("Level {0}", level), "", "", run.Score, plan.TotalSeconds);
                 var record = new MatchRecord { Level = level, Seed = seed, HumanFirst = plan.HumanFirst };
+                var job = new ReviewJob(_app.ReviewLane, engine.History, ct);      // la revisione si calcola gia' mentre si gioca
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
-                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, ConfirmExit = true, Tools = true,
+                    Engine = engine, Seconds = plan.TotalSeconds, Increment = plan.Increment, ConfirmExit = true, Tools = true, OnlyBest = true,
                     RiscattoSource = "inf", Record = record, AiSeed = _seeds.Next(),
                 }, ct);
 
@@ -50,11 +51,13 @@ namespace Catena4.Game
                 {
                     _app.Save.SaveRun(run); _app.Commit();
                     string next;
-                    while ((next = await LevelSheetAsync(o, ls, run, level, streak, gems, engine.History.Count > 0, ct)) == "review") await ReviewAsync(engine, ct);
+                    while ((next = await LevelSheetAsync(o, ls, run, level, streak, gems, engine.History.Count > 0, ct)) == "review") await ReviewAsync(engine, ct, job);
+                    job.Stop();
                     if (next == "home") { _app.Home(); return; }
                     continue;
                 }
-                if (!await RunEndAsync(run, o, ls, engine, Time.realtimeSinceStartup - started, ct)) { _app.Home(); return; }
+                bool again = await RunEndAsync(run, o, ls, engine, job, Time.realtimeSinceStartup - started, ct); job.Stop();
+                if (!again) { _app.Home(); return; }
                 run = StartRun(); started = Time.realtimeSinceStartup;
             }
         }
@@ -91,10 +94,10 @@ namespace Catena4.Game
         }
 
         /// <summary>Com'e' andata e come poteva andare, mossa per mossa. Poi si torna alla scheda del risultato.</summary>
-        Task ReviewAsync(MatchEngine engine, CancellationToken ct)
+        Task ReviewAsync(MatchEngine engine, CancellationToken ct, ReviewJob job = null)
         {
             _app.Log("review_open");
-            return ReviewScreen.ShowAsync(_app, engine.History, false, ct);
+            return ReviewScreen.ShowAsync(_app, engine.History, false, ct, job);
         }
 
         static void AddSaved(List<string> notes, MatchOutcome o)
@@ -103,7 +106,7 @@ namespace Catena4.Game
         }
 
         /// <summary>Sconfitta: la serie e' finita. I record si salvano subito, prima di mostrare la scheda. Ritorna true per ricominciare.</summary>
-        async Task<bool> RunEndAsync(RunState run, MatchOutcome o, LevelScore ls, MatchEngine engine, float seconds, CancellationToken ct)
+        async Task<bool> RunEndAsync(RunState run, MatchOutcome o, LevelScore ls, MatchEngine engine, ReviewJob job, float seconds, CancellationToken ct)
         {
             var hint = Records.Hint(run.Score, _app.Save.Best);
             bool level = run.Cleared > _app.Save.BestLevels, record = hint.NewRecord || level;
@@ -133,7 +136,7 @@ namespace Catena4.Game
                 if (engine.History.Count > 0) s.Button("review", T("Review"), false);
                 string choice = await s.Button("home", T("Home"), false).Peek().ShowAsync(ct);
                 if (choice != "review") return choice == "again";
-                await ReviewAsync(engine, ct);
+                await ReviewAsync(engine, ct, job);
             }
         }
 

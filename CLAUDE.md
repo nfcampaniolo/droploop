@@ -13,7 +13,7 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/State.cs` posizione "dal muro" (Piece.Hum=1 tu, Ai=2, Neu=3 pedina neutra). `Flip()` = Gravita'.
 - `Core/Judge.cs` voti esatti (Brillante, Migliore, Buona, Imprecisione, Svista; `Buona` per il giocatore e' «Neutra») e valore delle mosse speciali. Brillante e' molto rara (circa una ogni 70 partite simulate): unica mossa giusta e a prima vista non sembra la migliore (`Hidden`); mai da una stima o da uno strumento.
 - `Core/ExactSearch.cs` valore esatto delle mosse con gli eventi gia' annunciati; `ScoresForGrade` calcola solo quanto serve al voto. `Core/OpeningBook.cs` valori esatti delle prime mosse (`Resources/opening_book.bytes`, generato da `reference/tools/make_book.c`).
-- `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`. Due giri: `Quick` per tutte le mosse, poi il calcolo lungo per quelle rimaste stimate (`Provisional`).
+- `Core/Review.cs` revisione di una mossa (`Reviewer.Analyze`): voto esatto, linea giocata e migliore, perche'. Ogni frase nasce da un fatto controllato (e verificato nei test): non aggiungere spiegazioni che non lo sono. Usa `MatchEngine.History`. `Game/ReviewJob` la calcola in sottofondo (in dropLoop gia' durante la partita); `ReviewScreen` si apre solo quando sono pronte tutte le mosse, prima c'e' il caricamento.
 - `Core/SearchAi.cs` ricerca euristica a profondita' limitata che conosce gli eventi in coda.
 - `Core/Analyzer.cs` sceglie esatto/euristico (`Judgement.Estimated`), da' i punteggi, vota le mosse (`Rate`), sceglie la mossa dell'IA (`AiMove`).
 - `Core/Events.cs` eventi (Gravita', Intruso, Turbo) annunciati 4 mosse prima; `EventFx` e' l'unico posto che li applica.
@@ -42,6 +42,7 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
   Usa `Task.Run` con un `Analyzer` per ruolo (uno per l'IA, uno per i voti), continua sul thread principale con `await`.
 - `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
+- In dropLoop, durante la partita, si vede il voto solo delle mosse Migliori e Brillanti (`MatchConfig.OnlyBest`); per le altre c'e' solo il suono, il resto sta nella revisione.
 - Nei problemi si va sempre avanti e indietro tra le mosse fatte (revisione), ma non si cambiano; dopo un errore la scheda dice perche'.
 - Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated` e la posizione e' un finale senza eventi (`Analyzer.IsPlainEndgame`).
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).

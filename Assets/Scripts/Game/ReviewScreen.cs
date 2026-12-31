@@ -12,8 +12,7 @@ namespace Catena4.Game
     /// <summary>
     /// La revisione a tutto schermo, a partita finita (o tra una mossa e l'altra di un problema): una mossa alla volta, col voto esatto,
     /// il perche', com'e' andata e come poteva andare. Toccando una delle due righe la continuazione si gioca sulla tavola.
-    /// I calcoli girano fuori dal thread principale, prima la mossa guardata, poi dall'ultima alla prima (il finale aiuta a calcolare l'inizio):
-    /// un giro breve per tutte, poi quello lungo per le poche rimaste stimate. Aprire una mossa ancora da calcolare la fa passare davanti.
+    /// Si apre quando i calcoli (ReviewJob) sono finiti per tutte le mosse; fino ad allora si vede un caricamento.
     /// </summary>
     public sealed class ReviewScreen
     {
@@ -32,43 +31,72 @@ namespace Catena4.Game
         readonly CancellationToken _ct;
         CancellationTokenSource _show = new CancellationTokenSource();
         Transform _disc;
-        int _i, _at = -1;                    // mossa guardata, mossa in calcolo
-        bool _long;                          // in calcolo c'e' il giro lungo
-        CancellationTokenSource _job;
-        bool _closed;
+        int _i;
+        readonly Action _close;
 
-        public static async Task ShowAsync(App app, List<PlayedMove> history, bool live, CancellationToken ct)
+        public static async Task ShowAsync(App app, List<PlayedMove> history, bool live, CancellationToken ct, ReviewJob job = null)
         {
             if (history.Count == 0) return;
+            var own = job == null ? job = new ReviewJob(history[0].Before.S.Empties() > 28 ? app.ReviewLane : app.RateLane, history, ct) : null;
+            ReviewScreen r = null; bool closed = false; RectTransform wait = null;
             using (var stop = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                var r = new ReviewScreen(app, new List<PlayedMove>(history), live, stop.Token);
-                Action back = () => r._closed = true, before = app.SwapBack(back);
+                Action back = () => closed = true, before = app.SwapBack(back);
                 try
                 {
-                    r.Analyze();
-                    while (!r._closed) await Anim.Frame(ct);
+                    Text count = null; Image bar = null; float t = 0f;
+                    while (job.Ready < job.Count)
+                    {
+                        if (closed || job.Broken) return;
+                        t += Anim.Dt;
+                        if (wait == null && t > 0.12f) wait = Loading(app, back, out count, out bar);      // nei problemi e' pronto subito: niente lampo
+                        if (wait != null) { count.text = job.Ready + " / " + job.Count; UiKit.At(bar, 290f, 150f, 500f * job.Ready / job.Count, 8f); }
+                        await Anim.Frame(ct);
+                    }
+                    r = new ReviewScreen(app, new List<PlayedMove>(history), live, back, stop.Token);
+                    if (wait != null) { UnityEngine.Object.Destroy(wait.gameObject); wait = null; }
+                    while (!closed) await Anim.Frame(ct);
                 }
                 finally
                 {
-                    stop.Cancel(); r._show.Cancel(); app.RestoreBack(back, before);
-                    if (r._root != null) UnityEngine.Object.Destroy(r._root.gameObject);
+                    stop.Cancel(); app.RestoreBack(back, before); if (own != null) own.Stop();
+                    if (wait != null) UnityEngine.Object.Destroy(wait.gameObject);
+                    if (r != null) { r._show.Cancel(); if (r._root != null) UnityEngine.Object.Destroy(r._root.gameObject); }
                 }
             }
         }
 
-        ReviewScreen(App app, List<PlayedMove> history, bool live, CancellationToken ct)
+        /// <summary>Fondo e barra col titolo, uguali per il caricamento e per la revisione.</summary>
+        static RectTransform Page(App app, string name, Action close, out RectTransform bar)
         {
-            _app = app; _h = history; _live = live; _ct = ct;
-            _root = UiKit.NewRect("Review", app.Overlay); UiKit.Place(_root, 0, 0, 1, 1);
-            var bg = UiKit.MakePanel(_root, "Bg", UiKit.Bg, false, true); UiKit.Place(bg.rectTransform, 0, 0, 1, 1);
+            var root = UiKit.NewRect(name, app.Overlay); UiKit.Place(root, 0, 0, 1, 1);
+            var bg = UiKit.MakePanel(root, "Bg", UiKit.Bg, false, true); UiKit.Place(bg.rectTransform, 0, 0, 1, 1);
             bg.rectTransform.offsetMin = new Vector2(-600f, -600f); bg.rectTransform.offsetMax = new Vector2(600f, 600f);
-
-            var bar = UiKit.NewRect("Bar", _root);
+            bar = UiKit.NewRect("Bar", root);
             bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 1f); bar.pivot = new Vector2(0.5f, 1f);
             bar.sizeDelta = new Vector2(1080f, 120f); bar.anchoredPosition = Vector2.zero;
-            app.MakeBack(bar, () => _closed = true);
+            app.MakeBack(bar, () => close());
             UiKit.At(UiKit.MakeLabel(bar, "Title", T("Review"), 42, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold), 166f, 24f, 600f, 88f);
+            return root;
+        }
+
+        static RectTransform Loading(App app, Action close, out Text count, out Image fill)
+        {
+            RectTransform bar; var root = Page(app, "ReviewLoading", close, out bar);
+            var box = UiKit.NewRect("Content", root);
+            box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f); box.sizeDelta = new Vector2(1080f, 240f); box.anchoredPosition = Vector2.zero;
+            UiKit.At(UiKit.MakeLabel(box, "Text", T("Analysing…"), 42, UiKit.Fg, TextAnchor.MiddleCenter, FontStyle.Bold), 90f, 40f, 900f, 70f);
+            UiKit.At(UiKit.MakePanel(box, "Track", UiKit.Line), 290f, 150f, 500f, 8f);
+            fill = UiKit.At(UiKit.MakePanel(box, "Fill", UiKit.Me), 290f, 150f, 0f, 8f);
+            count = UiKit.At(UiKit.MakeLabel(box, "Count", "", 34, UiKit.Muted, TextAnchor.MiddleCenter), 90f, 176f, 900f, 60f);
+            return root;
+        }
+
+        ReviewScreen(App app, List<PlayedMove> history, bool live, Action close, CancellationToken ct)
+        {
+            _app = app; _h = history; _live = live; _ct = ct;
+            _close = close;
+            RectTransform bar; _root = Page(app, "Review", close, out bar);
             _count = UiKit.At(UiKit.MakeLabel(bar, "Count", "", 36, UiKit.Muted, TextAnchor.MiddleRight), 780f, 24f, 250f, 88f);
 
             var box = UiKit.NewRect("Content", _root);
@@ -98,38 +126,7 @@ namespace Catena4.Game
             Open(live ? _h.FindLastIndex(m => m.Mover == Piece.Hum) : 0);
         }
 
-        void Go(int i) { if (_live && i == _h.Count) { _app.Sfx.Tap(); _closed = true; return; } if (i < 0 || i >= _h.Count) return; _app.Sfx.Tap(); Open(i); }
-
-        // ---- calcolo ----
-
-        async void Analyze()
-        {
-            try
-            {
-                // per una partita intera una corsia propria, che sparisce alla chiusura; per i problemi basta quella dei voti
-                var lane = _h[0].Before.S.Empties() > 28 ? new Lane(Reviewer.TableLog) : _app.RateLane;
-                while (true)
-                {
-                    int at = _h[_i].Review == null ? _i : _h.FindLastIndex(m => m.Review == null);
-                    bool full = at < 0;
-                    if (full) at = _h[_i].Review.Provisional ? _i : _h.FindLastIndex(m => m.Review.Provisional);
-                    if (at < 0) return;
-                    _at = at; _long = full; _job = CancellationTokenSource.CreateLinkedTokenSource(_ct);
-                    var move = _h[at]; var stop = _job.Token;
-                    var r = await Anim.Await(lane.Run(an =>
-                    {
-                        an.Cancel = stop;
-                        try { return stop.IsCancellationRequested ? null : full ? Reviewer.Analyze(an, move) : Reviewer.Quick(an, move); }
-                        finally { an.Cancel = CancellationToken.None; }
-                    }), _ct);
-                    if (r == null) continue;                                   // interrotto: un'altra mossa e' passata davanti
-                    move.Review = r; RefreshStrip();
-                    if (at == _i) ShowReview();
-                }
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception e) { Debug.LogException(e); }
-        }
+        void Go(int i) { if (_live && i == _h.Count) { _app.Sfx.Tap(); _close(); return; } if (i < 0 || i >= _h.Count) return; _app.Sfx.Tap(); Open(i); }
 
         // ---- schermata ----
 
@@ -143,7 +140,7 @@ namespace Catena4.Game
                 int at = k; var r = _h[k].Review;
                 var hit = UiKit.At(UiKit.MakePanel(_strip, "ReviewMove" + n, UiKit.Clear), n * Step, 0f, Step, 50f);
                 UiKit.Tappable(hit, () => Go(at));
-                UiKit.At(r != null ? RatingUi.Chip(hit.transform, r.J.Cls, r.J.Estimated) : UiKit.MakeIcon(hit.transform, UiKit.Circle, UiKit.Line), 0f, 2f, Chip, Chip);
+                UiKit.At(RatingUi.Chip(hit.transform, r.J.Cls, r.J.Estimated), 0f, 2f, Chip, Chip);
                 n++;
             }
         }
@@ -159,7 +156,6 @@ namespace Catena4.Game
         async void Open(int i)
         {
             _i = i; var m = _h[i];
-            if (_job != null && _at != i && (m.Review == null || (_long && m.Review.Provisional))) _job.Cancel();
             bool mine = m.Mover == Piece.Hum;
             _count.text = i + 1 + " / " + _h.Count;
             _prev.interactable = i > 0; _prevText.color = i > 0 ? UiKit.Fg : UiKit.Neutral; _next.interactable = _live || i < _h.Count - 1;
@@ -182,12 +178,10 @@ namespace Catena4.Game
             App.Clear(_grade);
             string who = T(m.Mover == Piece.Hum ? "You" : "Opponent") + " · " + T("Column {0}", m.Col + 1);
             UiKit.At(UiKit.MakeLabel(_grade, "Who", who, 32, UiKit.Muted, TextAnchor.MiddleRight), 480f, 0f, 500f, 68f);
-            _rows[0].gameObject.SetActive(r != null && !r.J.Estimated);
-            _rows[1].gameObject.SetActive(r != null && !r.J.Estimated && !r.IsBest);
+            _rows[0].gameObject.SetActive(!r.J.Estimated);
+            _rows[1].gameObject.SetActive(!r.J.Estimated && !r.IsBest);
             ShowColumns(r);
-            _why.text = r == null ? T("Analysing…") : r.Why();
-            _why.color = r == null ? UiKit.Muted : UiKit.Fg;
-            if (r == null) return;
+            _why.text = r.Why();
             UiKit.At(RatingUi.Chip(_grade, r.J.Cls, r.J.Estimated), 0f, 0f, 68f, 68f);
             UiKit.At(UiKit.MakeLabel(_grade, "Name", RatingUi.Name(r.J.Cls), 38, RatingUi.ColorOf(r.J.Cls), TextAnchor.MiddleLeft, FontStyle.Bold), 88f, 0f, 390f, 68f);
             Row(0, T(r.IsBest ? "Best: column {0}" : "Played: column {0}", m.Col + 1), r.PlayedOutcome, r.SideOf(r.J.Chosen), r.Played);
@@ -200,7 +194,7 @@ namespace Catena4.Game
         {
             for (int c = 0; c < 7; c++)
             {
-                int v = r == null || r.Cols == null ? Solver.Illegal : r.Cols[c], side = v == Solver.Illegal ? 0 : r.SideOf(v);
+                int v = r.Cols == null ? Solver.Illegal : r.Cols[c], side = v == Solver.Illegal ? 0 : r.SideOf(v);
                 _cols[c].text = v == Solver.Illegal ? "" : v == 0 ? "=" : (side > 0 ? "+" : "−") + (v > 0 ? Judge.WinN(v, r.J.E) : Judge.LoseN(v, r.J.E));
                 _cols[c].color = side > 0 ? UiKit.Me : side < 0 ? UiKit.Red : UiKit.Bonus;
                 _cols[c].fontStyle = c == _h[_i].Col ? FontStyle.Bold : FontStyle.Normal;
@@ -218,7 +212,7 @@ namespace Catena4.Game
         void Stamp()
         {
             var r = _h[_i].Review;
-            if (r == null || _disc == null || _disc.Find("Chip") != null) return;
+            if (_disc == null || _disc.Find("Chip") != null) return;
             var chip = RatingUi.Chip(_disc, r.J.Cls, false);
             UiKit.Place(chip.rectTransform, 0.2f, 0.2f, 0.8f, 0.8f);
         }
@@ -227,7 +221,7 @@ namespace Catena4.Game
         void MarkBest()
         {
             var r = _h[_i].Review;
-            if (r != null && _disc != null && !r.IsBest && !r.J.Estimated) _board.ShowGoodColumns(new List<int> { r.BestCol });
+            if (_disc != null && !r.IsBest && !r.J.Estimated) _board.ShowGoodColumns(new List<int> { r.BestCol });
         }
 
         async Task AnimateAsync(List<Step> steps, bool stamp, CancellationToken ct)
@@ -248,7 +242,7 @@ namespace Catena4.Game
         /// <summary>Gioca la continuazione con le mosse migliori di entrambi, dalla posizione prima della mossa.</summary>
         async void PlayLine(bool best)
         {
-            var m = _h[_i]; if (m.Review == null) return;
+            var m = _h[_i];
             var line = best ? m.Review.Best : m.Review.Played;
             var ct = Restart();
             try
