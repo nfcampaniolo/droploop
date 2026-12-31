@@ -206,12 +206,11 @@ namespace Catena4.Game
                 var engine = MatchEngine.FromPosition(start, _seeds.Next(), false);
                 var o = await _app.Match.PlayAsync(new MatchConfig
                 {
-                    Engine = engine, StopOnError = true, Review = true,
-                    RiscattoSource = "puz", RiscattoStart = start, RiscattoPuzzle = index + 1, AiSeed = _seeds.Next(),
+                    Engine = engine, Review = true, AiSeed = _seeds.Next(),            // si gioca fino alla fine: un errore non chiude, si fallisce solo perdendo
                 }, ct);
 
-                bool solved = o.Result == MatchResult.Win || (p.k == "d" && o.Result == MatchResult.Draw);
-                int stars = !solved ? 0 : o.Moves.Contains(MoveClass.Buona) ? 2 : 3;
+                int stars = PuzzleRating.StarsOf(o.Moves, p.k == "w", o.Result); bool solved = stars > 0;
+                if (!solved && !o.Abandoned && _app.Save.AddRiscatto(start, "puz", index + 1)) o.NewRiscatti++;
                 bool wasSolved = daily ? _app.Prog.DailyDone(dailyDay) : _app.Save.Stars(index) > 0;
                 // un problema gia' risolto si rigioca per le stelle: non muove il rating, che altrimenti salirebbe all'infinito
                 PuzzleOutcome? rating = null;
@@ -239,7 +238,7 @@ namespace Catena4.Game
                 }
                 _app.Commit();
                 if (solved) _app.Sfx.Win(); else _app.Sfx.Lose();
-                string why = solved ? null : await WhyAsync(engine, o, ct);
+                string why = stars > 1 ? null : await WhyAsync(engine, o, ct);
 
                 int next = PuzzlePath.Next(Data.puzzleStars);
                 if (next == index) next = -1;                          // non superato: si riprova questo
@@ -262,7 +261,7 @@ namespace Catena4.Game
 
         Task<string> PuzzleSheetAsync(MatchOutcome o, string why, bool solved, int stars, PuzzleOutcome? rating, DailyReward? reward, bool daily, int next, int opened, int pathGems, bool review, CancellationToken ct)
         {
-            var s = _app.NewSheet().Title(solved ? T("Solved") : T("Not the right move"), solved ? UiKit.Me : UiKit.Red);
+            var s = _app.NewSheet().Title(!solved ? T("Defeat") : o.Result == MatchResult.Draw && stars == 1 ? T("Draw") : T("Solved"), solved ? UiKit.Me : UiKit.Red);
             if (solved) s.Stars(stars);
             s.Moves(o.Moves);
             if (opened > 0) s.Text(T("Unlocked: {0}", PuzzlePath.LeagueName(opened)), PathView.ColorOf(opened), 44);
@@ -280,17 +279,19 @@ namespace Catena4.Game
             if (!solved) s.Button("retry", T("Try again"), true);
             else if (daily && Data.dailyShareDay == _app.Today) s.Button("share", T("Share"), true);
             if (next >= 0) s.Button("next", daily ? T("Another puzzle") : T("Next puzzle"), solved && !daily);
+            if (solved && stars < 3 && !daily) s.Button("retry", T("Try again"), false);       // per le stelle che mancano
             if (review) s.Button("review", T("Review"), false);
             return s.Button("back", daily ? T("Home") : T("All puzzles"), false).Peek().ShowAsync(ct);
         }
 
-        /// <summary>Perche' la mossa che ha chiuso il tentativo e' sbagliata: la stessa spiegazione, esatta, della revisione.</summary>
+        /// <summary>Perche' la mossa che ha rovinato l'esito e' sbagliata: la stessa spiegazione, esatta, della revisione. Con piu' errori, l'ultimo.</summary>
         async Task<string> WhyAsync(MatchEngine engine, MatchOutcome o, CancellationToken ct)
         {
-            if (o.GoodCols == null) return null;
-            var move = engine.History.FindLast(m => m.Mover == Piece.Hum);
+            int wrong = o.Moves.FindLastIndex(RatingUi.IsError);
+            if (wrong < 0) return null;
+            var move = engine.History.FindAll(m => m.Mover == Piece.Hum)[wrong];
             if (move.Review == null) move.Review = await Anim.Await(_app.RateLane.Run(an => Reviewer.Analyze(an, move)), ct);
-            return move.Review == null || move.Review.J.Estimated ? GoodText(o.GoodCols) : move.Review.Why();
+            return move.Review == null || move.Review.J.Estimated ? o.GoodCols == null ? null : GoodText(o.GoodCols) : move.Review.Why();
         }
 
         static string GoodText(List<int> cols)
@@ -323,7 +324,7 @@ namespace Catena4.Game
             return false;
         }
 
-        /// <summary>Ogni errore si rigioca fino alla fine, con le regole dei Problemi: una mossa che peggiora l'esito chiude il tentativo.</summary>
+        /// <summary>Ogni errore si rigioca fino alla fine, ma qui una mossa che peggiora l'esito chiude il tentativo: serve a rifare bene proprio quella.</summary>
         public async Task RiscattiAsync(CancellationToken ct)
         {
             await _app.EnsureNickAsync(ct);

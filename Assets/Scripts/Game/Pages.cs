@@ -718,6 +718,7 @@ namespace Catena4.Game
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));
+            text(T("A puzzle fails only if you lose. Three stars with the best moves, two for a slower win, one if you slip but save the draw."));
             text(T("One puzzle a day, the same for everyone. A shield saves your streak if you miss a day."));
             var size = new Vector2(0f, y + 40f);
             scroll.sizeDelta = size; c.sizeDelta = new Vector2(1080f, size.y);

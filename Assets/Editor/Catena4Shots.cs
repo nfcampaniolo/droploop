@@ -145,7 +145,13 @@ namespace Catena4.EditorTools
             if (app.Save.Data.nick != "Marco Neri") { _bad++; Note("nickname non salvato: " + app.Save.Data.nick); }
             Shot("03_oggi");
             yield return Until(() => Find("Column0") != null, 10f); Tap("Column0");
-            yield return Until(() => Find("retry") != null || Find("back") != null, 30f); yield return Wait(1f); Shot("04_errore");
+            // un errore non chiude il problema: si va avanti fino alla fine
+            for (int k = 0; k < 22 && Find("back") == null; k++)
+            {
+                yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("back") != null, 30f);
+                if (Find("back") == null) { Tap("Column" + Enumerable.Range(0, 7).First(c => Find("Column" + c) != null)); yield return Wait(0.15f); }
+            }
+            yield return Wait(1f); Shot("04_errore"); Note("problema finito con " + app.Prog.DailyStars + " stelle, riscatti " + app.Save.Data.riscatti.Count);
             Tap("review"); yield return ReviewTour(app, "18_revisione_problema", false);
             app.Profile(); yield return Wait(0.4f); Tap("Nick"); yield return Wait(0.5f); Shot("03_nickname_cambia");
             UnityEngine.Object.FindFirstObjectByType<InputField>().text = "WWWWWWWWWWWWWWWW"; Tap("nick_ok"); yield return Wait(0.5f); Shot("03_profilo");

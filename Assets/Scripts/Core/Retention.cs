@@ -110,7 +110,7 @@ namespace Catena4.Core
         public const int Start = 800;
         public static int OfPuzzle(PuzzleEntry p) { return 600 + 150 * (p.t - 1); }
 
-        /// <summary>score: 1 = risolto 3 stelle, 0.8 = 2 stelle, 0 = fallito. games = problemi giocati finora (K piu' alto all'inizio).</summary>
+        /// <summary>score: 1 = risolto 3 stelle, 0.8 = 2 stelle, 0.5 = 1 stella, 0 = fallito. games = problemi giocati finora (K piu' alto all'inizio).</summary>
         public static int Update(int rating, int puzzleRating, double score, int games)
         {
             double expected = 1.0 / (1.0 + Math.Pow(10.0, (puzzleRating - rating) / 400.0));
@@ -118,7 +118,17 @@ namespace Catena4.Core
             int next = (int)Math.Round(rating + k * (score - expected));
             return Math.Max(100, next);
         }
-        public static double ScoreOf(bool solved, int stars) { return !solved ? 0.0 : stars >= 3 ? 1.0 : 0.8; }
+        public static double ScoreOf(bool solved, int stars) { return !solved ? 0.0 : stars >= 3 ? 1.0 : stars == 2 ? 0.8 : 0.5; }
+
+        /// <summary>Le stelle di un problema: si fallisce (0) solo perdendo. 3 con le mosse migliori, 2 se una vittoria e' solo piu' lenta,
+        /// 1 dopo un errore senza sconfitta: contro un avversario perfetto vuol dire patta in un problema da vincere.</summary>
+        public static int StarsOf(IList<MoveClass> moves, bool goalIsWin, MatchResult result)
+        {
+            if (result != MatchResult.Win && result != MatchResult.Draw) return 0;
+            if (goalIsWin && result == MatchResult.Draw) return 1;
+            if (moves.Contains(MoveClass.Imprecisione) || moves.Contains(MoveClass.Svista)) return 1;
+            return moves.Contains(MoveClass.Buona) ? 2 : 3;
+        }
 
         public static string Rank(int rating)
         {

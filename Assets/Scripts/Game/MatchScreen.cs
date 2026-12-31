@@ -14,10 +14,8 @@ namespace Catena4.Game
         public MatchEngine Engine;
         public string Title, Goal;
         public double Seconds, Increment;   // Seconds 0 = senza orologio (Problemi e Riscatti: la difficolta' e' solo la posizione)
-        public bool StopOnError;        // Problemi e Riscatti: Imprecisione o Svista chiudono la partita
+        public bool StopOnError;        // Riscatti: Imprecisione o Svista chiudono la partita
         public string RiscattoSource;   // "inf" | "puz"; null = non salvare gli errori
-        public State RiscattoStart;     // Problemi: si salva l'inizio, per rigiocarlo tutto; null = la posizione dell'errore
-        public int RiscattoPuzzle;      // numero del problema (da 1)
         public MatchRecord Record;      // da riempire (Infinity)
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
         public int AiSeed;
@@ -378,7 +376,7 @@ namespace Catena4.Game
                         ShowRating(j, o, rep.Steps[0]);
                         bool error = RatingUi.IsError(j.Cls);
                         if (error && !j.Estimated && Analyzer.IsPlainEndgame(before) && special == SpecialKind.None && cfg.RiscattoSource != null
-                            && _app.Save.AddRiscatto(cfg.RiscattoStart ?? before.S, cfg.RiscattoSource, cfg.RiscattoPuzzle)) o.NewRiscatti++;
+                            && _app.Save.AddRiscatto(before.S, cfg.RiscattoSource)) o.NewRiscatti++;
 
                         if (error && cfg.StopOnError)
                         {

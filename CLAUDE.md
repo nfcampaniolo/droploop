@@ -49,7 +49,7 @@ Poche parole per schermata: un titolo, al massimo un dato, un'azione principale.
 - `MatchEngine.Play` e tutto cio' che tocca `Pending`/`S` vanno chiamati dal thread principale. Per i calcoli usa `Snapshot()` (copia).
 - Niente acquisti con soldi veri e niente notifiche che colpevolizzano: le ricompense si guadagnano giocando.
 - In dropLoop, durante la partita, si vede il voto solo delle mosse Migliori e Brillanti (`MatchConfig.OnlyBest`); per le altre c'e' solo il suono, il resto sta nella revisione.
-- Nei problemi si va sempre avanti e indietro tra le mosse fatte (revisione), ma non si cambiano; dopo un errore la scheda dice perche'.
+- Nei problemi si va sempre avanti e indietro tra le mosse fatte (revisione), ma non si cambiano. Si gioca fino alla fine e si fallisce solo perdendo (`PuzzleRating.StarsOf`: 3 mosse migliori, 2 vittoria piu' lenta, 1 patta dopo un errore); la scheda dice dov'era l'errore. Solo un problema perso va nei Riscatti; nei Riscatti invece un errore chiude il tentativo.
 - Un Riscatto si rigioca fino alla fine: un problema dall'inizio, una partita dalla posizione dell'errore. Si salva solo se il voto NON e' `Estimated` e la posizione e' un finale senza eventi (`Analyzer.IsPlainEndgame`).
 - Niente `Span`, `record`, `init`: il codice Core deve restare C# 7 (viene compilato anche con mcs nei controlli fuori da Unity).
 - Eventi (Gravita', Intruso, Turbo) casuali. In piu', solo in dropLoop, il giocatore puo' usare gli strumenti del negozio, presi con le gemme: Annulla e Gravita', al massimo uno per tipo a partita (`MatchEngine.Undo`, `CanArm`).

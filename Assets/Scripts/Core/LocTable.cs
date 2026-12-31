@@ -140,7 +140,6 @@ namespace Catena4.Core
             new[] { "Puzzle {0}", "Problema {0}", "Problema {0}", "Problema {0}", "問題 {0}" },
             new[] { "Puzzle #{0}", "Problema #{0}", "Problema #{0}", "Problema #{0}", "問題 #{0}" },
             new[] { "Solved", "Risolto", "Resuelto", "Resolvido", "正解" },
-            new[] { "Not the right move", "Non è la mossa giusta", "No es la jugada correcta", "Não é a jogada certa", "正しい手ではありません" },
             new[] { "Rating", "Rating", "Puntuación", "Rating", "レート" },
             new[] { "Rating ({0})", "Rating ({0})", "Puntuación ({0})", "Rating ({0})", "レート ({0})" },
             new[] { "Rank", "Grado", "Rango", "Categoria", "段位" },
@@ -311,6 +310,7 @@ namespace Catena4.Core
 
             new[] { "Win to level up. If you lose, or run out of time, you start again from level 1 with 0 points. A draw replays the level. The leaderboard keeps your highest level and highest score.", "Vinci e sali di livello. Se perdi, o finisci il tempo, riparti dal livello 1 con 0 punti. Con una patta rigiochi il livello. In classifica restano il livello massimo e il punteggio massimo.", "Gana y sube de nivel. Si pierdes o se acaba el tiempo, vuelves al nivel 1 con 0 puntos. Un empate repite el nivel. En la clasificación quedan tu nivel máximo y tu puntuación máxima.", "Vença e suba de nível. Se perder ou o tempo acabar, você volta ao nível 1 com 0 pontos. Um empate repete o nível. Na classificação ficam seu nível máximo e sua pontuação máxima.", "勝つと次のレベルへ。負けや時間切れになると、レベル1、0点からやり直しです。引き分けは同じレベルをもう一度。ランキングには最高レベルと最高スコアが残ります。" },
             new[] { "Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield.", "I tuoi errori tornano come problemi. Ogni 3 risolti 5 gemme, ogni 4 uno scudo.", "Tus errores vuelven como problemas. Cada 3 resueltos, 5 gemas; cada 4, un escudo.", "Seus erros voltam como problemas. A cada 3 resolvidos, 5 gemas; a cada 4, um escudo.", "自分のミスが問題になって戻ってきます。3つ解くごとにジェム5個、4つごとにシールド1つ。" },
+            new[] { "A puzzle fails only if you lose. Three stars with the best moves, two for a slower win, one if you slip but save the draw.", "Un problema fallisce solo se perdi. Tre stelle con le mosse migliori, due se vinci più lentamente, una se sbagli ma salvi la patta.", "Un problema solo se falla si pierdes. Tres estrellas con las mejores jugadas, dos si ganas más despacio, una si fallas pero salvas el empate.", "Um problema só falha se você perder. Três estrelas com as melhores jogadas, duas por uma vitória mais lenta, uma se errar mas salvar o empate.", "問題は負けたときだけ失敗です。最善なら星3つ、遅い勝ちは2つ、ミスしても引き分けなら1つ。" },
             new[] { "One puzzle a day, the same for everyone. A shield saves your streak if you miss a day.", "Un problema al giorno, uguale per tutti. Uno scudo salva la serie se salti un giorno.", "Un problema al día, igual para todos. Un escudo salva tu racha si faltas un día.", "Um problema por dia, igual para todos. Um escudo salva sua sequência se você pular um dia.", "1日1問、全員同じ問題です。1日休んでもシールドが連続記録を守ります。" },
 
             // negozio

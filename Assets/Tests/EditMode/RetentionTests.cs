@@ -336,6 +336,18 @@ namespace Catena4.Tests
             Assert.AreEqual("disc_classic", Cosmetics.Worn("sparito", "disc").Id);
         }
 
+        /// <summary>Un problema fallisce solo perdendo; un errore senza sconfitta vale una stella.</summary>
+        [Test]
+        public void PuzzleFailsOnlyWhenLost()
+        {
+            var best = new[] { MoveClass.Migliore, MoveClass.Brillante }; var slow = new[] { MoveClass.Buona, MoveClass.Migliore }; var slip = new[] { MoveClass.Migliore, MoveClass.Imprecisione };
+            Assert.AreEqual(3, PuzzleRating.StarsOf(best, true, MatchResult.Win)); Assert.AreEqual(3, PuzzleRating.StarsOf(best, false, MatchResult.Draw));
+            Assert.AreEqual(2, PuzzleRating.StarsOf(slow, true, MatchResult.Win));
+            Assert.AreEqual(1, PuzzleRating.StarsOf(slip, true, MatchResult.Draw)); Assert.AreEqual(1, PuzzleRating.StarsOf(slip, true, MatchResult.Win));
+            Assert.AreEqual(0, PuzzleRating.StarsOf(slip, true, MatchResult.Loss)); Assert.AreEqual(0, PuzzleRating.StarsOf(best, false, MatchResult.Loss));
+            Assert.Greater(PuzzleRating.ScoreOf(true, 2), PuzzleRating.ScoreOf(true, 1)); Assert.Greater(PuzzleRating.ScoreOf(true, 1), PuzzleRating.ScoreOf(false, 0));
+        }
+
         [Test]
         public void MastersAreInOrderAndOpenOneByOne()
         {
