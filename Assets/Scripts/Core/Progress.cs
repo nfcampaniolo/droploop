@@ -29,6 +29,15 @@ namespace Catena4.Core
         public int Brilliants, BestChain, CleanWins, GravityWins;
         public int[] Feat = new int[Feats.Count];            // per FeatKind: quante volte e' riuscita
 
+        public List<string> Beaten = new List<string>();     // Maestri battuti (Id)
+
+        /// <summary>Un Maestro e' stato battuto: le gemme si danno solo la prima volta.</summary>
+        public int MasterBeaten(Master m)
+        {
+            if (Beaten.Contains(m.Id)) return 0;
+            Beaten.Add(m.Id); Gems += m.Gems; return m.Gems;
+        }
+
         public int ToolCount(ToolKind k) { return Tool[(int)k]; }
         public bool BuyTool(ToolKind k)
         {

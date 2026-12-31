@@ -85,6 +85,7 @@ namespace Catena4.Game
         /// <summary>league 0: la pagina del prossimo problema.</summary>
         public void PuzzleList(int league) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), league); }
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
+        public void Masters() { _pages.MastersPage(NewPage(Home, "Masters")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
         public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
         public void Shop() { Shop("disc"); }

@@ -237,6 +237,60 @@ namespace Catena4.EditorTools
                 for (int i = 0; i < longest; i++) Tap("ReviewNext");
                 yield return Wait(1.6f); Shot("22_revisione_" + code);
             }
+            // Maestri: elenco, una partita intera, la frase, la scheda
+            Catena4.Core.Loc.Lang = "it"; app.Home(); yield return Wait(0.4f); Shot("40_home"); Tap("Masters"); yield return Wait(0.5f); Shot("40_maestri");
+            if (Find("Master0") == null || Find("Master1") != null) { _bad++; Note("Maestri non in ordine"); }
+            for (int i = 0; i < 9; i++) app.Prog.Beaten.Add(Catena4.Core.Masters.All[i].Id);
+            bool said = false; int games = 0;
+            for (int who = 9; who >= 0 && games < 3; who -= 4, games++)
+            {
+                app.Masters(); yield return Wait(0.3f); Tap("Master" + who); yield return Wait(0.8f); if (games == 0) Shot("41_inizio");
+                double stop = EditorApplication.timeSinceStartup + 90; var dice = new System.Random(who);
+                while (Find("again") == null && EditorApplication.timeSinceStartup < stop)
+                {
+                    if (GameObject.Find("Bubble") != null) { yield return Wait(0.35f); if (GameObject.Find("Bubble") != null) { Shot("42_frase_" + who); said = true; } }
+                    var free = Enumerable.Range(0, 7).Where(c => Find("Column" + c) != null).ToList();
+                    if (free.Count > 0) Tap("Column" + free[dice.Next(free.Count)]);
+                    yield return Wait(0.15f);
+                }
+                if (Find("again") == null) { _bad++; Note("partita col Maestro non finita"); }
+                yield return Wait(1f); Shot("43_fine_" + who);
+            }
+            Note("Maestro ha parlato: " + said); app.Prog.Beaten.Clear();
+            // vittoria: Cesare sbaglia sempre, dall'altra parte si gioca bene; devono arrivare le gemme e aprirsi Cleopatra
+            var mind = new Catena4.Core.Analyzer(); int had = app.Prog.Gems;
+            for (int round = 0; round < 3 && app.Prog.Beaten.Count == 0; round++)
+            {
+                app.Masters(); yield return Wait(0.3f); Tap("Master0"); yield return Wait(0.5f);
+                var e = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine; e.Plan.Blunder = 1.0;
+                double stop = EditorApplication.timeSinceStartup + 60;
+                while (Find("again") == null && EditorApplication.timeSinceStartup < stop)
+                {
+                    if (!e.Over && Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null))
+                    {
+                        var sc = mind.Scores(e.Snapshot(), Catena4.Core.Piece.Hum, 5, 20000L);
+                        Tap("Column" + Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First());
+                    }
+                    yield return Wait(0.15f);
+                }
+            }
+            yield return Wait(1.2f); Shot("45_vittoria");
+            if (app.Prog.Beaten.Count != 1 || Find("next") == null || app.Prog.Gems < had + 30) { _bad++; Note("vittoria sul Maestro non premiata"); }
+            else { Tap("next"); yield return Wait(0.6f); Shot("45_successivo"); }
+            // ogni frase in ogni lingua deve stare nel fumetto
+            app.Home(); yield return Wait(0.3f);
+            foreach (string code in Catena4.Core.Loc.Codes)
+            {
+                Catena4.Core.Loc.Lang = code;
+                foreach (var m in Catena4.Core.Masters.All)
+                    foreach (var q in m.Quotes)
+                    {
+                        var box = UiKit.At(UiKit.NewRect("Prova", app.Overlay), 50f, 300f, 980f, 270f); var view = new MasterView(box, m, new System.Random(1));
+                        typeof(MasterView).GetMethod("Speak", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(view, new object[] { Catena4.Core.Loc.T(q) });
+                        Canvas.ForceUpdateCanvases(); CheckTexts("fumetto " + code + " " + m.Id); UnityEngine.Object.DestroyImmediate(box.gameObject);
+                    }
+            }
+            Catena4.Core.Loc.Lang = "ja"; app.Masters(); yield return Wait(0.4f); Shot("44_maestri_ja");
             // eventi casuali: una serie al livello 7, in giapponese, finche' non se ne vede uno
             app.Ranking(true); yield return Wait(0.5f); Shot("33_classifica"); Tap("ByScore"); yield return Wait(0.4f);
             app.Home(); app.Prog.ReturnTool(Catena4.Core.ToolKind.Undo); bool turbo = false, offered = false, banner = false, flipped = false, lost = false;

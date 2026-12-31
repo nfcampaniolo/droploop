@@ -337,6 +337,47 @@ namespace Catena4.Tests
         }
 
         [Test]
+        public void MastersAreInOrderAndOpenOneByOne()
+        {
+            var p = new PlayerProgress(); var ids = new HashSet<string>(); var texts = new HashSet<string>(); foreach (var r in Loc.Rows) texts.Add(r[0]);
+            Assert.AreEqual(10, Masters.All.Length);
+            for (int i = 0; i < Masters.All.Length; i++)
+            {
+                var m = Masters.All[i]; Assert.IsTrue(ids.Add(m.Id)); Assert.IsTrue(texts.Contains(m.Name), m.Name); Assert.GreaterOrEqual(m.Quotes.Length, 3);
+                foreach (var q in m.Quotes) Assert.IsTrue(texts.Contains(q), q);
+                if (i > 0)
+                {
+                    var b = Masters.All[i - 1];
+                    Assert.Less(m.Error, b.Error); Assert.Less(m.ErrorPercent, b.ErrorPercent); Assert.GreaterOrEqual(m.Depth, b.Depth); Assert.GreaterOrEqual(m.ExactEmpties, b.ExactEmpties); Assert.Greater(m.Gems, b.Gems);
+                }
+                var plan = Masters.Plan(m); Assert.IsTrue(plan.HumanFirst); Assert.IsNull(plan.Events); Assert.AreEqual(0, plan.TotalSeconds);
+                Assert.IsTrue(Masters.Open(p, i)); if (i < 9) Assert.IsFalse(Masters.Open(p, i + 1));
+                int before = p.Gems; Assert.AreEqual(m.Gems, p.MasterBeaten(m)); Assert.AreEqual(0, p.MasterBeaten(m)); Assert.AreEqual(before + m.Gems, p.Gems);
+            }
+            Assert.AreEqual(10, Masters.BeatenCount(p));
+        }
+
+        /// <summary>Parlano solo dopo una mossa tra le migliori, poco, e senza ripetersi.</summary>
+        [Test]
+        public void MastersSpeakNowAndThen()
+        {
+            int total = 0;
+            for (int seed = 0; seed < 300; seed++)
+            {
+                var m = Masters.All[seed % 10]; var v = new MasterVoice(m, new Random(seed)); var said = new HashSet<string>(); int last = -100;
+                for (int move = 1; move <= 21; move++)
+                {
+                    var grade = (MoveClass)(move * 7 % 5); string q = v.Say(move, seed % 3 == 0 ? grade : MoveClass.Migliore);
+                    if (q == null) continue;
+                    if (seed % 3 == 0) Assert.IsTrue(grade == MoveClass.Migliore || grade == MoveClass.Brillante);
+                    Assert.IsTrue(said.Add(q)); Assert.GreaterOrEqual(move, MasterVoice.FirstMove); Assert.GreaterOrEqual(move - last, MasterVoice.Gap); last = move;
+                }
+                Assert.LessOrEqual(said.Count, MasterVoice.MaxPerGame); total += said.Count;
+            }
+            Assert.Greater(total, 300);
+        }
+
+        [Test]
         public void FeatsComeFromTheFinishedGame()
         {
             // tu in colonna 0, l'altro in colonna 1: quattro in verticale in quattro mosse

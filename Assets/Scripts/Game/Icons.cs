@@ -103,6 +103,8 @@ namespace Catena4.Game
                 float d = y < 0.68f ? dx : Mathf.Sqrt(dx * dx + (y - 0.68f) * (y - 0.68f));
                 return d < 0.26f && d > 0.16f;
             })); } }
+        /// <summary>Corona: i Maestri.</summary>
+        public static Sprite Crown { get { return Get("crown", () => Poly(new[] { V(0.06f, 0.76f), V(0.3f, 0.5f), V(0.5f, 0.9f), V(0.7f, 0.5f), V(0.94f, 0.76f), V(0.83f, 0.16f), V(0.17f, 0.16f) })); } }
         /// <summary>Podio: la classifica.</summary>
         public static Sprite Podium { get { return Get("podium", () => Fill((x, y) =>
             {

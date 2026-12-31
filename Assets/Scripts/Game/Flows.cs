@@ -141,6 +141,45 @@ namespace Catena4.Game
             }
         }
 
+        // ================================================================ Maestri
+
+        /// <summary>Sfida a un Maestro: comincia il giocatore, senza orologio, eventi o strumenti. Battendolo si apre il successivo.</summary>
+        public async Task MasterAsync(int index, CancellationToken ct)
+        {
+            _app.ShowMatch(_app.Masters);
+            while (true)
+            {
+                var m = Masters.All[index];
+                var engine = new MatchEngine(Masters.Plan(m), _seeds.Next());
+                _app.Match.Setup(T(m.Name), "", "", -1, 0);
+                var job = new ReviewJob(_app.ReviewLane, engine.History, ct);
+                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Master = m, ConfirmExit = true, OnlyBest = true, RiscattoSource = "mas", AiSeed = _seeds.Next() }, ct);
+                if (o.Abandoned) { job.Stop(); _app.Masters(); return; }
+
+                bool won = o.Result == MatchResult.Win, first = won && !_app.Prog.Beaten.Contains(m.Id); int gems = won ? _app.Prog.MasterBeaten(m) : 0;
+                _app.Commit(); _app.Log("master_end", "id", m.Id, "won", won ? 1 : 0);
+                if (first) { _app.Confetti(); _app.Sfx.Brilliant(); }
+                bool last = index == Masters.All.Length - 1, open = !last && Masters.Open(_app.Prog, index + 1);
+                string choice;
+                while (true)
+                {
+                    var s = _app.NewSheet().Space(200f, (box, w) => UiKit.At(UiKit.MakeIcon(box, MasterView.Portrait(m.Id), Color.white), 0f, 0f, 200f, 200f))
+                        .Title(won ? T("You beat {0}", T(m.Name)) : o.Result == MatchResult.Draw ? T("Draw") : T("{0} wins", T(m.Name)), won ? UiKit.Me : o.Result == MatchResult.Draw ? UiKit.Bonus : UiKit.Red);
+                    if (gems > 0) s.Row(T("Reward"), T("+{0} gems", gems), UiKit.Violet);
+                    if (first) { if (last) s.Text(T("You have beaten all the Masters."), UiKit.Fg, 36); else s.Row(T("Next Master"), T(Masters.All[index + 1].Name), UiKit.Fg); }
+                    var notes = new List<string>(); AddSaved(notes, o); if (notes.Count > 0) s.Text(notes[0]);
+                    if (won && open) s.Button("next", T("Challenge {0}", T(Masters.All[index + 1].Name)), true);
+                    s.Button("again", T("Rematch"), !(won && open)).Button("review", T("Review"), false);
+                    choice = await s.Button("back", T("Masters"), false).Peek().ShowAsync(ct);
+                    if (choice != "review") break;
+                    await ReviewAsync(engine, ct, job);
+                }
+                job.Stop();
+                if (choice == "back") { _app.Masters(); return; }
+                if (choice == "next") index++;
+            }
+        }
+
         // ================================================================ Problemi
 
         public static string GoalOf(PuzzleEntry p) { return p.k == "w" ? T("Win in {0} moves", p.n) : T("Hold the draw"); }

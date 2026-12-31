@@ -103,9 +103,10 @@ namespace Catena4.Game
 
             y += h + gap;
             Tile(c, "Puzzles", T("Puzzles"), Icons.Target, null, 0, y, () => _app.PuzzleList(0));
-            Tile(c, "Riscatti", T("Redemption"), Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 1, y, _app.Riscatti);
+            Tile(c, "Masters", T("Masters"), Icons.Crown, null, 1, y, _app.Masters);
+            Tile(c, "Riscatti", T("Redemption"), Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 2, y, _app.Riscatti);
             bool done = Prog.DailyDone(today);
-            Tile(c, "Daily", T("Today"), done ? Icons.Check : Icons.Calendar, done ? null : "", 2, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
+            Tile(c, "Daily", T("Today"), done ? Icons.Check : Icons.Calendar, done ? null : "", 3, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
 
             var how = UiKit.At(UiKit.MakePanel(c, "HowTo", UiKit.Bg), 290f, height - foot, 500f, 96f);
             Label(how.transform, T("How to play"), 36, UiKit.Muted, 0f, 0f, 500f, 96f, TextAnchor.MiddleCenter);
@@ -124,11 +125,11 @@ namespace Catena4.Game
         /// <summary>Icona con il nome sotto, come sulla schermata del telefono. badge: null niente, "" un punto, altrimenti un numero.</summary>
         void Tile(Transform p, string name, string title, Sprite icon, string badge, int slot, float y, Action onClick)
         {
-            var hit = UiKit.At(UiKit.MakePanel(p, name, UiKit.Bg, true), X + slot * 340f, y, 300f, 250f);
-            var disc = UiKit.At(UiKit.MakeIcon(hit.transform, UiKit.Circle, UiKit.Panel), 69f, 0f, 162f, 162f);
+            var hit = UiKit.At(UiKit.MakePanel(p, name, UiKit.Bg, true), X + slot * 245f, y, 245f, 250f);
+            var disc = UiKit.At(UiKit.MakeIcon(hit.transform, UiKit.Circle, UiKit.Panel), 41f, 0f, 162f, 162f);
             UiKit.Place(UiKit.MakeIcon(disc.transform, icon, UiKit.Me).rectTransform, 0.29f, 0.29f, 0.71f, 0.71f);
             Badge(disc.transform, badge, 118f, 4f);
-            Label(hit.transform, title, 38, UiKit.Fg, 0f, 178f, 300f, 60f, TextAnchor.MiddleCenter, true);
+            Label(hit.transform, title, 36, UiKit.Fg, 0f, 178f, 245f, 60f, TextAnchor.MiddleCenter, true);
             UiKit.Tappable(hit, () => { _app.Sfx.Tap(); onClick(); });
         }
 
@@ -412,6 +413,33 @@ namespace Catena4.Game
             else Label(c, T("Nothing to redeem for now."), 38, UiKit.Fg, X, 450f, W, 70f);
         }
 
+        // ================================================================ Maestri
+
+        /// <summary>I dieci Maestri in fila, dal piu' debole: ritratto, nome, quanto sbaglia. Quelli ancora chiusi sono spenti, col lucchetto.</summary>
+        public void MastersPage(RectTransform page)
+        {
+            const float rowH = 200f, top = 160f; float height = top + Masters.All.Length * rowH + 60f;
+            var c = Column(UiKit.MakeScroll(page, height), height);
+            Header(c, T("Masters"));
+            Label(c, Masters.BeatenCount(Prog) + " / " + Masters.All.Length, 36, UiKit.Muted, 730f, 24f, 300f, 88f, TextAnchor.MiddleRight);
+            for (int i = 0; i < Masters.All.Length; i++)
+            {
+                var m = Masters.All[i]; int index = i; bool open = Masters.Open(Prog, i), beaten = Prog.Beaten.Contains(m.Id);
+                var row = UiKit.At(UiKit.MakePanel(c, "Master" + i, UiKit.Bg), X, top + i * rowH, W, rowH);
+                UiKit.At(UiKit.MakeIcon(row.transform, MasterView.Portrait(m.Id), open ? Color.white : UiKit.Alpha(Color.white, 0.32f)), 0f, 20f, 160f, 160f);
+                Label(row.transform, T(m.Name), 44, open ? UiKit.Fg : UiKit.Muted, 200f, 38f, 520f, 66f, TextAnchor.MiddleLeft, true);
+                Label(row.transform, T("Mistakes {0}%", m.ErrorPercent), 32, UiKit.Muted, 200f, 104f, 520f, 50f);
+                if (beaten) UiKit.At(UiKit.MakeIcon(row.transform, Icons.Check, UiKit.Best), W - 52f, rowH / 2f - 22f, 44f, 44f);
+                else
+                {
+                    Price(row.transform, m.Gems, open ? 790f : 800f, rowH / 2f - 21f, open);
+                    UiKit.At(UiKit.MakeIcon(row.transform, open ? Icons.Next : Icons.Lock, open ? UiKit.Me : UiKit.Neutral), W - 50f, rowH / 2f - 20f, 40f, 40f);
+                }
+                if (open) UiKit.Tappable(row, () => { _app.Sfx.Tap(); _app.Run(ct => _app.Flows.MasterAsync(index, ct)); });
+                UiKit.At(UiKit.MakePanel(row.transform, "Rule", UiKit.Line), 200f, rowH - 2f, W - 200f, 2f);
+            }
+        }
+
         // ================================================================ Negozio
 
         static readonly string[] Tabs = { "disc", "board", "fx", "tool" };
@@ -637,6 +665,8 @@ namespace Catena4.Game
             text(T("They come at random, announced 4 moves ahead.\nGravity: the board flips.\nIntruder: a neutral disc drops in.\nTurbo: the clock runs twice as fast for 6 moves."));
             head(T("Tools"));
             text(T("For dropLoop, one of each per game. You get them with gems, in the shop.\nUndo: takes back your last move.\nGravity: the board flips after your move and the reply."));
+            head(T("Masters"));
+            text(T("Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems."));
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));

@@ -23,6 +23,7 @@ namespace Catena4.Game
         public int AiSeed;
         public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
         public bool OnlyBest;           // dropLoop: durante la partita si mostra il voto solo delle mosse migliori; il resto si scopre nella revisione
+        public Master Master;           // sfida a un Maestro: ritratto e frasi sopra la tavola
         public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante
     }
 
@@ -62,6 +63,8 @@ namespace Catena4.Game
         bool _undoAsked, _armed, _reviewAsked;
         readonly Button _review, _ahead;    // indietro tra le mosse fatte; avanti si accende nella revisione, che sta allo stesso posto
 
+        readonly RectTransform _masterBox;
+        MasterView _master;
         MatchConfig _cfg;
         double _left;
         int _chosen = None, _lastTick, _stripCount;
@@ -89,6 +92,7 @@ namespace Catena4.Game
             _scoreLabel = UiKit.At(UiKit.MakeLabel(box, "ScoreLabel", "", 28, UiKit.Muted, TextAnchor.MiddleRight), 620f, 4f, 410f, 36f);
             _score = UiKit.At(UiKit.MakeLabel(box, "Score", "", 56, UiKit.Fg, TextAnchor.MiddleRight, FontStyle.Bold), 620f, 42f, 410f, 70f);
             _goal = UiKit.At(UiKit.MakeLabel(box, "Goal", "", 34, UiKit.Muted, TextAnchor.MiddleLeft), 50f, 122f, 600f, 46f);
+            _masterBox = UiKit.At(UiKit.NewRect("Master", box), 50f, -10f, 980f, 270f);
             _banners = UiKit.At(UiKit.NewRect("Banners", box), 50f, 188f, 980f, 68f);
 
             Board = new BoardView(box);
@@ -130,7 +134,7 @@ namespace Catena4.Game
         {
             _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = score < 0 ? "" : App.Num(score);
             _you.text = T("You"); _foe.text = T("Opponent"); Board.Relabel();
-            App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); _stripCount = 0;
+            App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); App.Clear(_masterBox); _master = null; _stripCount = 0;
             SetChain(0, false); ShowTurn(0);
             _left = seconds; _playing = false; ShowClock(1.0);
             // senza orologio l'obiettivo prende il suo posto
@@ -290,7 +294,7 @@ namespace Catena4.Game
             {
                 // l'orologio continua a scorrere: la conferma non e' una pausa
                 string r = await _app.NewSheet().Title(T("Leave the game?"), UiKit.Fg)
-                    .Text(T("If you leave now you lose: back to level 1."))
+                    .Text(_cfg.Master != null ? T("If you leave now you lose this game.") : T("If you leave now you lose: back to level 1."))
                     .Button("stay", T("Keep playing"), true).Button("leave", T("Leave"), false)
                     .ShowUntilAsync(() => !_playing, _ct);
                 if (r == "leave") _abandon = true;
@@ -342,6 +346,7 @@ namespace Catena4.Game
             Task<int> ai = null;
             try
             {
+                if (cfg.Master != null) { _master = new MasterView(_masterBox, cfg.Master, new System.Random(cfg.AiSeed)); _foe.text = T(cfg.Master.Name); }
                 _armed = _undoAsked = false; RefreshTools();
                 RefreshEvents(); ShowClock(e.ClockSpeed);
                 while (true)
@@ -391,9 +396,11 @@ namespace Catena4.Game
                         int col = await Anim.Await(ai, ct);
                         ai = null;
                         await Anim.Wait(0.6f - (Time.unscaledTime - from), ct);
+                        var was = e.Snapshot();
                         var rep = e.Play(col, SpecialKind.None);
                         if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
                         await AnimateAsync(rep, 0, rep.Steps.Count, null, ct);
+                        if (_master != null) JudgeMaster(was, col, e.Ply / 2, ct);
                     }
                     if (e.Over && e.Result == MatchResult.Loss && await OfferUndoAsync(ct)) { ApplyUndo(o); continue; }
                     if (e.Over) { o.Result = e.Result; break; }
@@ -468,6 +475,18 @@ namespace Catena4.Game
                 _app.Save.Data.turboSeen = true; _app.Save.Save();
             }
             finally { _confirming = false; }
+        }
+
+        /// <summary>Vota la mossa del Maestro in sottofondo, solo quando potrebbe parlare: la frase accompagna davvero una mossa tra le migliori.</summary>
+        async void JudgeMaster(Position before, int col, int move, CancellationToken ct)
+        {
+            var master = _master; if (!master.Ready(move)) return;
+            try
+            {
+                var j = await Anim.Await(_app.RateLane.Run(an => an.Rate(before, Piece.Ai, col, SpecialKind.None, Progression.RateExactNodes, Progression.RateDepth, Progression.RateNodeBudget)), ct);
+                if (_master == master) master.Judged(move, j.Cls);
+            }
+            catch (OperationCanceledException) { }
         }
 
         void ShowRating(Judgement j, MatchOutcome o, Step drop)
