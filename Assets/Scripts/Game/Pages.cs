@@ -175,7 +175,7 @@ namespace Catena4.Game
             for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
             MenuRow(c, "Badges", T("Badges"), Prog.Earned.Count + " / " + Badges.Count, UiKit.Muted, 712f + 2f * RowH, _app.BadgesPage);
             MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
-            MenuRow(c, "Shop", T("Shop"), "", UiKit.Muted, 712f + RowH, _app.Shop);
+            MenuRow(c, "Shop", T("Shop"), Cosmetics.OwnedCount(Prog) + " / " + Cosmetics.All.Length, UiKit.Muted, 712f + RowH, _app.Shop);
         }
 
         // ================================================================ Stemmi
@@ -414,76 +414,189 @@ namespace Catena4.Game
 
         // ================================================================ Negozio
 
-        public void Shop(RectTransform page)
+        static readonly string[] Tabs = { "disc", "board", "fx", "tool" };
+        const float ShopCell = W / 3f;
+
+        /// <summary>Quattro schede. Pedine, tavole e cadute sono griglie senza riquadri: disegno, nome, prezzo o progresso. Tutto il resto sta nella scheda dell'oggetto.</summary>
+        public void Shop(RectTransform page, string tab)
         {
-            const float height = 2320f;
-            var c = Column(UiKit.MakeScroll(page, height), height);
+            var scroll = UiKit.MakeScroll(page, 100f);
+            var c = Column(scroll, 100f);
             Header(c, T("Shop"), _app.Profile);
             Gems(c);
-            string[] kinds = { "disc", "board", "fx" }; string[] titles = { T("Discs"), T("Board"), T("Drop") };
-            float y = 196f;
-            Label(c, T("Tools"), 38, UiKit.Fg, X, y, W, 56f, TextAnchor.MiddleLeft, true);
-            y += 66f;
-            for (int k = 0; k < Tools.Count; k++) { ToolRow(c, (ToolKind)k, y); y += 174f; }
-            y += 24f;
-            for (int k = 0; k < 3; k++)
+            string[] titles = { T("Discs"), T("Board"), T("Drop"), T("Tools") };
+            for (int i = 0; i < 4; i++)
             {
-                Label(c, titles[k], 38, UiKit.Fg, X, y, W, 56f, TextAnchor.MiddleLeft, true);
-                y += 66f;
-                foreach (var item in Cosmetics.All)
-                {
-                    if (item.Kind != kinds[k]) continue;
-                    ShopRow(c, item, y);
-                    y += 130f;
-                }
-                y += 24f;
+                string id = Tabs[i]; bool on = id == tab;
+                var t = UiKit.At(UiKit.MakePanel(c, "Tab_" + id, UiKit.Bg), X + i * W / 4f, 146f, W / 4f, 96f);
+                Label(t.transform, titles[i], 34, on ? UiKit.Fg : UiKit.Muted, 4f, 0f, W / 4f - 8f, 88f, TextAnchor.MiddleCenter, on);
+                if (on) UiKit.At(UiKit.MakePill(t.transform, "Line", UiKit.Me), W / 8f - 28f, 86f, 56f, 6f);
+                UiKit.Tappable(t, () => { _app.Sfx.Tap(); _app.Shop(id); });
             }
+            float y = 300f;
+            if (tab == "tool") for (int k = 0; k < Tools.Count; k++) { ToolRow(c, (ToolKind)k, y); y += 210f; }
+            else
+            {
+                var paint = new List<KeyValuePair<Image, Func<Sprite>>>();
+                y = ShopGrid(c, tab, false, y, paint);
+                Label(c, T("To unlock"), 34, UiKit.Muted, X, y, W, 60f, TextAnchor.MiddleCenter);
+                y = ShopGrid(c, tab, true, y + 96f, paint);
+                Paint(paint);
+            }
+            c.sizeDelta = new Vector2(1080f, y + 60f); scroll.sizeDelta = new Vector2(0f, y + 60f);
+        }
+
+        float ShopGrid(Transform c, string kind, bool goals, float y, List<KeyValuePair<Image, Func<Sprite>>> paint)
+        {
+            int n = 0; float rowH = kind == "board" ? 350f : 300f;
+            foreach (var item in Cosmetics.All)
+                if (item.Kind == kind && item.Goal != GoalKind.None == goals) { ShopItem(c, item, X + n % 3 * ShopCell, y + n / 3 * rowH, rowH, paint); n++; }
+            return y + (n + 2) / 3 * rowH + 24f;
+        }
+
+        void ShopItem(Transform c, CosmeticItem item, float x, float y, float rowH, List<KeyValuePair<Image, Func<Sprite>>> paint)
+        {
+            const float w = ShopCell;
+            bool owned = Prog.Owns(item.Id), on = item.Id == Prog.Disc || item.Id == Prog.Board || item.Id == Prog.Fx;
+            var hit = UiKit.At(UiKit.MakePanel(c, "Item_" + item.Id, UiKit.Bg, true), x, y, w, rowH - 14f);
+            UiKit.Tappable(hit, () => { _app.Sfx.Tap(); _app.Run(ct => ItemAsync(item, ct)); });
+            float art = ArtHeight(item.Kind);
+            if (item.Kind == "disc")
+                for (int i = 1; i >= 0; i--)                                                     // la tua davanti
+                {
+                    bool opp = i == 1;
+                    var d = UiKit.At(UiKit.MakeIcon(hit.transform, UiKit.Circle, UiKit.Hex(opp ? item.Other : item.Main)), w / 2f - 116f + i * 92f, 20f, 140f, 140f);
+                    Later(paint, d, Skin.Ready(item), () => Skin.Disc(item, opp));
+                }
+            else if (item.Kind == "board")
+            {
+                var back = UiKit.At(UiKit.MakePanel(hit.transform, "Holes", UiKit.Hex(item.Hole), true), w / 2f - 119f, 22f, 238f, 156f);
+                var face = UiKit.At(UiKit.MakePanel(hit.transform, "Face", UiKit.Hex(item.Main), true), w / 2f - 120f, 20f, 240f, 160f);
+                Later(paint, face, BoardView.FaceReady(item, 3), () => BoardView.FaceOf(item, 3, 2, 80));
+            }
+            else
+                for (int i = 0; i < 3; i++)
+                {
+                    Sprite sprite; Color color; Bursts.Icon(item.Id, i, out sprite, out color);
+                    float s = i == 1 ? 84f : 52f;
+                    UiKit.At(UiKit.MakeIcon(hit.transform, sprite, color), w / 2f - s / 2f + (i - 1) * 78f, (i == 1 ? 72f : 112f) - s / 2f, s, s).rectTransform.localEulerAngles = new Vector3(0f, 0f, (1 - i) * 24f);
+                }
+            Label(hit.transform, T(item.Name), 32, on ? UiKit.Me : UiKit.Fg, 8f, art, w - 16f, 48f, TextAnchor.MiddleCenter, true);
+            float ly = art + 48f;
+            if (on) Label(hit.transform, T("In use"), 28, UiKit.Me, 0f, ly, w, 42f, TextAnchor.MiddleCenter);
+            else if (owned) UiKit.At(UiKit.MakeIcon(hit.transform, Icons.Check, UiKit.Muted), w / 2f - 15f, ly + 6f, 30f, 30f);
+            else if (item.Goal != GoalKind.None)
+            {
+                int value = Mathf.Min(item.Target, Cosmetics.Value(item, Prog, _app.Save.BadgeInput));
+                Label(hit.transform, value + " / " + item.Target, 28, UiKit.Muted, 0f, ly, w, 42f, TextAnchor.MiddleCenter);
+            }
+            else Price(hit.transform, item.Cost, w / 2f, ly, Prog.Gems >= item.Cost);
+        }
+        static float ArtHeight(string kind) { return kind == "board" ? 194f : kind == "disc" ? 172f : 168f; }
+
+        /// <summary>Gemma e numero, centrati su x. Spento se non basta.</summary>
+        static void Price(Transform p, int cost, float x, float y, bool enough)
+        {
+            string s = App.Num(cost); float w = s.Length * 16f;
+            UiKit.At(UiKit.MakeIcon(p, Icons.Gem, enough ? UiKit.Violet : UiKit.Neutral), x - w / 2f - 20f, y + 8f, 26f, 26f);
+            Label(p, s, 28, enough ? UiKit.Fg : UiKit.Muted, x - w / 2f + 14f, y, 160f, 42f);
+        }
+
+        static void Later(List<KeyValuePair<Image, Func<Sprite>>> paint, Image img, bool ready, Func<Sprite> make)
+        {
+            if (ready) Finish(img, make()); else paint.Add(new KeyValuePair<Image, Func<Sprite>>(img, make));
+        }
+        static void Finish(Image img, Sprite s) { img.sprite = s; img.type = Image.Type.Simple; img.color = Color.white; }
+
+        /// <summary>Disegna le immagini mancanti un po' per fotogramma, dall'alto: la pagina si apre subito. Restano in memoria per le volte dopo.</summary>
+        static async void Paint(List<KeyValuePair<Image, Func<Sprite>>> list)
+        {
+            foreach (var p in list)
+            {
+                await Task.Yield();
+                if (p.Key == null) return;                                                       // pagina chiusa
+                Finish(p.Key, p.Value());
+            }
+        }
+
+        /// <summary>La scheda di un oggetto: lo si vede in partita su una tavola vera, poi si compra, si usa o si legge come sbloccarlo.</summary>
+        async Task ItemAsync(CosmeticItem item, CancellationToken ct)
+        {
+            bool owned = Prog.Owns(item.Id), on = item.Id == Prog.Disc || item.Id == Prog.Board || item.Id == Prog.Fx, goal = item.Goal != GoalKind.None;
+            var look = Skin.Of(item.Kind == "disc" ? item.Id : Prog.Disc, item.Kind == "board" ? item.Id : Prog.Board, item.Kind == "fx" ? item.Id : Prog.Fx);
+            BoardView board = null; const float k = 0.8f;
+            var s = _app.NewSheet().Title(T(item.Name), UiKit.Fg).Space(BoardView.Height * k, (box, inner) =>
+            {
+                board = new BoardView(box);
+                UiKit.At(board.Root, (inner - BoardView.Width) / 2f, (k - 1f) * BoardView.Height / 2f, BoardView.Width, BoardView.Height).localScale = new Vector3(k, k, 1f);
+            });
+            if (goal && !owned)
+            {
+                int value = Mathf.Min(item.Target, Cosmetics.Value(item, Prog, _app.Save.BadgeInput));
+                s.Text(Cosmetics.GoalText(item), UiKit.Fg, 36).Row(T("Progress"), value + " / " + item.Target, UiKit.Me);
+            }
+            else if (!owned && Prog.Gems < item.Cost) s.Row(T("Price"), T("{0} gems", App.Num(item.Cost)), UiKit.Violet).Row(T("Still needed"), App.Num(item.Cost - Prog.Gems), UiKit.Fg);
+            else if (!owned) s.Button("buy", T("Buy for {0} gems", App.Num(item.Cost)), true);
+            else if (!on) s.Button("use", T("Use"), true);
+            s.Button("close", T("Close"), false);
+            string choice;
+            using (var demo = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                Demo(board, look, demo.Token);
+                try { choice = await s.ShowAsync(ct); } finally { demo.Cancel(); }
+            }
+            if (choice == "close" || (choice == "buy" && !Prog.Buy(item.Id))) return;
+            Prog.Equip(item.Id); _app.Commit();
+            float at = ScrollTop; _app.Shop(item.Kind); ScrollTop = at;
+            if (choice != "buy") return;
+            _app.Log("cosmetic_bought", "id", item.Id);
+            _app.Sfx.Coin(); _app.Toast(T("{0}: yours, and already in use", T(item.Name)));
+        }
+
+        /// <summary>Dove si e' arrivati a scorrere: dopo un acquisto la pagina si ricostruisce ma non torna in cima.</summary>
+        float ScrollTop
+        {
+            get { var s = _app.PageScroll; return s == null ? 0f : s.content.anchoredPosition.y; }
+            set { var s = _app.PageScroll; if (s != null) s.content.anchoredPosition = new Vector2(0f, value); }
+        }
+
+        /// <summary>Anteprima viva: poche mosse che cadono, poi si ricomincia.</summary>
+        static async void Demo(BoardView board, Skin look, CancellationToken ct)
+        {
+            int[] moves = { 3, 2, 3, 3, 4, 2, 1, 4, 2, 5 };
+            try
+            {
+                while (true)
+                {
+                    var s = new State(); foreach (int c in new[] { 3, 4, 2, 0 }) s.Drop(c, s.Empties() % 2 == 0 ? Piece.Hum : Piece.Ai);
+                    board.SetState(s, look);
+                    foreach (int c in moves)
+                    {
+                        await Anim.Wait(0.55f, ct);
+                        int piece = s.Empties() % 2 == 0 ? Piece.Hum : Piece.Ai, row = s.Drop(c, piece);
+                        await board.DropAsync(c, row, piece, null, ct);
+                    }
+                    await Anim.Wait(1.4f, ct);
+                }
+            }
+            catch (OperationCanceledException) { }
         }
 
         void ToolRow(Transform c, ToolKind kind, float y)
         {
-            var row = UiKit.At(UiKit.Card(c, "Tool_" + kind, UiKit.Panel, UiKit.Line), X, y, W, 160f);
-            UiKit.At(UiKit.MakeIcon(row.transform, kind == ToolKind.Undo ? Icons.Undo : Icons.UpDown, UiKit.Me), 36f, 46f, 68f, 68f);
-            Label(row.transform, Tools.Name(kind), 38, UiKit.Fg, 140f, 14f, 270f, 60f, TextAnchor.MiddleLeft, true);
-            Label(row.transform, T("You have {0}", Prog.ToolCount(kind)), 30, UiKit.Muted, 410f, 16f, 270f, 60f, TextAnchor.MiddleRight);
-            Label(row.transform, Tools.Text(kind), 28, UiKit.Muted, 140f, 74f, 540f, 76f, TextAnchor.UpperLeft);
-            var b = Btn(row.transform, "Buy_" + kind, T("{0} gems", Tools.Cost(kind)), true, 700f, 40f, 250f, 80f, () =>
+            UiKit.At(UiKit.MakeIcon(c, kind == ToolKind.Undo ? Icons.Undo : Icons.UpDown, UiKit.Me), X + 10f, y + 32f, 76f, 76f);
+            Label(c, Tools.Name(kind) + "  ×" + Prog.ToolCount(kind), 40, UiKit.Fg, X + 126f, y, 560f, 64f, TextAnchor.MiddleLeft, true);
+            Label(c, Tools.Text(kind), 30, UiKit.Muted, X + 126f, y + 64f, 560f, 92f, TextAnchor.UpperLeft);
+            var b = Btn(c, "Buy_" + kind, "", true, X + W - 220f, y + 28f, 220f, 88f, () =>
             {
                 if (!Prog.BuyTool(kind)) return;
                 _app.Commit(); _app.Log("tool_bought", "id", kind.ToString());
-                _app.Shop(); _app.Sfx.Coin();
+                _app.Shop("tool"); _app.Sfx.Coin();
             });
+            UiKit.At(UiKit.MakeIcon(b.transform, Icons.Gem, UiKit.OnFill), 62f, 29f, 30f, 30f);
+            Label(b.transform, Tools.Cost(kind).ToString(), 34, UiKit.OnFill, 106f, 0f, 100f, 86f, TextAnchor.MiddleLeft, true);
             b.interactable = Prog.Gems >= Tools.Cost(kind);
-        }
-
-        void ShopRow(Transform c, CosmeticItem item, float y)
-        {
-            bool owned = Prog.Owns(item.Id), on = item.Id == Prog.Disc || item.Id == Prog.Board || item.Id == Prog.Fx, ready = Skin.Available(item.Id);
-            var row = UiKit.At(UiKit.Card(c, item.Id, UiKit.Panel, on ? UiKit.Me : UiKit.Line), X, y, W, 116f);
-            // anteprima: l'oggetto applicato all'aspetto attuale
-            var look = Skin.From(new PlayerProgress { Disc = item.Kind == "disc" ? item.Id : Prog.Disc, Board = item.Kind == "board" ? item.Id : Prog.Board, Fx = item.Id });
-            if (item.Kind == "board") UiKit.At(UiKit.MakePanel(row.transform, "Swatch", ready ? look.Hole : UiKit.Line, true), 28f, 20f, 122f, 76f);
-            else
-                for (int i = 0; i < 2; i++)
-                {
-                    var d = UiKit.At(UiKit.MakeIcon(row.transform, i == 0 ? look.MeDisc : look.OppDisc, ready ? (i == 0 ? look.Me : look.Opp) : UiKit.Line), 24f + i * 62f, 24f, 68f, 68f);
-                    if (item.Kind == "fx") { d.sprite = look.Petals ? Icons.Petal : Icons.Ring; }
-                }
-            Label(row.transform, T(item.Name), 38, ready ? UiKit.Fg : UiKit.Muted, 180f, 0f, 420f, 116f, TextAnchor.MiddleLeft, true);
-            if (on) Label(row.transform, T("In use"), 34, UiKit.Me, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight, true);
-            else if (owned) Btn(row.transform, "Equip", T("Use"), false, 700f, 18f, 250f, 80f, () => { Prog.Equip(item.Id); _app.Commit(); _app.Shop(); });
-            else if (!ready) Label(row.transform, T("Coming soon"), 32, UiKit.Muted, 660f, 0f, 290f, 116f, TextAnchor.MiddleRight);
-            else
-            {
-                var b = Btn(row.transform, "Buy", T("{0} gems", item.Cost), true, 700f, 18f, 250f, 80f, () =>
-                {
-                    if (!Prog.Buy(item.Id)) return;
-                    Prog.Equip(item.Id); _app.Commit();
-                    _app.Log("cosmetic_bought", "id", item.Id);
-                    _app.Shop(); _app.Sfx.Coin(); _app.Toast(T("{0}: yours, and already in use", T(item.Name)));
-                });
-                b.interactable = Prog.Gems >= item.Cost;
-            }
+            Rule(c, y + 178f);
         }
 
         // ================================================================ Regole

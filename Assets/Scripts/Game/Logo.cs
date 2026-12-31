@@ -24,7 +24,7 @@ namespace Catena4.Game
             for (int i = 0; i < 5; i++)
             {
                 bool me = Discs[i, 2] == Piece.Hum;
-                var d = UiKit.At(UiKit.MakeIcon(root, me ? look.MeDisc : look.OppDisc, me ? look.Me : look.Opp), (Discs[i, 0] - 0.5f) * u, (Discs[i, 1] - 0.5f) * u, u, u);
+                var d = UiKit.At(UiKit.MakeIcon(root, me ? look.MeDisc : look.OppDisc, Color.white), (Discs[i, 0] - 0.5f) * u, (Discs[i, 1] - 0.5f) * u, u, u);
                 Fall(d, u, 0.1f + i * 0.09f);
             }
             return root;

@@ -66,6 +66,7 @@ namespace Catena4.Backend
                 if (_d.prog == null) _d.prog = new PlayerProgress();
                 if (_d.prog.Tool == null || _d.prog.Tool.Length != Tools.Count) _d.prog.Tool = new[] { 1, 1 };
                 if (_d.prog.Earned == null) _d.prog.Earned = new List<string>();
+                if (_d.prog.Feat == null || _d.prog.Feat.Length != Feats.Count) { var f = new int[Feats.Count]; if (_d.prog.Feat != null) Array.Copy(_d.prog.Feat, f, Math.Min(f.Length, _d.prog.Feat.Length)); _d.prog.Feat = f; }
                 if (_d.reserve > 0) { _d.prog.Gems += _d.reserve * Rewards.RiscattiGems; _d.reserve = 0; }
                 return _d;
             }
@@ -83,7 +84,8 @@ namespace Catena4.Backend
 
         // ---- problemi ----
         public int PuzzlesSolved { get { int n = 0; foreach (int v in Data.puzzleStars) if (v > 0) n++; return n; } }
-        public BadgeInput BadgeInput { get { return new BadgeInput { TopLevel = TopLevel, PuzzlesSolved = PuzzlesSolved }; } }
+        public int PuzzlesPerfect { get { int n = 0; foreach (int v in Data.puzzleStars) if (v >= 3) n++; return n; } }
+        public BadgeInput BadgeInput { get { return new BadgeInput { TopLevel = TopLevel, PuzzlesSolved = PuzzlesSolved, PuzzlesPerfect = PuzzlesPerfect }; } }
         public int Stars(int puzzle) { return Data.puzzleStars[puzzle]; }
         public void SetStars(int puzzle, int stars) { if (stars > Data.puzzleStars[puzzle]) { Data.puzzleStars[puzzle] = stars; Save(); } }
 

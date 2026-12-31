@@ -18,8 +18,10 @@ Se serve cambiare una regola, cambiala in Core e aggiungi/aggiorna il test (Wind
 - `Core/Analyzer.cs` sceglie esatto/euristico (`Judgement.Estimated`), da' i punteggi, vota le mosse (`Rate`), sceglie la mossa dell'IA (`AiMove`).
 - `Core/Events.cs` eventi (Gravita', Intruso, Turbo) annunciati 4 mosse prima; `EventFx` e' l'unico posto che li applica.
 - `Core/MatchEngine.cs` una partita: `Play(col, special)` ritorna i `Step` da animare. `FromPosition` per Problemi e Riscatti.
-- `Core/Retention.cs` catena di mosse (`Combo`), problema del giorno (`Daily`), serie con scudi (`DailyStreak`), rating (`PuzzleRating`), missioni, gemme, cosmetici.
+- `Core/Retention.cs` catena di mosse (`Combo`), problema del giorno (`Daily`), serie con scudi (`DailyStreak`), rating (`PuzzleRating`), missioni, gemme, strumenti.
 - `Core/Progress.cs` `PlayerProgress`: l'unico punto da chiamare per rating, serie, missioni, gemme. `Core/MatchRecord.cs` registra e rigioca una partita.
+- `Core/Cosmetics.cs` catalogo del negozio (43 pedine, 12 tavole, 9 cadute): colori, disegno (`Motif`), prezzo oppure obiettivo (`GoalKind`). Tante pedine da comprare quante da sbloccare; gli Id non si cambiano (sono nei salvataggi). I test controllano che ogni pedina si distingua dall'avversario e dai buchi di ogni tavola (sempre chiari). `Core/Feats.cs` vittorie particolari che sbloccano; si contano in `Flows` e si consegnano in `App.Commit`.
+- `Game/Motifs.cs` disegni di pedine e tavole come funzioni pure (senza Unity); `Skin` li trasforma in immagini, `Bursts` sono gli effetti di caduta. Negozio in `Pages.Shop`: griglia senza riquadri, il resto nella scheda dell'oggetto con l'anteprima viva.
 - `Core/Badges.cs` 12 stemmi (obiettivi a lungo termine, danno gemme); si assegnano in `App.Commit`. Simboli in `Icons.Crest`.
 - `Core/Progression.cs`, `Scoring.cs`, `Run.cs` curva di difficolta', punti, serie in corso (tutti i numeri di bilanciamento sono li').
 - `Core/Loc.cs`, `LocTable.cs` lingue (en, it, es, pt, ja): ogni testo per il giocatore si scrive in inglese come `T("...")` e ha una riga in `LocTable`. Dopo nuovi caratteri giapponesi: `python3 Assets/Art/make_fonts.py`.

@@ -87,7 +87,9 @@ namespace Catena4.Game
         public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
         public void Ranking(bool byLevel) { var page = NewPage(Home, "Ranking"); Run(ct => _pages.RankingAsync(page, byLevel, ct)); }
-        public void Shop() { _pages.Shop(NewPage(Profile, "Shop")); }
+        public void Shop() { Shop("disc"); }
+        /// <summary>tab: disc, board, fx oppure tool.</summary>
+        public void Shop(string tab) { _pages.Shop(NewPage(Profile, "Shop"), tab); }
         public void MissionsPage() { _pages.Missions(NewPage(Profile, "Missions")); }
         public void BadgesPage() { _pages.BadgesPage(NewPage(Profile, "Badges")); }
         public void Settings() { _pages.Settings(NewPage(Home, "Settings")); }
@@ -133,6 +135,9 @@ namespace Catena4.Game
         public void Commit()
         {
             foreach (var b in Prog.CheckBadges(Save.BadgeInput)) { Log("badge", "id", b.Id); Toast(T("New badge: {0}", b.Name) + "  ·  " + T("+{0} gems", b.Gems)); }
+            var items = Prog.CheckUnlocks(Save.BadgeInput);
+            foreach (var c in items) Log("unlocked", "id", c.Id);
+            if (items.Count == 1) Toast(T("Unlocked: {0}", T(items[0].Name))); else if (items.Count > 1) Toast(T("Unlocked in the shop: {0}", items.Count));
             Save.Save();
             var d = Save.Data;
             Reminders.Reschedule(d.reminders, d.reminderHour, Prog.DailyDone(Today), d.riscatti.Count);
@@ -140,6 +145,8 @@ namespace Catena4.Game
 
         // ---- servizi per le schermate ----
 
+        /// <summary>L'area che scorre nella pagina aperta, se c'e'.</summary>
+        public ScrollRect PageScroll { get { return _page == null ? null : _page.GetComponentInChildren<ScrollRect>(); } }
         public Transform Overlay { get { return _overlay; } }
         public Sheet NewSheet() { return new Sheet(_overlay, Sfx); }
 

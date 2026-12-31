@@ -27,6 +27,7 @@ namespace Catena4.Core
         public int[] Tool = { 1, 1 };       // per ToolKind; uno di prova a testa
         public List<string> Earned = new List<string>();     // stemmi
         public int Brilliants, BestChain, CleanWins, GravityWins;
+        public int[] Feat = new int[Feats.Count];            // per FeatKind: quante volte e' riuscita
 
         public int ToolCount(ToolKind k) { return Tool[(int)k]; }
         public bool BuyTool(ToolKind k)
@@ -50,6 +51,15 @@ namespace Catena4.Core
                 if (Earned.Contains(b.Id) || Badges.Value(b.Id, this, input) < b.Target) continue;
                 Earned.Add(b.Id); Gems += b.Gems; fresh.Add(b);
             }
+            return fresh;
+        }
+
+        /// <summary>Consegna i cosmetici con obiettivo appena raggiunto. Va chiamato dopo CheckBadges (uno chiede tutti gli stemmi).</summary>
+        public List<CosmeticItem> CheckUnlocks(BadgeInput input)
+        {
+            var fresh = new List<CosmeticItem>();
+            foreach (var c in Cosmetics.All)
+                if (c.Goal != GoalKind.None && !Owns(c.Id) && Cosmetics.Value(c, this, input) >= c.Target) { Owned.Add(c.Id); fresh.Add(c); }
             return fresh;
         }
 
@@ -121,6 +131,12 @@ namespace Catena4.Core
             Missions.ReportMax(MissionKind.Chain, best);
         }
 
+        /// <summary>Fine di una partita di dropLoop: conta le imprese (vittorie particolari) che sbloccano i cosmetici.</summary>
+        public void CountFeats(MatchEngine e, IList<MoveClass> moves, double secondsLeft)
+        {
+            foreach (var f in Feats.Of(e, moves, secondsLeft)) Feat[(int)f]++;
+        }
+
         /// <summary>Un livello di Infinity e' stato superato (livello = quello appena finito). Ritorna le gemme date subito.</summary>
         public int LevelCleared(int level)
         {
@@ -137,7 +153,7 @@ namespace Catena4.Core
         public bool Buy(string id)
         {
             var item = Cosmetics.Find(id);
-            if (item == null || Owns(id) || Gems < item.Cost) return false;
+            if (item == null || item.Goal != GoalKind.None || Owns(id) || Gems < item.Cost) return false;
             Gems -= item.Cost; Owned.Add(id); return true;
         }
 

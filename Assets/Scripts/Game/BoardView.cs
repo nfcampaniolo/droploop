@@ -97,8 +97,7 @@ namespace Catena4.Game
                 _cols[c].Clear();
             }
             _last = null;
-            string key = skin.Board.ToString() + skin.Edge;
-            if (_faceKey != key) { _faceKey = key; _face.sprite = FaceOf(key, skin); _back.color = skin.Hole; }
+            if (_faceKey != skin.Face.Id) { _faceKey = skin.Face.Id; _face.sprite = FaceOf(skin.Face); _back.color = skin.Hole; }
             SetGravity(s.G);
             for (int c = 0; c < 7; c++) for (int r = 0; r < s.H[c]; r++) AddDisc(c, r, s.Get(c, r));
             SetInteractable(s, false);                                    // si tocca solo quando qualcuno aspetta la mossa
@@ -113,8 +112,8 @@ namespace Catena4.Game
 
         Image AddDisc(int col, int row, int piece)
         {
-            var img = UiKit.MakePanel(_discs, "Disc", piece == Piece.Hum ? _skin.Me : piece == Piece.Ai ? _skin.Opp : _skin.Neutral);
-            img.sprite = piece == Piece.Ai ? _skin.OppDisc : _skin.MeDisc;
+            var img = UiKit.MakePanel(_discs, "Disc", piece == Piece.Neu ? _skin.Neutral : Color.white);
+            img.sprite = piece == Piece.Ai ? _skin.OppDisc : piece == Piece.Hum ? _skin.MeDisc : _skin.NeutralDisc;
             Put(img.rectTransform, Center(col, row, _g), Cell * 0.92f, Cell * 0.92f);
             if (piece == Piece.Neu)
             {
@@ -153,8 +152,9 @@ namespace Catena4.Game
             rt.anchoredPosition = end;
             MarkLast(img);
             if (Landed != null) Landed(row, piece);
-            Ripple(end, img.color, 1.75f, 0.4f, 0.55f);                   // il cerchio nell'acqua, dal colore di chi ha mosso
-            if (_skin.Petals) Petals(end);
+            var own = piece == Piece.Hum ? _skin.Me : piece == Piece.Ai ? _skin.Opp : _skin.Neutral;
+            Ripple(end, own, 1.75f, 0.4f, 0.55f);                         // il cerchio nell'acqua, dal colore di chi ha mosso
+            Bursts.Play(_over, _skin.Fx, end, Cell, own);
             float dir = _g == 0 ? 1f : -1f;
             await Anim.Run(0.1f, t => rt.anchoredPosition = end + new Vector2(0f, dir * Mathf.Sin(t * Mathf.PI) * Cell * 0.035f), ct);
         }
@@ -239,32 +239,6 @@ namespace Catena4.Game
             if (img != null) UnityEngine.Object.Destroy(img.gameObject);
         }
 
-        /// <summary>Effetto "Petali": pochi, leggeri, cadono di lato.</summary>
-        async void Petals(Vector2 at)
-        {
-            var bits = new Image[5];
-            for (int i = 0; i < bits.Length; i++)
-            {
-                bits[i] = UiKit.MakeIcon(_over, Icons.Petal, UiKit.Clear);
-                bits[i].transform.SetAsFirstSibling();
-            }
-            for (float t = 0f; t < 0.9f; t += Anim.Dt)
-            {
-                float k = t / 0.9f;
-                for (int i = 0; i < bits.Length; i++)
-                {
-                    if (bits[i] == null) return;
-                    float side = (i - 2) * 0.42f;
-                    var pos = at + new Vector2(side * Anim.EaseOut(k) + 0.1f * Mathf.Sin(k * 6f + i), 0.55f * Mathf.Sin(k * 2.2f) - 0.7f * k * k) * Cell;
-                    Put(bits[i].rectTransform, pos, 26f, 26f);
-                    bits[i].transform.localEulerAngles = new Vector3(0f, 0f, i * 70f + 160f * k);
-                    bits[i].color = UiKit.Alpha(UiKit.Hex(0xE59A8C), 1f - k * k);
-                }
-                await Task.Yield();
-            }
-            foreach (var b in bits) if (b != null) UnityEngine.Object.Destroy(b.gameObject);
-        }
-
         // ---- evidenze sulle colonne ----
 
         /// <summary>Colonna in cui cadra' l'Intruso annunciato (-1 = nessuna).</summary>
@@ -305,17 +279,20 @@ namespace Catena4.Game
         }
 
         static readonly Dictionary<string, Sprite> Faces = new Dictionary<string, Sprite>();
-        static Sprite FaceOf(string key, Skin skin)
+        /// <summary>La faccia di una tavola, intera (7x6, 140 pixel a casella) o in piccolo per il negozio.</summary>
+        public static Sprite FaceOf(CosmeticItem item, int cols = 7, int rows = 6, int u = 140)
         {
-            Sprite f;
-            if (!Faces.TryGetValue(key, out f) || f == null) Faces[key] = f = MakeFace(skin.Board, skin.Edge);
+            Sprite f; string key = item.Id + cols;
+            if (!Faces.TryGetValue(key, out f) || f == null) Faces[key] = f = MakeFace(item, cols, rows, u);
             return f;
         }
+        public static bool FaceReady(CosmeticItem item, int cols) { return Faces.ContainsKey(item.Id + cols); }
 
-        /// <summary>Faccia piatta con i 42 buchi trasparenti e un filo lungo i bordi: le pedine cadono dietro.</summary>
-        static Sprite MakeFace(Color face, Color edge)
+        /// <summary>Faccia piatta con i buchi trasparenti e un filo lungo i bordi: le pedine cadono dietro.</summary>
+        static Sprite MakeFace(CosmeticItem item, int cols, int rows, int u)
         {
-            const int u = 140, w = 7 * u, h = 6 * u; const float corner = 14f, hole = 58f;
+            int w = cols * u, h = rows * u; float corner = 14f, hole = u * 0.414f;
+            Color edge = UiKit.Hex(item.Other), face = UiKit.Hex(item.Main), c = face; bool plain = item.Motif == Motif.Plain;
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
@@ -326,9 +303,15 @@ namespace Catena4.Game
                     if (qx == x + 0.5f && qy == y + 0.5f) inside = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y)) + 0.5f;
                     float cx = x % u + 0.5f - u * 0.5f, cy = y % u + 0.5f - u * 0.5f;
                     float d = Mathf.Sqrt(cx * cx + cy * cy) - hole;                 // > 0: fuori dal buco
-                    Color c = Color.Lerp(edge, face, Mathf.Clamp01(Mathf.Min(d, inside) - 1.5f));
                     float a = Mathf.Clamp01(inside + 0.5f) * Mathf.Clamp01(d + 0.5f);
-                    px[y * w + x] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), (byte)(a * 255f));
+                    if (a <= 0f) { px[y * w + x] = new Color32(255, 255, 255, 0); continue; }
+                    if (!plain)
+                    {
+                        double k = Motifs.Smooth(item.Motif, x / (double)u, y / (double)u, 1.0 / u);
+                        c = new Color((float)Motifs.Face(item.Motif, item.Main, item.Accent, 0, k), (float)Motifs.Face(item.Motif, item.Main, item.Accent, 1, k), (float)Motifs.Face(item.Motif, item.Main, item.Accent, 2, k));
+                    }
+                    Color o = Color.Lerp(edge, c, Mathf.Clamp01(Mathf.Min(d, inside) - 1.5f));
+                    px[y * w + x] = new Color32((byte)(o.r * 255f), (byte)(o.g * 255f), (byte)(o.b * 255f), (byte)(a * 255f));
                 }
             return UiKit.ToSprite(px, w, h, 0);
         }

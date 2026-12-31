@@ -1,59 +1,57 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Catena4.Core;
 
 namespace Catena4.Game
 {
-    /// <summary>Aspetto di pedine, tavola e caduta. Legge i cosmetici indossati (prog.Disc/Board/Fx).</summary>
+    /// <summary>Aspetto di pedine, tavola e caduta: disegna i cosmetici indossati (prog.Disc/Board/Fx), i cui dati stanno in Core/Cosmetics.</summary>
     public sealed class Skin
     {
+        /// <summary>Me e Opp sono i colori di fondo (cerchi nell'acqua, segnaposto); le immagini delle pedine sono gia' colorate e si usano con la tinta bianca.</summary>
         public Color Me, Opp, Neutral, Board, Edge, Hole;
-        public Sprite MeDisc, OppDisc;
-        public bool Petals;
+        public Sprite MeDisc, OppDisc, NeutralDisc;
+        public CosmeticItem Face;
+        public string Fx;
 
-        /// <summary>Cosmetici gia' disegnati; gli altri del catalogo sono mostrati "in arrivo" e non si comprano.</summary>
-        public static bool Available(string id)
-        {
-            var item = Cosmetics.Find(id);
-            return item != null && (item.Cost == 0 || id == "disc_neon" || id == "board_wood" || id == "fx_spark");
-        }
+        public static Skin From(PlayerProgress p) { return Of(p.Disc, p.Board, p.Fx); }
 
-        public static Skin From(PlayerProgress p)
+        public static Skin Of(string disc, string board, string fx)
         {
-            bool lacquer = p.Disc == "disc_neon", wood = p.Board == "board_wood";
+            var d = Cosmetics.Worn(disc, "disc"); var b = Cosmetics.Worn(board, "board");
             return new Skin
             {
-                Neutral = UiKit.Neutral,
-                Me = lacquer ? UiKit.Hex(0x37322F) : UiKit.Me, Opp = lacquer ? UiKit.Hex(0xB3262A) : UiKit.Opp,
-                MeDisc = DiscSprite(lacquer ? 2 : 0), OppDisc = DiscSprite(lacquer ? 3 : 1),
-                Board = wood ? UiKit.Hex(0xE2C69B) : UiKit.Panel, Edge = wood ? UiKit.Hex(0xC9A671) : UiKit.Line, Hole = wood ? UiKit.Hex(0xC4A06B) : UiKit.Hole,
-                Petals = p.Fx == "fx_spark",
+                Neutral = UiKit.Neutral, Me = UiKit.Hex(d.Main), Opp = UiKit.Hex(d.Other),
+                MeDisc = Disc(d, false), OppDisc = Disc(d, true), NeutralDisc = UiKit.Circle,
+                Face = b, Board = UiKit.Hex(b.Main), Edge = UiKit.Hex(b.Other), Hole = UiKit.Hex(b.Hole),
+                Fx = Cosmetics.Worn(fx, "fx").Id,
             };
         }
 
-        static readonly Sprite[] Discs = new Sprite[4];
+        static readonly Dictionary<string, Sprite> Discs = new Dictionary<string, Sprite>();
 
-        /// <summary>Pedine piatte. Quella dell'avversario ha un anello inciso: si distinguono anche senza vedere i colori. 2 e 3 = laccate, con riflesso.</summary>
-        static Sprite DiscSprite(int kind)
+        public static bool Ready(CosmeticItem item) { return Discs.ContainsKey(item.Id + 1); }
+
+        /// <summary>Una pedina gia' colorata. Quella dell'avversario ha un anello: si distinguono anche senza vedere i colori.</summary>
+        public static Sprite Disc(CosmeticItem item, bool opponent)
         {
-            if (Discs[kind] != null) return Discs[kind];
-            const int n = 160;
-            bool ring = kind % 2 == 1, gloss = kind >= 2;
-            var px = new Color32[n * n];
+            Sprite s; string key = item.Id + (opponent ? 1 : 0);
+            if (Discs.TryGetValue(key, out s) && s != null) return s;
+            const int n = 144;
+            bool plain = item.Motif == Motif.Plain;
+            var px = new Color32[n * n]; var q = new double[4]; int main = opponent ? item.Other : item.Main;
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
-                    float dx = (x + 0.5f) / n - 0.5f, dy = (y + 0.5f) / n - 0.5f;
-                    float d = Mathf.Sqrt(dx * dx + dy * dy) * 2f, v = gloss ? 0.8f : 1f;
-                    if (ring) v *= 1f - 0.2f * Mathf.Clamp01((0.05f - Mathf.Abs(d - 0.56f)) * n * 0.25f);
-                    if (gloss)
+                    double dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n * 2 - 1;
+                    Motifs.Disc(item.Motif, main, item.Accent, opponent && !plain, dx, dy, 2.0 / n, q);
+                    if (plain && opponent)                                                      // le classiche: anello inciso, piu' scuro
                     {
-                        float hx = dx + 0.1f, hy = dy - 0.16f;
-                        v += 0.2f * Mathf.Clamp01(1f - (hx * hx * 14f + hy * hy * 60f));
+                        double v = 1 - 0.2 * Mathf.Clamp01((float)((0.05 - System.Math.Abs(System.Math.Sqrt(dx * dx + dy * dy) - 0.56)) * n * 0.25));
+                        q[0] *= v; q[1] *= v; q[2] *= v;
                     }
-                    byte g = (byte)(v * 255f);
-                    px[y * n + x] = new Color32(g, g, g, (byte)(Mathf.Clamp01((1f - d) * n * 0.5f) * 255f));
+                    px[y * n + x] = new Color32((byte)(q[0] * 255), (byte)(q[1] * 255), (byte)(q[2] * 255), (byte)(q[3] * 255));
                 }
-            return Discs[kind] = UiKit.ToSprite(px, n, n, 0);
+            return Discs[key] = UiKit.ToSprite(px, n, n, 0);
         }
     }
 }

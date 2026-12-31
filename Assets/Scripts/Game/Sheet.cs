@@ -76,6 +76,13 @@ namespace Catena4.Game
             _y += 100f; return this;
         }
 
+        /// <summary>Uno spazio alto h da riempire a piacere (l'anteprima del negozio).</summary>
+        public Sheet Space(float h, System.Action<Transform, float> fill)
+        {
+            var box = UiKit.At(UiKit.NewRect("Space", _content), Pad, _y, Inner, h);
+            fill(box, Inner); _y += h + 24f; return this;
+        }
+
         /// <summary>I voti della partita, in fila.</summary>
         public Sheet Moves(IList<MoveClass> moves)
         {

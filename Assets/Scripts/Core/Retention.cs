@@ -260,34 +260,8 @@ namespace Catena4.Core
     public static class Tools
     {
         public const int Count = 2;
-        public static int Cost(ToolKind k) { return k == ToolKind.Undo ? 15 : 20; }
+        public static int Cost(ToolKind k) { return k == ToolKind.Undo ? 30 : 40; }
         public static string Name(ToolKind k) { return k == ToolKind.Undo ? Loc.T("Undo") : Loc.T("Gravity"); }
         public static string Text(ToolKind k) { return k == ToolKind.Undo ? Loc.T("Take back your last move.") : Loc.T("The board flips after your move and the reply."); }
-    }
-
-    /// <summary>Cosmetici: si comprano solo con gemme guadagnate giocando. Nessun acquisto con soldi veri nel prototipo.</summary>
-    public sealed class CosmeticItem
-    {
-        public string Id, Name, Kind;   // Kind: disc | board | fx
-        public int Cost;
-        public CosmeticItem(string id, string name, string kind, int cost) { Id = id; Name = name; Kind = kind; Cost = cost; }
-    }
-
-    public static class Cosmetics
-    {
-        public static readonly CosmeticItem[] All =
-        {
-            new CosmeticItem("disc_classic", "Classic", "disc", 0),
-            new CosmeticItem("disc_neon", "Lacquer", "disc", 40),
-            new CosmeticItem("disc_glass", "Glass", "disc", 80),
-            new CosmeticItem("disc_gold", "Gold", "disc", 160),
-            new CosmeticItem("board_midnight", "Paper", "board", 0),
-            new CosmeticItem("board_wood", "Wood", "board", 60),
-            new CosmeticItem("board_circuit", "Waves", "board", 120),
-            new CosmeticItem("fx_classic", "Classic drop", "fx", 0),
-            new CosmeticItem("fx_spark", "Petals", "fx", 50),
-            new CosmeticItem("fx_comet", "Ink", "fx", 100),
-        };
-        public static CosmeticItem Find(string id) { foreach (var c in All) if (c.Id == id) return c; return null; }
     }
 }

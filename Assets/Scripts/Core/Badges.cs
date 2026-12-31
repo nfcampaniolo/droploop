@@ -9,8 +9,8 @@ namespace Catena4.Core
         public int Target, Gems;
     }
 
-    /// <summary>Totali che non stanno in PlayerProgress: record della serie e problemi risolti.</summary>
-    public struct BadgeInput { public int TopLevel, PuzzlesSolved; }
+    /// <summary>Totali che non stanno in PlayerProgress: record della serie, problemi risolti e problemi con tre stelle.</summary>
+    public struct BadgeInput { public int TopLevel, PuzzlesSolved, PuzzlesPerfect; }
 
     public static class Badges
     {

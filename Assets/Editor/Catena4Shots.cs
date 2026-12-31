@@ -259,8 +259,17 @@ namespace Catena4.EditorTools
             }
             Note("evento visto: " + banner + ", tavola ribaltata: " + flipped + ", sconfitta: " + lost + ", ripresa: " + offered + ", turbo spiegato: " + turbo);
             if (!turbo) { _bad++; Note("Turbo mai visto"); }
-            app.Prog.Gems = 50; app.Shop(); yield return Wait(0.4f); Tap("Buy_Undo"); yield return Wait(0.4f); Shot("35_negozio");
-            if (app.Prog.Gems != 35 || app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) < 1) { _bad++; Note("acquisto non riuscito"); }
+            Catena4.Core.Loc.Lang = "it"; app.Prog.Gems = 700; app.Shop(); yield return Wait(4f); Shot("35_negozio_pedine");
+            var list = GameObject.Find("Content").GetComponent<RectTransform>(); list.anchoredPosition = new Vector2(0f, 2300f); yield return Wait(0.3f); Shot("35_negozio_pedine_2");
+            Tap("Item_disc_waves"); yield return Wait(2.5f); Shot("35_scheda_compra"); Tap("buy"); yield return Wait(0.5f); Shot("35_comprata");
+            if (app.Prog.Gems != 400 || app.Prog.Disc != "disc_waves") { _bad++; Note("pedina non comprata"); }
+            Tap("Item_disc_crown"); yield return Wait(2f); Shot("35_scheda_obiettivo"); Tap("close"); yield return Wait(0.3f);
+            Tap("Item_disc_kiku"); yield return Wait(4f); Shot("35_scheda_cara"); Tap("close"); yield return Wait(0.3f);
+            Tap("Tab_board"); yield return Wait(1.5f); Shot("35_negozio_tavole"); Tap("Item_board_night"); yield return Wait(4f); Shot("35_scheda_tavola"); Tap("close"); yield return Wait(0.3f);
+            Tap("Tab_fx"); yield return Wait(0.5f); Shot("35_negozio_cadute"); Tap("Item_fx_fireworks"); yield return Wait(1.35f); Shot("35_scheda_caduta"); Tap("close"); yield return Wait(0.3f);
+            Catena4.Core.Loc.Lang = "ja"; app.Shop(); yield return Wait(0.5f); Shot("35_negozio_ja");
+            app.Prog.Gems = 50; Tap("Tab_tool"); yield return Wait(0.4f); Tap("Buy_Undo"); yield return Wait(0.4f); Shot("35_strumenti");
+            if (app.Prog.Gems != 20 || app.Prog.ToolCount(Catena4.Core.ToolKind.Undo) < 1) { _bad++; Note("acquisto non riuscito"); }
             app.BadgesPage(); yield return Wait(3f); Shot("36_stemmi"); Tap("Badge_level100"); yield return Wait(0.5f); Shot("37_stemma");
         }
     }

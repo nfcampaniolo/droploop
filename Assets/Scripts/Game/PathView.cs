@@ -75,7 +75,7 @@ namespace Catena4.Game
                 }
                 Vector2 a = At(step - 1), b = At(step);
                 var ring = UiKit.At(UiKit.MakeIcon(box, Icons.Ring, UiKit.Clear), b.x - Disc / 2f, b.y - Disc / 2f, Disc, Disc);
-                var me = UiKit.At(UiKit.MakeIcon(box, skin.MeDisc, skin.Me), a.x - Disc / 2f, a.y - Disc / 2f, Disc, Disc).rectTransform;
+                var me = UiKit.At(UiKit.MakeIcon(box, skin.MeDisc, Color.white), a.x - Disc / 2f, a.y - Disc / 2f, Disc, Disc).rectTransform;
                 Vector2 home = me.anchoredPosition;
                 Anim.Appear(root, box, 0f, 0.25f);
 

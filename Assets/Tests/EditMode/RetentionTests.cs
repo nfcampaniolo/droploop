@@ -222,10 +222,10 @@ namespace Catena4.Tests
         [Test]
         public void ToolsCostGemsAndAreConsumed()
         {
-            var p = new PlayerProgress { Gems = 20 };
+            var p = new PlayerProgress { Gems = 50 };
             Assert.AreEqual(1, p.ToolCount(ToolKind.Undo)); Assert.AreEqual(1, p.ToolCount(ToolKind.Gravity));
-            Assert.IsTrue(p.BuyTool(ToolKind.Undo)); Assert.AreEqual(5, p.Gems); Assert.AreEqual(2, p.ToolCount(ToolKind.Undo));
-            Assert.IsFalse(p.BuyTool(ToolKind.Gravity)); Assert.AreEqual(5, p.Gems);
+            Assert.IsTrue(p.BuyTool(ToolKind.Undo)); Assert.AreEqual(20, p.Gems); Assert.AreEqual(2, p.ToolCount(ToolKind.Undo));
+            Assert.IsFalse(p.BuyTool(ToolKind.Gravity)); Assert.AreEqual(20, p.Gems);
             Assert.IsTrue(p.UseTool(ToolKind.Gravity)); Assert.IsFalse(p.UseTool(ToolKind.Gravity)); Assert.AreEqual(0, p.ToolCount(ToolKind.Gravity));
         }
 
@@ -288,11 +288,73 @@ namespace Catena4.Tests
         public void CosmeticsNeedGems()
         {
             var p = new PlayerProgress();
-            Assert.IsFalse(p.Buy("disc_neon")); p.Gems = 100;
+            Assert.IsFalse(p.Buy("disc_neon")); p.Gems = 260;
             Assert.IsTrue(p.Buy("disc_neon")); Assert.AreEqual(60, p.Gems);
             Assert.IsFalse(p.Buy("disc_neon"));
             Assert.IsTrue(p.Equip("disc_neon")); Assert.AreEqual("disc_neon", p.Disc);
             Assert.IsFalse(p.Equip("disc_gold")); Assert.IsFalse(p.Buy("non_esiste"));
+        }
+
+        [Test]
+        public void GoalCosmeticsAreUnlockedNotBought()
+        {
+            var p = new PlayerProgress { Gems = 100000 };
+            Assert.IsFalse(p.Buy("disc_pebble")); Assert.AreEqual(0, p.CheckUnlocks(new BadgeInput { TopLevel = 7 }).Count);
+            Assert.AreEqual("disc_pebble", p.CheckUnlocks(new BadgeInput { TopLevel = 8 })[0].Id);
+            Assert.AreEqual(0, p.CheckUnlocks(new BadgeInput { TopLevel = 8 }).Count); Assert.IsTrue(p.Equip("disc_pebble"));
+            Assert.AreEqual(100000, p.Gems);
+            // con tutto al massimo si sblocca tutto: nessun obiettivo resta senza il suo conteggio
+            p.Brilliants = p.BestChain = p.CleanWins = p.GravityWins = p.RiscattiDone = p.Streak.Best = 5000;
+            for (int i = 0; i < Feats.Count; i++) p.Feat[i] = 5000;
+            var all = new BadgeInput { TopLevel = 5000, PuzzlesSolved = 1000, PuzzlesPerfect = 1000 };
+            p.CheckBadges(all); p.CheckUnlocks(all);
+            foreach (var c in Cosmetics.All) if (c.Goal != GoalKind.None) Assert.IsTrue(p.Owns(c.Id), c.Id);
+        }
+
+        static double Far(int a, int b)
+        {
+            double s = 0; for (int k = 0; k <= 16; k += 8) { double d = ((a >> k) & 255) - ((b >> k) & 255); s += d * d; }
+            return Math.Sqrt(s);
+        }
+
+        /// <summary>Id unici, tante pedine da comprare quante da sbloccare, e ogni pedina si distingue dall'avversario e dai buchi di ogni tavola.</summary>
+        [Test]
+        public void CatalogueIsSoundAndReadable()
+        {
+            var ids = new HashSet<string>(); int buy = 0, earn = 0;
+            foreach (var c in Cosmetics.All)
+            {
+                Assert.IsTrue(ids.Add(c.Id), c.Id); Assert.AreSame(c, Cosmetics.Find(c.Id));
+                if (c.Goal != GoalKind.None) { Assert.AreEqual(0, c.Cost, c.Id); Assert.Greater(c.Target, 0, c.Id); Assert.IsNotEmpty(Cosmetics.GoalText(c)); }
+                if (c.Kind != "disc") continue;
+                if (c.Goal != GoalKind.None) earn++; else if (c.Cost > 0) buy++;
+                Assert.Greater(Far(c.Main, c.Other), 90, c.Id);
+                foreach (var b in Cosmetics.All) if (b.Kind == "board") { Assert.Greater(Far(c.Main, b.Hole), 110, c.Id + b.Id); Assert.Greater(Far(c.Other, b.Hole), 110, c.Id + b.Id); }
+            }
+            Assert.AreEqual(21, buy); Assert.AreEqual(buy, earn);
+            foreach (var id in new PlayerProgress().Owned) Assert.AreEqual(0, Cosmetics.Find(id).Cost, id);
+            Assert.AreEqual("disc_classic", Cosmetics.Worn("sparito", "disc").Id);
+        }
+
+        [Test]
+        public void FeatsComeFromTheFinishedGame()
+        {
+            // tu in colonna 0, l'altro in colonna 1: quattro in verticale in quattro mosse
+            var plan = new LevelPlan { HumanFirst = true }; var e = new MatchEngine(plan, 1); var moves = new List<MoveClass>();
+            for (int i = 0; i < 3; i++) { e.Play(0, SpecialKind.None); e.Play(1, SpecialKind.None); moves.Add(MoveClass.Migliore); }
+            moves.Add(MoveClass.Migliore);
+            CollectionAssert.IsEmpty(Feats.Of(e, moves, 60));                     // non e' finita
+            e.Play(0, SpecialKind.None);
+            CollectionAssert.AreEquivalent(new[] { FeatKind.Quick }, Feats.Of(e, moves, 60));
+            moves.Add(MoveClass.Brillante); e.TurboUntilPly = 99;
+            CollectionAssert.AreEquivalent(new[] { FeatKind.Quick, FeatKind.AllBest, FeatKind.Turbo, FeatKind.LastSeconds }, Feats.Of(e, moves, 14.9));
+            // fila orizzontale e diagonale chiuse insieme in (3, 0): le altre pedine sono gia' a posto
+            var s = new State(); int[,] col = { { 0, 1 }, { 1, 1 }, { 1, 2 }, { 1, 1 }, { 2, 1 }, { 2, 1 }, { 0, 2 }, { 0, 2 }, { 0, 1 } };
+            for (int i = 0; i < 9; i++) s.Drop(col[i, 0], col[i, 1]);
+            var d = MatchEngine.FromPosition(s, 1, false);
+            Assert.IsFalse(d.Over); d.Play(3, SpecialKind.None);
+            Assert.IsTrue(d.Over); CollectionAssert.IsSubsetOf(new[] { FeatKind.Double, FeatKind.Diagonal }, Feats.Of(d, moves, 60));
+            var p = new PlayerProgress(); p.CountFeats(d, moves, 60); Assert.AreEqual(1, p.Feat[(int)FeatKind.Double]); Assert.AreEqual(0, p.Feat[(int)FeatKind.LastSeconds]);
         }
     }
 

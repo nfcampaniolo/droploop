@@ -43,6 +43,7 @@ namespace Catena4.Game
 
                 var ls = run.Finish(o.Moves, o.Result, o.SecondsLeft);
                 _app.Prog.MatchFinished(o.Moves, o.Result, engine.GravityHappened);
+                _app.Prog.CountFeats(engine, o.Moves, o.SecondsLeft);
                 int gems = ls.Cleared ? _app.Prog.LevelCleared(level) : 0;
                 if (ls.Cleared && ls.Total > Data.runRecordScore) { Data.runRecordScore = ls.Total; Data.runRecord = JsonUtility.ToJson(record); }
                 Debug.Log("[Catena4] livello " + level + " " + o.Result + " · IA max " + (int)_app.AiLane.MaxMs + " ms · voti max " + (int)_app.RateLane.MaxMs + " ms");
