@@ -131,10 +131,25 @@ namespace Catena4.EditorTools
                 if (page == "Puzzles" && (Find("P0") == null || Find("P1") != null)) { _bad++; Note("problemi non in ordine"); }
             }
             app.Home(); yield return Wait(0.3f);
-            Tap("Daily"); yield return Wait(0.4f); Shot("03_oggi");
+            // prima partita: serve un nickname, e quelli non validi non passano
+            Tap("Daily"); yield return Wait(0.5f); Shot("03_nickname");
+            var nick = UnityEngine.Object.FindFirstObjectByType<InputField>();
+            foreach (string wrong in new[] { "", "ab", "ciao!", "Cazzone" })
+            {
+                nick.text = wrong; Tap("nick_ok"); yield return Wait(0.2f);
+                if (Find("nick_ok") == null || !string.IsNullOrEmpty(app.Save.Data.nick)) { _bad++; Note("nickname accettato: " + wrong); }
+            }
+            Shot("03_nickname_errore"); app.Back(); yield return Wait(0.4f);
+            if (Find("nick_ok") != null || Find("Daily") == null) { _bad++; Note("Indietro non chiude il nickname"); }
+            Tap("Daily"); yield return Wait(0.4f); nick = UnityEngine.Object.FindFirstObjectByType<InputField>(); nick.text = "  Marco   Neri "; Tap("nick_ok"); yield return Wait(0.5f);
+            if (app.Save.Data.nick != "Marco Neri") { _bad++; Note("nickname non salvato: " + app.Save.Data.nick); }
+            Shot("03_oggi");
             yield return Until(() => Find("Column0") != null, 10f); Tap("Column0");
             yield return Until(() => Find("retry") != null || Find("back") != null, 30f); yield return Wait(1f); Shot("04_errore");
             Tap("review"); yield return ReviewTour(app, "18_revisione_problema", false);
+            app.Profile(); yield return Wait(0.4f); Tap("Nick"); yield return Wait(0.5f); Shot("03_nickname_cambia");
+            UnityEngine.Object.FindFirstObjectByType<InputField>().text = "WWWWWWWWWWWWWWWW"; Tap("nick_ok"); yield return Wait(0.5f); Shot("03_profilo");
+            if (app.Save.Data.nick != "WWWWWWWWWWWWWWWW") { _bad++; Note("nickname non cambiato"); }
             app.Home(); yield return Wait(0.3f);
             Tap("Infinity");
             int n = 0;
@@ -240,9 +255,9 @@ namespace Catena4.EditorTools
             // Maestri: elenco, una partita intera, la frase, la scheda
             Catena4.Core.Loc.Lang = "it"; app.Home(); yield return Wait(0.4f); Shot("40_home"); Tap("Masters"); yield return Wait(0.5f); Shot("40_maestri");
             if (Find("Master0") == null || Find("Master1") != null) { _bad++; Note("Maestri non in ordine"); }
-            for (int i = 0; i < 10; i++) app.Prog.MastersWon.Add(Catena4.Core.Masters.All[i].Id);
+            for (int i = 0; i < Catena4.Core.Masters.All.Length - 1; i++) app.Prog.MastersBeaten.Add(Catena4.Core.Masters.All[i].Id);
             bool said = false; int games = 0;
-            for (int who = 10; who >= 0 && games < 3; who -= 4, games++)
+            for (int who = Catena4.Core.Masters.All.Length - 1; who >= 0 && games < 3; who -= 4, games++)
             {
                 app.Masters(); yield return Wait(0.3f); Tap("Master" + who); yield return Wait(0.8f); if (games == 0) Shot("41_inizio");
                 double stop = EditorApplication.timeSinceStartup + 90; var dice = new System.Random(who);
@@ -256,10 +271,11 @@ namespace Catena4.EditorTools
                 if (Find("again") == null) { _bad++; Note("partita col Maestro non finita"); }
                 yield return Wait(1f); Shot("43_fine_" + who);
             }
-            Note("Maestro ha parlato: " + said); app.Prog.MastersWon.Clear();
+            app.Masters(); yield return Wait(0.3f); GameObject.Find("Content").GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 700f); yield return Wait(0.3f); Shot("40_maestri_aperti");
+            Note("Maestro ha parlato: " + said); app.Prog.MastersBeaten.Clear();
             // vittoria: Galileo sbaglia sempre, dall'altra parte si gioca bene; devono arrivare le gemme e aprirsi Cleopatra
             var mind = new Catena4.Core.Analyzer(); int had = app.Prog.Gems;
-            for (int round = 0; round < 3 && app.Prog.MastersWon.Count == 0; round++)
+            for (int round = 0; round < 3 && app.Prog.MastersBeaten.Count == 0; round++)
             {
                 app.Masters(); yield return Wait(0.3f); Tap("Master0"); yield return Wait(0.5f);
                 var e = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine; e.Plan.Blunder = 1.0;
@@ -275,7 +291,7 @@ namespace Catena4.EditorTools
                 }
             }
             yield return Wait(1.2f); Shot("45_vittoria");
-            if (app.Prog.MastersWon.Count != 1 || Find("next") == null || app.Prog.Gems < had + 30) { _bad++; Note("vittoria sul Maestro non premiata"); }
+            if (app.Prog.MastersBeaten.Count != 1 || Find("next") == null || app.Prog.Gems < had + 30) { _bad++; Note("vittoria sul Maestro non premiata"); }
             else { Tap("next"); yield return Wait(0.6f); Shot("45_successivo"); }
             // ogni frase in ogni lingua deve stare nel fumetto
             app.Home(); yield return Wait(0.3f);

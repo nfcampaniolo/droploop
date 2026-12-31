@@ -35,6 +35,13 @@ namespace Catena4.Game
         public static Sprite Heart { get { return Get("heart", () => Poly(HeartPoints())); } }
         public static Sprite UpDown { get { return Get("updown", () => Union(new[] { V(0.5f, 0.97f), V(0.8f, 0.64f), V(0.59f, 0.64f), V(0.59f, 0.36f), V(0.8f, 0.36f), V(0.5f, 0.03f), V(0.2f, 0.36f), V(0.41f, 0.36f), V(0.41f, 0.64f), V(0.2f, 0.64f) })); } }
         public static Sprite Bolt { get { return Get("bolt", () => Poly(new[] { V(0.6f, 0.97f), V(0.2f, 0.45f), V(0.46f, 0.45f), V(0.38f, 0.03f), V(0.8f, 0.57f), V(0.54f, 0.57f) })); } }
+        /// <summary>Matita, con la punta in basso a sinistra.</summary>
+        public static Sprite Pencil { get { return Get("pencil", () => Fill((x, y) =>
+            {
+                float along = (x + y - 0.2f) * 0.7071f, side = Mathf.Abs(x - y) * 0.7071f;      // lungo la diagonale, dalla punta
+                if (along < 0f || along > 1f) return false;
+                return along < 0.2f ? side < along * 0.6f : side < 0.12f && !(along > 0.76f && along < 0.81f);
+            })); } }
         /// <summary>Freccia che torna sui suoi passi: annulla.</summary>
         public static Sprite Undo { get { return Get("undo", () => Fill((x, y) =>
             {

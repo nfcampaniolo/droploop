@@ -22,6 +22,8 @@ namespace Catena4.Core
         /// <summary>Separatore delle migliaia: virgola in inglese e giapponese, punto nelle altre.</summary>
         public static string Thousands { get { return _lang == 0 || _lang == 4 ? "," : "."; } }
 
+        public static string DecimalPoint { get { return _lang == 0 || _lang == 4 ? "." : ","; } }
+
         public static string T(string english)
         {
             if (_lang == 0) return english;

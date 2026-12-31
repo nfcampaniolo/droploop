@@ -1,4 +1,4 @@
-"""Disegna i ritratti dei Maestri: undici volti piatti, ciascuno a bocca chiusa e aperta (mentre parla). Uso: python3 Assets/Art/make_masters.py  (servono Google Chrome e Pillow)."""
+"""Disegna i ritratti dei Maestri: tredici volti piatti, ciascuno a bocca chiusa e aperta (mentre parla). Uso: python3 Assets/Art/make_masters.py  (servono Google Chrome e Pillow)."""
 import os, subprocess, tempfile
 from PIL import Image
 ART = os.path.dirname(os.path.abspath(__file__)); RES = os.path.join(ART, '..', 'Resources', 'Masters')
@@ -108,6 +108,25 @@ def curie(t):
     s += p('M62 86C60 56 78 44 100 44S140 56 138 86C134 70 122 60 108 58C98 64 84 60 76 66C68 70 65 78 62 86Z', '#A5937F')
     return ('#4F8F86', s + line('M72 62Q82 50 96 49', '#C4B5A3', 2.4) + line('M110 50Q122 54 129 64', '#C4B5A3', 2.4))
 
+def shakespeare(t):
+    s = robe('#2A2C38', '#171821') + line('M100 170V200', '#D9A93A', 3) + dot(100, 180, 2.6, '#D9A93A') + dot(100, 192, 2.6, '#D9A93A')
+    s += p('M60 74C48 92 50 122 64 132H136C150 122 152 92 140 74Z', '#5A3A28')                       # capelli ai lati, fronte alta
+    s += p('M52 158Q58 144 84 146Q100 152 116 146Q142 144 148 158Q128 178 100 178T52 158Z', '#F6F3EC')
+    s += ''.join(line(f'M{100 + x * .55} 153L{100 + x} {176 - abs(x) * .28}', '#CFC9BC', 2) for x in (-40, -27, -13, 0, 13, 27, 40))
+    f = face('#E8BD9A', '#CC9A76', '#5A3A28', t, wrinkle=True); cut = f.index('<ellipse cx="85"')
+    s += f[:cut] + p('M90 124Q100 120 110 124Q109 142 100 146Q91 142 90 124Z', '#6B4630') + f[cut:]
+    s += both(p('M100 107Q90 104 82 113Q91 114 100 111Z', '#6B4630')) + both(p('M64 62C56 74 58 98 64 106C68 98 67 80 70 66Z', '#6B4630'))
+    return ('#8A5A78', s + dot(63, 106, 3.4, '#D9A93A'))
+
+def suntzu(t):
+    s = robe('#8E2F26', '#6B211A') + p('M118 150L82 200H104L132 154Z', '#23262F') + p('M82 150L112 200H94L68 154Z', '#33384A')
+    s += bearded('#DDB08A', '#C08E68', '#2A2730', t, '#2A2730', 0, None, brow_w=5)
+    s = s.replace(beard('#2A2730', 0, None), p('M90 128Q100 124 110 128Q108 160 100 178Q92 160 90 128Z', '#2A2730'))      # solo un pizzo lungo
+    s += both(line('M98 110Q89 107 82 113', '#2A2730', 4.4))
+    s += p('M62 86C58 52 78 38 100 38S142 52 138 86C134 70 124 60 100 58C76 60 66 70 62 86Z', '#2A2730')
+    s += oval(100, 30, 13, 13, '#2A2730') + p('M88 38H112L110 45H90Z', '#D9A93A') + line('M78 30H122', '#D9A93A', 3.4) + dot(122, 30, 3.6, '#7FD0B0')
+    return ('#C98B4A', s)
+
 def unknown(t):
     # la Morte: cappuccio nero, teschio in ombra, la falce alle spalle
     s = line('M158 196L146 34', '#6B4A33', 6) + p('M150 36C120 10 84 10 56 34C88 26 122 34 148 52Z', '#B9C0CC') + line('M150 36C120 10 84 10 56 34', '#E3E7EE', 2)
@@ -123,7 +142,7 @@ def unknown(t):
     return ('#4A4E63', s + line('M62 128C56 88 70 50 100 42C130 50 144 88 138 128', '#2A2E3E', 4))
 
 ALL = [('caesar', caesar), ('cleopatra', cleopatra), ('socrates', socrates), ('hypatia', hypatia), ('archimedes', archimedes),
-       ('leonardo', leonardo), ('galileo', galileo), ('ada', ada), ('newton', newton), ('curie', curie), ('unknown', unknown)]
+       ('leonardo', leonardo), ('galileo', galileo), ('ada', ada), ('newton', newton), ('curie', curie), ('unknown', unknown), ('shakespeare', shakespeare), ('suntzu', suntzu)]
 
 def main():
     os.makedirs(RES, exist_ok=True)

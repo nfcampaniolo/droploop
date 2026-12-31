@@ -99,6 +99,7 @@ namespace Catena4.Game
         static IBackend CreateBackend(SaveStore save)
         {
 #if CATENA_FIREBASE
+            if (Application.isBatchMode) return new OfflineBackend(save);   // le prove automatiche non toccano il database vero
             return new FirebaseBackend();
 #else
             return new OfflineBackend(save);

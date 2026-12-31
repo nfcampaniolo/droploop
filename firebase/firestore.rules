@@ -2,6 +2,40 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Nome del giocatore: le stesse regole di Core/Nickname.cs (li' c'e' anche il filtro delle parole offensive).
+    function validNick(n) {
+      return n is string && n.size() >= 3 && n.size() <= 16
+        && n.matches('^[\\p{L}\\p{Nd}][\\p{L}\\p{Nd} ._-]*[\\p{L}\\p{Nd}]$');
+    }
+
+    // Dati privati del giocatore (Backend/CloudSync.cs, UserDoc): li legge e li scrive solo lui.
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'nick', 'createdAt', 'updatedAt', 'drop', 'puzzles', 'riscatti', 'daily', 'items', 'goals'])
+        && request.resource.data.keys().hasAll(['v', 'nick', 'createdAt', 'updatedAt', 'drop', 'puzzles', 'riscatti', 'daily', 'items', 'goals'])
+        && request.resource.data.v is int
+        && validNick(request.resource.data.nick)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdAt is timestamp
+        && (resource == null || request.resource.data.createdAt == resource.data.createdAt)
+        && request.resource.data.drop is map
+        && request.resource.data.puzzles.stars is string
+        && request.resource.data.puzzles.stars.size() == 1000
+        && request.resource.data.riscatti.open is list
+        && request.resource.data.riscatti.open.size() <= 60
+        && request.resource.data.daily is map
+        && request.resource.data.items.gems is int
+        && request.resource.data.items.gems >= 0
+        && request.resource.data.items.owned is list
+        && request.resource.data.items.owned.size() <= 200
+        && request.resource.data.goals is map;
+
+      allow list, delete: if false;
+    }
+
     // Classifica: un documento per giocatore (scores/{uid}), scrivibile solo dal proprietario.
     // I controlli sul punteggio sono un FILTRO DI PLAUSIBILITA', non anti-cheat vero:
     // chi modifica il client puo' comunque inviare un punteggio "possibile".
@@ -13,8 +47,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['score', 'levels', 'name', 'updatedAt'])
         && request.resource.data.score is int
         && request.resource.data.levels is int
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 24
+        && validNick(request.resource.data.name)
         && request.resource.data.updatedAt == request.time
         && request.resource.data.levels >= 0
         && request.resource.data.levels <= 1000

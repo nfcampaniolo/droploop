@@ -27,6 +27,8 @@ namespace Catena4.Backend
         public string run;          // serie in corso (RunState in JSON) o vuoto
         public PlayerProgress prog = new PlayerProgress();   // rating, serie giornaliera, missioni, gemme, cosmetici
         public string lastRecord;   // MatchRecord (JSON) della partita record, per il fantasma
+        public string nick;         // nome scelto dal giocatore; vuoto finche' non lo ha scelto
+        public string cloudSig;     // impronta dell'ultimo documento salvato online (CloudSync)
         // interfaccia
         public string runRecord;    // MatchRecord (JSON) della partita migliore della serie in corso
         public int runRecordScore;
@@ -65,7 +67,7 @@ namespace Catena4.Backend
                 if (_d.riscatti == null) _d.riscatti = new List<RiscattoEntry>();
                 if (_d.prog == null) _d.prog = new PlayerProgress();
                 if (_d.prog.Tool == null || _d.prog.Tool.Length != Tools.Count) _d.prog.Tool = new[] { 1, 1 };
-                if (_d.prog.MastersWon == null) _d.prog.MastersWon = new List<string>();
+                if (_d.prog.MastersBeaten == null) _d.prog.MastersBeaten = new List<string>();
                 if (_d.prog.Earned == null) _d.prog.Earned = new List<string>();
                 if (_d.prog.Feat == null || _d.prog.Feat.Length != Feats.Count) { var f = new int[Feats.Count]; if (_d.prog.Feat != null) Array.Copy(_d.prog.Feat, f, Math.Min(f.Length, _d.prog.Feat.Length)); _d.prog.Feat = f; }
                 if (_d.reserve > 0) { _d.prog.Gems += _d.reserve * Rewards.RiscattiGems; _d.reserve = 0; }

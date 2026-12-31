@@ -14,7 +14,8 @@ namespace Catena4.Backend
     public sealed class FirebaseBackend : IBackend
     {
         public const string RulesKey = "rules_json";   // chiave in Remote Config
-        public const string ScoresCollection = "scores"; // un documento per giocatore: scores/{uid}
+        public const string ScoresCollection = "scores"; // pubblica, un documento per giocatore: scores/{uid}
+        public const string UsersCollection = "users";   // privata, la legge solo il proprietario: users/{uid}
 
         const int ReplyMs = 8000;   // senza rete Firestore non risponde e non da' errore: oltre questo tempo si rinuncia
 
@@ -24,7 +25,6 @@ namespace Catena4.Backend
 
         public bool Online { get { return true; } }
         public string UserId { get; private set; }
-        public string DisplayName { get; private set; }
 
         public async Task InitAsync()
         {
@@ -36,7 +36,6 @@ namespace Catena4.Backend
             _auth = FirebaseAuth.DefaultInstance;
             if (_auth.CurrentUser == null) await _auth.SignInAnonymouslyAsync();
             UserId = _auth.CurrentUser.UserId;
-            DisplayName = "Player" + UserId.Substring(0, 4).ToUpperInvariant();
 
             _db = FirebaseFirestore.DefaultInstance;
             _rc = FirebaseRemoteConfig.DefaultInstance;
@@ -51,17 +50,26 @@ namespace Catena4.Backend
             return _rc.GetValue(RulesKey).StringValue;
         }
 
-        public async Task SubmitScoreAsync(int bestScore, int bestLevels)
+        public async Task SubmitScoreAsync(string nick, int bestScore, int bestLevels)
         {
-            if (bestScore <= 0 && bestLevels <= 0) return;   // chi non ha ancora un record non entra in classifica
+            if (string.IsNullOrEmpty(nick) || (bestScore <= 0 && bestLevels <= 0)) return;   // senza nome o senza record non si entra in classifica
             var data = new Dictionary<string, object>
             {
                 { "score", bestScore },
                 { "levels", bestLevels },
-                { "name", DisplayName },
+                { "name", nick },
                 { "updatedAt", FieldValue.ServerTimestamp },
             };
             await InTime(_db.Collection(ScoresCollection).Document(UserId).SetAsync(data));
+        }
+
+        public async Task SaveUserAsync(Dictionary<string, object> doc)
+        {
+            // la data di creazione dell'account non cambia mai: si puo' riscrivere tutto senza prima rileggere
+            DateTime born = _auth.CurrentUser.Metadata.CreationTimestamp;
+            doc["createdAt"] = Timestamp.FromDateTime(born.Kind == DateTimeKind.Local ? born.ToUniversalTime() : DateTime.SpecifyKind(born, DateTimeKind.Utc));
+            doc["updatedAt"] = FieldValue.ServerTimestamp;
+            await InTime(_db.Collection(UsersCollection).Document(UserId).SetAsync(doc));
         }
 
         public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
@@ -77,6 +85,7 @@ namespace Catena4.Backend
                 list.Add(new ScoreEntry
                 {
                     Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "?",
+                    Tag = Catena4.Core.Nickname.Tag(doc.Id),
                     Score = d.ContainsKey("score") ? Convert.ToInt32(d["score"]) : 0,
                     Levels = d.ContainsKey("levels") ? Convert.ToInt32(d["levels"]) : 0,
                     Me = doc.Id == UserId,

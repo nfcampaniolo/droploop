@@ -161,22 +161,30 @@ namespace Catena4.Game
         {
             var c = Column(page, 1500f);
             Header(c, T("Profile"));
-            Label(c, PuzzleRating.Rank(Prog.Rating), 72, UiKit.Fg, X, 180f, 700f, 100f, TextAnchor.MiddleLeft, true);
-            Label(c, T("Rating") + "  " + Prog.Rating, 38, UiKit.Muted, 600f, 190f, 430f, 90f, TextAnchor.MiddleRight);
+            string nick = _app.Save.Data.nick; bool named = !string.IsNullOrEmpty(nick);
+            var row = UiKit.At(UiKit.MakePanel(c, "Nick", UiKit.Bg), X, 150f, W, 130f);
+            UiKit.Tappable(row, () => { _app.Sfx.Tap(); _app.Run(async ct => { await _app.AskNickAsync(ct); _app.Profile(); }); });
+            Label(row.transform, named ? nick : T("Your nickname"), 60, named ? UiKit.Me : UiKit.Muted, 0f, 0f, 680f, 130f, TextAnchor.MiddleLeft, true);
+            if (named && _app.Backend.Online) Label(row.transform, Nickname.Tag(_app.Backend.UserId), 34, UiKit.Muted, 690f, 0f, 200f, 130f, TextAnchor.MiddleRight);
+            UiKit.At(UiKit.MakeIcon(row.transform, Icons.Pencil, UiKit.Muted), W - 56f, 39f, 52f, 52f);
+            Rule(c, 290f);
+            Label(c, PuzzleRating.Rank(Prog.Rating), 56, UiKit.Fg, X, 320f, 600f, 90f, TextAnchor.MiddleLeft, true);
+            Label(c, T("Rating") + "  " + Prog.Rating, 38, UiKit.Muted, 600f, 320f, 430f, 90f, TextAnchor.MiddleRight);
             string[] names = { T("Highest level"), T("Highest score"), T("Days in a row"), T("Gems") };
             string[] values = { _app.Save.TopLevel.ToString(), App.Num(_app.Save.TopScore), Prog.Streak.AliveCount(_app.Today).ToString(), App.Num(Prog.Gems) };
             for (int i = 0; i < 4; i++)
             {
-                float x = X + i % 2 * 490f, y = 330f + i / 2 * 180f;
+                float x = X + i % 2 * 490f, y = 450f + i / 2 * 180f;
                 Label(c, values[i], 64, i == 0 ? UiKit.Me : UiKit.Fg, x, y, 470f, 80f);
                 Label(c, names[i], 32, UiKit.Muted, x, y + 82f, 470f, 44f);
             }
-            Rule(c, 710f);
+            const float menu = 832f;
+            Rule(c, menu - 2f);
             int done = 0, ready = 0;
             for (int i = 0; i < 3; i++) if (Prog.Missions.IsDone(i)) { done++; if (!Prog.Missions.Claimed[i]) ready++; }
-            MenuRow(c, "Badges", T("Badges"), Prog.Earned.Count + " / " + Badges.Count, UiKit.Muted, 712f + 2f * RowH, _app.BadgesPage);
-            MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, 712f, _app.MissionsPage);
-            MenuRow(c, "Shop", T("Shop"), Cosmetics.OwnedCount(Prog) + " / " + Cosmetics.All.Length, UiKit.Muted, 712f + RowH, _app.Shop);
+            MenuRow(c, "Badges", T("Badges"), Prog.Earned.Count + " / " + Badges.Count, UiKit.Muted, menu + 2f * RowH, _app.BadgesPage);
+            MenuRow(c, "Missions", T("Missions"), ready > 0 ? T("To collect") : done + " / 3", ready > 0 ? UiKit.Opp : UiKit.Muted, menu, _app.MissionsPage);
+            MenuRow(c, "Shop", T("Shop"), Cosmetics.OwnedCount(Prog) + " / " + Cosmetics.All.Length, UiKit.Muted, menu + RowH, _app.Shop);
         }
 
         // ================================================================ Stemmi
@@ -230,7 +238,7 @@ namespace Catena4.Game
             List<Backend.ScoreEntry> list = null;
             try
             {
-                await _app.Backend.SubmitScoreAsync(_app.Save.TopScore, _app.Save.TopLevels);
+                await _app.Backend.SubmitScoreAsync(_app.Save.Data.nick, _app.Save.TopScore, _app.Save.TopLevels);
                 list = await _app.Backend.TopScoresAsync(top, byLevel);
             }
             catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
@@ -240,7 +248,7 @@ namespace Catena4.Game
             string note = list == null ? T("No connection. Try again later.") : _app.Backend.Online ? null : T("The world leaderboard is coming soon.");
             bool me = false;
             if (list != null) for (int i = 0; i < list.Count; i++) { RankRow(c, (i + 1).ToString(), list[i], byLevel, y); me |= list[i].Me; y += 120f; }
-            if (!me) { RankRow(c, "–", new Backend.ScoreEntry { Name = T("You"), Score = _app.Save.TopScore, Levels = _app.Save.TopLevels, Me = true }, byLevel, y); y += 120f; }
+            if (!me) { RankRow(c, "–", new Backend.ScoreEntry { Name = _app.Save.Data.nick, Score = _app.Save.TopScore, Levels = _app.Save.TopLevels, Me = true }, byLevel, y); y += 120f; }
             if (note != null) Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f);
         }
 
@@ -248,7 +256,9 @@ namespace Catena4.Game
         {
             var color = e.Me ? UiKit.Me : UiKit.Fg;
             Label(c, place, 38, UiKit.Muted, X, y, 80f, 118f);
-            Label(c, e.Me ? T("You") : e.Name, 42, color, X + 90f, y, 420f, 118f, TextAnchor.MiddleLeft, e.Me);
+            bool tag = !string.IsNullOrEmpty(e.Tag);
+            Label(c, string.IsNullOrEmpty(e.Name) ? T("You") : e.Name, 42, color, X + 90f, y + (tag ? 8f : 0f), 420f, tag ? 66f : 118f, TextAnchor.MiddleLeft, e.Me);
+            if (tag) Label(c, e.Tag, 28, UiKit.Muted, X + 90f, y + 68f, 420f, 40f);
             Label(c, T("Level {0}", e.Levels + 1), 38, byLevel ? color : UiKit.Muted, X + 500f, y, 240f, 118f, TextAnchor.MiddleRight, byLevel);
             Label(c, App.Num(e.Score), 38, byLevel ? UiKit.Muted : color, X + 750f, y, 230f, 118f, TextAnchor.MiddleRight, !byLevel);
             Rule(c, y + 118f);
@@ -424,11 +434,11 @@ namespace Catena4.Game
             Label(c, Masters.BeatenCount(Prog) + " / " + Masters.All.Length, 36, UiKit.Muted, 730f, 24f, 300f, 88f, TextAnchor.MiddleRight);
             for (int i = 0; i < Masters.All.Length; i++)
             {
-                var m = Masters.All[i]; int index = i; bool open = Masters.Open(Prog, i), beaten = Prog.MastersWon.Contains(m.Id);
+                var m = Masters.All[i]; int index = i; bool open = Masters.Open(Prog, i), beaten = Prog.MastersBeaten.Contains(m.Id);
                 var row = UiKit.At(UiKit.MakePanel(c, "Master" + i, UiKit.Bg), X, top + i * rowH, W, rowH);
                 UiKit.At(UiKit.MakeIcon(row.transform, MasterView.Portrait(m.Id), open ? Color.white : UiKit.Alpha(Color.white, 0.32f)), 0f, 20f, 160f, 160f);
                 Label(row.transform, T(m.Name), 44, open ? UiKit.Fg : UiKit.Muted, 200f, 38f, 520f, 66f, TextAnchor.MiddleLeft, true);
-                Label(row.transform, T("Mistakes {0}%", m.ErrorPercent), 32, UiKit.Muted, 200f, 104f, 520f, 50f);
+                Label(row.transform, T("Mistakes {0}%", m.ErrorText), 32, UiKit.Muted, 200f, 104f, 520f, 50f);
                 if (beaten) UiKit.At(UiKit.MakeIcon(row.transform, Icons.Check, UiKit.Best), W - 52f, rowH / 2f - 22f, 44f, 44f);
                 else
                 {
@@ -666,7 +676,7 @@ namespace Catena4.Game
             head(T("Tools"));
             text(T("For dropLoop, one of each per game. You get them with gems, in the shop.\nUndo: takes back your last move.\nGravity: the board flips after your move and the reply."));
             head(T("Masters"));
-            text(T("Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems. At the end waits the Unknown Master, who never errs."));
+            text(T("Twelve great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems. At the end waits the Unknown Master, who never errs."));
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));

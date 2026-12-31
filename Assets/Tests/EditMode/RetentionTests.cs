@@ -340,23 +340,24 @@ namespace Catena4.Tests
         public void MastersAreInOrderAndOpenOneByOne()
         {
             var p = new PlayerProgress(); var ids = new HashSet<string>(); var texts = new HashSet<string>(); foreach (var r in Loc.Rows) texts.Add(r[0]);
-            int last = Masters.All.Length - 1; Assert.AreEqual(10, last); Assert.AreEqual("galileo", Masters.All[0].Id); Assert.AreEqual(20, Masters.All[0].ErrorPercent); Assert.AreEqual(0, Masters.All[last].ErrorPercent);
+            int last = Masters.All.Length - 1; Assert.AreEqual(12, last); Assert.AreEqual("galileo", Masters.All[0].Id); Assert.AreEqual("0", Masters.All[last].ErrorText);
+            Loc.Lang = "it"; Assert.AreEqual("27,5", Masters.All[1].ErrorText); Loc.Lang = "en"; Assert.AreEqual("27.5", Masters.All[1].ErrorText); Assert.AreEqual("30", Masters.All[0].ErrorText);
             for (int i = 0; i < Masters.All.Length; i++)
             {
-                var m = Masters.All[i]; Assert.IsTrue(ids.Add(m.Id)); Assert.IsTrue(texts.Contains(m.Name), m.Name); Assert.GreaterOrEqual(m.Quotes.Length, 3);
+                var m = Masters.All[i]; Assert.AreEqual(0.30 - 0.025 * i, m.Error, 1e-9, m.Id); Assert.IsTrue(ids.Add(m.Id)); Assert.IsTrue(texts.Contains(m.Name), m.Name); Assert.GreaterOrEqual(m.Quotes.Length, 3);
                 foreach (var q in m.Quotes) Assert.IsTrue(texts.Contains(q), q);
                 if (i > 0)
                 {
                     var b = Masters.All[i - 1];
-                    Assert.Less(m.Error, b.Error); Assert.Less(m.ErrorPercent, b.ErrorPercent); Assert.GreaterOrEqual(m.Depth, b.Depth); Assert.GreaterOrEqual(m.ExactEmpties, b.ExactEmpties); Assert.Greater(m.Gems, b.Gems);
+                    Assert.GreaterOrEqual(m.Depth, b.Depth); Assert.GreaterOrEqual(m.ExactEmpties, b.ExactEmpties); Assert.Greater(m.Gems, b.Gems);
                 }
                 var plan = Masters.Plan(m); Assert.IsTrue(plan.HumanFirst); Assert.IsNull(plan.Events); Assert.AreEqual(0, plan.TotalSeconds);
                 Assert.IsTrue(Masters.Open(p, i)); if (i < last) Assert.IsFalse(Masters.Open(p, i + 1)); Assert.AreEqual(i == last, plan.Perfect);
                 int before = p.Gems; Assert.AreEqual(m.Gems, p.MasterBeaten(m)); Assert.AreEqual(0, p.MasterBeaten(m)); Assert.AreEqual(before + m.Gems, p.Gems);
             }
-            Assert.AreEqual(11, Masters.BeatenCount(p));
-            var old = new PlayerProgress(); old.MastersWon.Add("caesar");             // battuto fuori ordine: non apre quelli dopo
-            Assert.IsTrue(Masters.Open(old, 0)); Assert.IsFalse(Masters.Open(old, 1)); Assert.IsTrue(Masters.Open(old, 6)); Assert.IsFalse(Masters.Open(old, 7));
+            Assert.AreEqual(13, Masters.BeatenCount(p));
+            var old = new PlayerProgress(); old.MastersBeaten.Add("caesar");             // battuto fuori ordine: non apre quelli dopo
+            Assert.IsTrue(Masters.Open(old, 0)); Assert.IsFalse(Masters.Open(old, 1)); Assert.IsTrue(Masters.Open(old, 8)); Assert.IsFalse(Masters.Open(old, 9));
         }
 
         /// <summary>Parlano solo dopo una mossa tra le migliori, poco, e senza ripetersi.</summary>
@@ -366,7 +367,7 @@ namespace Catena4.Tests
             int total = 0;
             for (int seed = 0; seed < 300; seed++)
             {
-                var m = Masters.All[seed % 11]; var v = new MasterVoice(m, new Random(seed)); var said = new HashSet<string>(); int last = -100;
+                var m = Masters.All[seed % Masters.All.Length]; var v = new MasterVoice(m, new Random(seed)); var said = new HashSet<string>(); int last = -100;
                 for (int move = 1; move <= 21; move++)
                 {
                     var grade = (MoveClass)(move * 7 % 5); string q = v.Say(move, seed % 3 == 0 ? grade : MoveClass.Migliore);

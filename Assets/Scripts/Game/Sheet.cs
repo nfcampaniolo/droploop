@@ -18,6 +18,8 @@ namespace Catena4.Game
         readonly Sfx _sfx;
         float _y = Pad;
         string _result;
+        System.Func<string, bool> _guard;
+        float _anchor = 0.5f;
         GameObject _peekBar;
 
         public Sheet(Transform parent, Sfx sfx)
@@ -92,11 +94,36 @@ namespace Catena4.Game
             _y += ((moves.Count + perRow - 1) / perRow) * step + 12f; return this;
         }
 
+        /// <summary>Una riga da scrivere. La scheda sale nella meta' alta: sotto c'e' la tastiera.</summary>
+        public Sheet Field(string name, string value, int max, out InputField field)
+        {
+            var box = UiKit.At(UiKit.Card(_content, name, UiKit.Bg, UiKit.Line), Pad, _y, Inner, 116f); box.raycastTarget = true;
+            var t = UiKit.MakeLabel(box.transform, "Text", "", 46, UiKit.Fg, TextAnchor.MiddleLeft, FontStyle.Bold);
+            t.resizeTextForBestFit = false; t.supportRichText = false; t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UiKit.Place(t.rectTransform, 0.035f, 0f, 0.965f, 1f);
+            field = box.gameObject.AddComponent<InputField>();
+            field.targetGraphic = box; field.textComponent = t; field.lineType = InputField.LineType.SingleLine; field.characterLimit = max;
+            field.customCaretColor = true; field.caretColor = UiKit.Me; field.caretWidth = 3; field.selectionColor = UiKit.Alpha(UiKit.Me, 0.25f);
+            field.shouldHideMobileInput = true; field.text = value ?? "";
+            _y += 116f + 16f; _anchor = 0.72f; return this;
+        }
+
+        /// <summary>Una riga di aiuto alta due, che puo' diventare un avviso.</summary>
+        public Sheet Hint(string text, out Text label)
+        {
+            const int size = 32; float h = 2f * size * UiKit.LineHeight;
+            label = UiKit.At(UiKit.Paragraph(UiKit.MakeLabel(_content, "Hint", text, size, UiKit.Muted, TextAnchor.UpperLeft)), Pad, _y, Inner, h);
+            _y += h + 8f; return this;
+        }
+
+        /// <summary>Decide se un pulsante puo' chiudere la scheda.</summary>
+        public Sheet Guard(System.Func<string, bool> ok) { _guard = ok; return this; }
+
         public Sheet Button(string id, string label, bool primary)
         {
             Text t;
             var b = UiKit.MakeAction(_content, id, label, primary,
-                                     () => { _sfx.Tap(); _result = id; }, out t);
+                                     () => { _sfx.Tap(); if (_guard == null || _guard(id)) _result = id; }, out t);
             _y += 8f;
             UiKit.At(b, Pad, _y, Inner, primary ? 116f : 100f);
             _y += (primary ? 116f : 100f) + 8f; return this;
@@ -146,7 +173,7 @@ namespace Catena4.Game
 
         void Layout()
         {
-            _content.anchorMin = _content.anchorMax = new Vector2(0.5f, 0.5f);
+            _content.anchorMin = _content.anchorMax = new Vector2(0.5f, _anchor);
             _content.pivot = new Vector2(0.5f, 0.5f);
             _content.sizeDelta = new Vector2(W, _y + Pad - 16f);
             _content.anchoredPosition = Vector2.zero;

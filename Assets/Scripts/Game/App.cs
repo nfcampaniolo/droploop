@@ -16,6 +16,7 @@ namespace Catena4.Game
     {
         public readonly SaveStore Save;
         public readonly IBackend Backend;
+        readonly CloudSync _cloud;
         public readonly PuzzleEntry[] Puzzles;
         public readonly Sfx Sfx;
         public readonly Lane AiLane = new Lane(), RateLane = new Lane();   // mai condivise tra IA e voti
@@ -39,7 +40,7 @@ namespace Catena4.Game
 
         public App(GameObject host, RectTransform root, SaveStore save, IBackend backend, PuzzleEntry[] puzzles)
         {
-            Save = save; Backend = backend; Puzzles = puzzles;
+            Save = save; Backend = backend; Puzzles = puzzles; _cloud = new CloudSync(backend, save);
             Sfx = new Sfx(host, () => !Save.Data.soundOff, () => !Save.Data.hapticsOff);
             _screens = UiKit.NewRect("Screens", root); UiKit.Place(_screens, 0, 0, 1, 1);
             _overlay = UiKit.NewRect("Overlay", root); UiKit.Place(_overlay, 0, 0, 1, 1);
@@ -109,6 +110,51 @@ namespace Catena4.Game
         public void TutorialSeen() { Save.Data.tutorialSeen = true; Save.Save(); }
         public void EndTutorial() { TutorialSeen(); Home(); }
 
+        // ---- nickname ----
+
+        /// <summary>Prima di giocare serve un nome: si chiede una volta sola. Il tasto Indietro riporta alla Home e la partita non comincia.</summary>
+        public async Task EnsureNickAsync(CancellationToken ct)
+        {
+            if (!string.IsNullOrEmpty(Save.Data.nick)) return;
+            Action mine = Home, old = SwapBack(mine);
+            await AskNickAsync(ct);
+            RestoreBack(mine, old);
+        }
+
+        /// <summary>La scheda del nome: si chiude solo con un nome valido o, se ce n'e' gia' uno, con «Chiudi». Funziona anche senza rete.</summary>
+        public async Task AskNickAsync(CancellationToken ct)
+        {
+            string old = Save.Data.nick; bool first = string.IsNullOrEmpty(old);
+            InputField field; Text hint;
+            var sheet = NewSheet().Title(T("Your nickname"), UiKit.Fg).Field("NickField", old, Nickname.Max, out field)
+                .Hint(T("Others will see it in the leaderboard."), out hint).Button("nick_ok", first ? T("Continue") : T("Save"), true);
+            if (!first) sheet.Button("close", T("Close"), false);
+            sheet.Guard(id =>
+            {
+                if (id != "nick_ok") return true;
+                string wrong = NickError(Nickname.Check(Nickname.Clean(field.text)));
+                if (wrong != null) { hint.text = wrong; hint.color = UiKit.Red; }
+                return wrong == null;
+            });
+            if (await sheet.ShowAsync(ct) != "nick_ok") return;
+            string nick = Nickname.Clean(field.text);
+            if (nick == old) return;
+            Save.Data.nick = nick; Commit(); SubmitScore();       // la classifica mostra subito il nome nuovo
+            Log(first ? "nick_chosen" : "nick_changed");
+        }
+
+        static string NickError(NickCheck c)
+        {
+            switch (c)
+            {
+                case NickCheck.Ok: return null;
+                case NickCheck.Short: return T("At least {0} characters.", Nickname.Min);
+                case NickCheck.Long: return T("At most {0} characters.", Nickname.Max);
+                case NickCheck.Letters: return T("Only letters and numbers, with spaces or . _ - in between.");
+                default: return T("Please choose another nickname.");
+            }
+        }
+
         public void ShowMatch(Action exit)
         {
             if (_page != null) { _page.SetActive(false); UnityEngine.Object.Destroy(_page); }
@@ -139,7 +185,7 @@ namespace Catena4.Game
             var items = Prog.CheckUnlocks(Save.BadgeInput);
             foreach (var c in items) Log("unlocked", "id", c.Id);
             if (items.Count == 1) Toast(T("Unlocked: {0}", T(items[0].Name))); else if (items.Count > 1) Toast(T("Unlocked in the shop: {0}", items.Count));
-            Save.Save();
+            Save.Save(); _cloud.Touch();
             var d = Save.Data;
             Reminders.Reschedule(d.reminders, d.reminderHour, Prog.DailyDone(Today), d.riscatti.Count);
         }
@@ -168,7 +214,7 @@ namespace Catena4.Game
         /// <summary>Manda alla classifica i due record. Se manca la rete ci riprova la prossima apertura della classifica.</summary>
         public async void SubmitScore()
         {
-            try { await Backend.SubmitScoreAsync(Save.TopScore, Save.TopLevels); }
+            try { await Backend.SubmitScoreAsync(Save.Data.nick, Save.TopScore, Save.TopLevels); }
             catch (Exception e) { Debug.LogWarning("Classifica: " + e.Message); }
         }
 

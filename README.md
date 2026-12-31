@@ -72,7 +72,7 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 
 ## Firebase
 
-Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima, Firestore `scores/{uid}` per la classifica, Analytics.
+Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima, Firestore `scores/{uid}` per la classifica (pubblica) e `users/{uid}` per i dati del giocatore (privati), Analytics.
 SDK e configurazione **non sono nel repo** (290 MB e file del progetto, vedi `.gitignore`): senza, il gioco compila lo stesso e resta offline. Per attivarlo su un computer nuovo:
 
 1. Firebase Unity SDK 14.3.0: importa i pacchetti Auth, Firestore, Analytics e RemoteConfig.

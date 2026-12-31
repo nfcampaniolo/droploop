@@ -140,7 +140,7 @@ namespace Catena4.Tests
             const string file = "Assets/Resources/perfect_book.bytes";
             if (!File.Exists(file)) Assert.Ignore("libro non disponibile");
             Assert.IsTrue(PerfectBook.Load(File.ReadAllBytes(file))); Assert.IsTrue(OpeningBook.Load(File.ReadAllBytes(File_)));
-            var an = new Analyzer(); var plan = Masters.Plan(Masters.All[10]); var rnd = new Random(7); var clock = System.Diagnostics.Stopwatch.StartNew(); int games = 0, checkedMoves = 0; double slow = 0;
+            var an = new Analyzer(); var plan = Masters.Plan(Masters.All[Masters.All.Length - 1]); var rnd = new Random(7); var clock = System.Diagnostics.Stopwatch.StartNew(); int games = 0, checkedMoves = 0; double slow = 0;
             for (; games < 40 && clock.Elapsed.TotalSeconds < 25; games++)
             {
                 var m = new MatchEngine(plan, games);

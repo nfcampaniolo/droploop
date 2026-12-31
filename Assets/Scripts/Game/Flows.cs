@@ -24,6 +24,7 @@ namespace Catena4.Game
         /// <summary>Un tocco e si gioca: riprende la serie in corso o ne comincia una.</summary>
         public async Task InfinityPlayAsync(CancellationToken ct)
         {
+            await _app.EnsureNickAsync(ct);
             var run = _app.Save.LoadRun() ?? StartRun();
             _app.ShowMatch(_app.Home);
             float started = Time.realtimeSinceStartup;
@@ -146,6 +147,7 @@ namespace Catena4.Game
         /// <summary>Sfida a un Maestro: comincia il giocatore, senza orologio, eventi o strumenti. Battendolo si apre il successivo.</summary>
         public async Task MasterAsync(int index, CancellationToken ct)
         {
+            await _app.EnsureNickAsync(ct);
             _app.ShowMatch(_app.Masters);
             while (true)
             {
@@ -156,7 +158,7 @@ namespace Catena4.Game
                 var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Master = m, ConfirmExit = true, OnlyBest = true, RiscattoSource = "mas", AiSeed = _seeds.Next() }, ct);
                 if (o.Abandoned) { job.Stop(); _app.Masters(); return; }
 
-                bool won = o.Result == MatchResult.Win, first = won && !_app.Prog.MastersWon.Contains(m.Id); int gems = won ? _app.Prog.MasterBeaten(m) : 0;
+                bool won = o.Result == MatchResult.Win, first = won && !_app.Prog.MastersBeaten.Contains(m.Id); int gems = won ? _app.Prog.MasterBeaten(m) : 0;
                 _app.Commit(); _app.Log("master_end", "id", m.Id, "won", won ? 1 : 0);
                 if (first) { _app.Confetti(); _app.Sfx.Brilliant(); }
                 bool last = index == Masters.All.Length - 1, open = !last && Masters.Open(_app.Prog, index + 1);
@@ -191,6 +193,7 @@ namespace Catena4.Game
         /// <summary>Un problema dopo l'altro. dailyDay >= 0: e' il problema di quel giorno.</summary>
         public async Task PuzzleAsync(int index, int dailyDay, CancellationToken ct)
         {
+            await _app.EnsureNickAsync(ct);
             while (true)
             {
                 bool daily = dailyDay >= 0;
@@ -323,6 +326,7 @@ namespace Catena4.Game
         /// <summary>Ogni errore si rigioca fino alla fine, con le regole dei Problemi: una mossa che peggiora l'esito chiude il tentativo.</summary>
         public async Task RiscattiAsync(CancellationToken ct)
         {
+            await _app.EnsureNickAsync(ct);
             _app.ShowMatch(_app.Riscatti);
             int index = 0;
             while (Data.riscatti.Count > 0)
