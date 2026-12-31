@@ -33,7 +33,7 @@ namespace Catena4.Game
             var label = UiKit.MakeLabel(root, "Status", Loc.T("Loading…"), 44, UiKit.Muted, TextAnchor.MiddleCenter);
             UiKit.Place(label.rectTransform, 0.08f, 0.3f, 0.92f, 0.7f);
 
-            IBackend backend = CreateBackend(save);
+            IBackend backend = CreateBackend();
             try
             {
                 var init = backend.InitAsync();                            // senza rete non si resta fermi sul caricamento
@@ -43,7 +43,7 @@ namespace Catena4.Game
             catch (Exception e)
             {
                 Debug.LogWarning("Firebase non disponibile, gioco offline: " + e.Message);
-                backend = new OfflineBackend(save);
+                backend = new OfflineBackend();
             }
             if (this == null) return;                                      // uscita da Play durante il collegamento
 
@@ -96,13 +96,13 @@ namespace Catena4.Game
             if (FindFirstObjectByType<AudioListener>() == null) new GameObject("AudioListener", typeof(AudioListener));
         }
 
-        static IBackend CreateBackend(SaveStore save)
+        static IBackend CreateBackend()
         {
 #if CATENA_FIREBASE
-            if (Application.isBatchMode) return new OfflineBackend(save);   // le prove automatiche non toccano il database vero
+            if (Application.isBatchMode) return new OfflineBackend();   // le prove automatiche non toccano il database vero
             return new FirebaseBackend();
 #else
-            return new OfflineBackend(save);
+            return new OfflineBackend();
 #endif
         }
 

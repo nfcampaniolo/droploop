@@ -261,7 +261,7 @@ namespace Catena4.Game
                 });
                 y += 108f;
             }
-            string note = list == null ? T("No connection. Try again later.") : _app.Backend.Online ? null : T("The world leaderboard is coming soon.");
+            string note = list == null || !_app.Backend.Online ? T("No connection. Try again later.") : null;
             if (note != null) { Label(c, note, 34, UiKit.Muted, X, y + 24f, W, 60f); y += 84f; }
 
             Action fit = () => { content.sizeDelta = new Vector2(0f, y + 60f); c.sizeDelta = new Vector2(1080f, y + 60f); };     // lunga quanto l'elenco

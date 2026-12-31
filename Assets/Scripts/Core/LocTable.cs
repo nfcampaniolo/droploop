@@ -129,7 +129,6 @@ namespace Catena4.Core
 
             // classifica
             new[] { "Leaderboard", "Classifica", "Clasificación", "Classificação", "ランキング" },
-            new[] { "The world leaderboard is coming soon.", "La classifica mondiale arriva presto.", "La clasificación mundial llegará pronto.", "A classificação mundial chega em breve.", "世界ランキングは近日公開です。" },
             new[] { "Go to your position", "Vai alla tua posizione", "Ir a tu posición", "Ir para sua posição", "自分の順位へ" },
             new[] { "Back to the top", "Torna in cima", "Volver arriba", "Voltar ao topo", "先頭へもどる" },
             new[] { "No connection. Try again later.", "Nessuna connessione. Riprova più tardi.", "Sin conexión. Inténtalo más tarde.", "Sem conexão. Tente mais tarde.", "接続できません。あとでお試しください。" },
