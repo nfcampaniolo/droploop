@@ -340,7 +340,7 @@ namespace Catena4.Tests
         public void MastersAreInOrderAndOpenOneByOne()
         {
             var p = new PlayerProgress(); var ids = new HashSet<string>(); var texts = new HashSet<string>(); foreach (var r in Loc.Rows) texts.Add(r[0]);
-            int last = Masters.All.Length - 1; Assert.AreEqual(10, last); Assert.AreEqual("galileo", Masters.All[0].Id); Assert.AreEqual(45, Masters.All[0].ErrorPercent); Assert.AreEqual(0, Masters.All[last].ErrorPercent);
+            int last = Masters.All.Length - 1; Assert.AreEqual(10, last); Assert.AreEqual("galileo", Masters.All[0].Id); Assert.AreEqual(20, Masters.All[0].ErrorPercent); Assert.AreEqual(0, Masters.All[last].ErrorPercent);
             for (int i = 0; i < Masters.All.Length; i++)
             {
                 var m = Masters.All[i]; Assert.IsTrue(ids.Add(m.Id)); Assert.IsTrue(texts.Contains(m.Name), m.Name); Assert.GreaterOrEqual(m.Quotes.Length, 3);

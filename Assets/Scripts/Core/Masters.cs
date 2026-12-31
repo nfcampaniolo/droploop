@@ -27,16 +27,16 @@ namespace Catena4.Core
         /// <summary>Dal piu' debole al piu' forte. Gli Id sono nei salvataggi e nei nomi delle immagini (Resources/Masters).</summary>
         public static readonly Master[] All =
         {
-            M("galileo", "Galileo", 0.45, 1, 0, 30, "And yet it moves.", "The book of nature is written in the language of mathematics.", "Sensory experience and necessary demonstrations."),
-            M("cleopatra", "Cleopatra", 0.38, 1, 0, 40, "I will not be led in triumph.", "Your prey is cities, kingdoms and continents.", "Give me my robe, put on my crown."),
-            M("socrates", "Socrates", 0.31, 2, 0, 60, "I know that I know nothing.", "The unexamined life is not worth living.", "No one does wrong willingly."),
-            M("hypatia", "Hypatia", 0.25, 2, 0, 80, "Reserve your right to think.", "Even to think wrongly is better than not to think at all.", "Life is an unfoldment: the further we travel, the more truth we understand."),
-            M("archimedes", "Archimedes", 0.20, 3, 0, 100, "Eureka!", "Give me a place to stand and I will move the Earth.", "Do not disturb my circles!"),
-            M("leonardo", "Leonardo", 0.15, 4, 8, 130, "Wisdom is the daughter of experience.", "Every obstacle yields to stern resolve.", "Iron rusts from disuse; inaction saps the vigour of the mind.", "Practice without theory is a ship without rudder or compass."),
-            M("caesar", "Julius Caesar", 0.11, 5, 12, 160, "Veni, vidi, vici.", "The die is cast.", "Men gladly believe what they wish to be true.", "In war, great events turn on small causes."),
-            M("ada", "Ada Lovelace", 0.07, 6, 16, 200, "That brain of mine is something more than merely mortal.", "Imagination is the discovering faculty.", "The Analytical Engine weaves algebraical patterns.", "The more I study, the more insatiable I feel."),
-            M("newton", "Newton", 0.04, 8, 22, 250, "If I have seen further, it is by standing on the shoulders of giants.", "I feign no hypotheses.", "To every action there is always an equal and opposite reaction.", "Truth is ever to be found in simplicity."),
-            M("curie", "Marie Curie", 0.02, 10, 28, 350, "Nothing in life is to be feared, it is only to be understood.", "One never notices what has been done; one can only see what remains to be done.", "We must have perseverance and, above all, confidence in ourselves.", "The way of progress is neither swift nor easy."),
+            M("galileo", "Galileo", 0.20, 1, 0, 30, "And yet it moves.", "The book of nature is written in the language of mathematics.", "Sensory experience and necessary demonstrations."),
+            M("cleopatra", "Cleopatra", 0.17, 1, 0, 40, "I will not be led in triumph.", "Your prey is cities, kingdoms and continents.", "Give me my robe, put on my crown."),
+            M("socrates", "Socrates", 0.14, 2, 0, 60, "I know that I know nothing.", "The unexamined life is not worth living.", "No one does wrong willingly."),
+            M("hypatia", "Hypatia", 0.12, 2, 0, 80, "Reserve your right to think.", "Even to think wrongly is better than not to think at all.", "Life is an unfoldment: the further we travel, the more truth we understand."),
+            M("archimedes", "Archimedes", 0.10, 3, 0, 100, "Eureka!", "Give me a place to stand and I will move the Earth.", "Do not disturb my circles!"),
+            M("leonardo", "Leonardo", 0.08, 4, 8, 130, "Wisdom is the daughter of experience.", "Every obstacle yields to stern resolve.", "Iron rusts from disuse; inaction saps the vigour of the mind.", "Practice without theory is a ship without rudder or compass."),
+            M("caesar", "Julius Caesar", 0.06, 5, 12, 160, "Veni, vidi, vici.", "The die is cast.", "Men gladly believe what they wish to be true.", "In war, great events turn on small causes."),
+            M("ada", "Ada Lovelace", 0.04, 6, 16, 200, "That brain of mine is something more than merely mortal.", "Imagination is the discovering faculty.", "The Analytical Engine weaves algebraical patterns.", "The more I study, the more insatiable I feel."),
+            M("newton", "Newton", 0.02, 8, 22, 250, "If I have seen further, it is by standing on the shoulders of giants.", "I feign no hypotheses.", "To every action there is always an equal and opposite reaction.", "Truth is ever to be found in simplicity."),
+            M("curie", "Marie Curie", 0.01, 10, 28, 350, "Nothing in life is to be feared, it is only to be understood.", "One never notices what has been done; one can only see what remains to be done.", "We must have perseverance and, above all, confidence in ourselves.", "The way of progress is neither swift nor easy."),
             new Master { Id = "unknown", Name = "The Unknown Master", Perfect = true, Depth = 10, ExactEmpties = 42, Gems = 500, Quotes = new[] { "Memento mori.", "Sooner or later, everyone plays me.", "I am in no hurry.", "No one escapes the last move." } },
         };
 
