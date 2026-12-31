@@ -70,11 +70,19 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 3. Test: Window > General > Test Runner > EditMode > Run All (74 verdi: 72 del Core, 2 dei promemoria).
 4. Menu **DropLooP > Build Android**: crea `Builds/droploop.apk`. I tempi dell'IA sul telefono si misurano con `Game/Bench.cs`.
 
-## Firebase (dopo)
+## Firebase
 
-Come nella v1: Auth anonima, Firestore `scores/{uid}` per la classifica, Analytics. Aggiungi `google-services.json`, importa Auth/Firestore/Analytics del Firebase Unity SDK,
-aggiungi il simbolo `CATENA_FIREBASE` in Player Settings, pubblica `firebase/firestore.rules`. Se il collegamento fallisce il gioco passa da solo a OfflineBackend.
-In questa versione Remote Config non e' collegato al bilanciamento (in v1 lo era): per ora i numeri stanno nel codice.
+Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima, Firestore `scores/{uid}` per la classifica, Analytics.
+SDK e configurazione **non sono nel repo** (290 MB e file del progetto, vedi `.gitignore`): senza, il gioco compila lo stesso e resta offline. Per attivarlo su un computer nuovo:
+
+1. Firebase Unity SDK 14.3.0: importa i pacchetti Auth, Firestore, Analytics e RemoteConfig.
+2. Metti `google-services.json` (console Firebase > Impostazioni progetto) in `Assets/`.
+3. Crea `Assets/csc.rsp` con la riga `-define:CATENA_FIREBASE` (non usare Player Settings: finirebbe nel repo e senza SDK non compilerebbe).
+4. **DropLooP > Build Android** scarica da solo le librerie Android.
+
+Regole della classifica: `cd firebase && firebase deploy --only firestore:rules --project droploop-ggg`.
+Se il collegamento fallisce, o non risponde entro 5 secondi, il gioco passa da solo a OfflineBackend.
+Remote Config non e' collegato al bilanciamento: per ora i numeri stanno nel codice.
 
 ## Strumenti (`reference/tools`)
 `solver.c` (solutore, anche WebAssembly), `gen.c` + `build_data.js` (generano e verificano problemi), `test_solver.c`, `test_engine.js`, `bench.c`.

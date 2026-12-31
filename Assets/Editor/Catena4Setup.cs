@@ -26,7 +26,7 @@ namespace Catena4.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             PlayerSettings.productName = "DropLooP";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            // identificativo provvisorio: va scelto quello definitivo prima di pubblicare
+            // lo stesso registrato in Firebase: dopo la pubblicazione non si cambia
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.ggg.droploop");
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.ggg.droploop");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
@@ -56,10 +56,26 @@ namespace Catena4.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/" + name + ".png");
         }
 
+#if CATENA_FIREBASE
+        /// <summary>Scarica le librerie Android di Firebase con l'External Dependency Manager (caricato a parte dall'SDK: si chiama per nome).</summary>
+        static void ResolveFirebase()
+        {
+            System.Type t = null;
+            foreach (var a in System.AppDomain.CurrentDomain.GetAssemblies()) t = t ?? a.GetType("GooglePlayServices.PlayServicesResolver");
+            var m = t == null ? null : t.GetMethod("ResolveSync", new[] { typeof(bool) });
+            if (m == null) throw new BuildFailedException("External Dependency Manager non trovato: reimporta l'SDK Firebase");
+            if (!(bool)m.Invoke(null, new object[] { false })) throw new BuildFailedException("Librerie Android di Firebase non scaricate");
+            AssetDatabase.Refresh();
+        }
+#endif
+
         [MenuItem("DropLooP/Build Android (APK di prova)")]
         public static void BuildAndroid()
         {
             Prepare();
+#if CATENA_FIREBASE
+            ResolveFirebase();
+#endif
             Directory.CreateDirectory("Builds");
             var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, "Builds/droploop.apk", BuildTarget.Android, BuildOptions.Development);
             Debug.Log("Build Android: " + report.summary.result);

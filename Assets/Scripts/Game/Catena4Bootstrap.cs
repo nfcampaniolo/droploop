@@ -13,6 +13,7 @@ namespace Catena4.Game
     /// </summary>
     public sealed class Catena4Bootstrap : MonoBehaviour
     {
+        const int ConnectMs = 5000;   // attesa massima del collegamento all'avvio; oltre, si gioca offline fino al prossimo avvio
         public App App { get; private set; }
 
         async void Start()
@@ -33,7 +34,12 @@ namespace Catena4.Game
             UiKit.Place(label.rectTransform, 0.08f, 0.3f, 0.92f, 0.7f);
 
             IBackend backend = CreateBackend(save);
-            try { await backend.InitAsync(); }
+            try
+            {
+                var init = backend.InitAsync();                            // senza rete non si resta fermi sul caricamento
+                if (await System.Threading.Tasks.Task.WhenAny(init, System.Threading.Tasks.Task.Delay(ConnectMs)) != init) throw new TimeoutException("nessuna risposta");
+                await init;
+            }
             catch (Exception e)
             {
                 Debug.LogWarning("Firebase non disponibile, gioco offline: " + e.Message);

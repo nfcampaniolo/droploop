@@ -19,3 +19,29 @@ google-services.json
 google-services-desktop.json
 GoogleService-Info.plist
 /.utmp/
+google-services*.json.meta
+GoogleService-Info.plist.meta
+# SDK Firebase (~290 MB) e file che genera: si importano in locale, vedi README
+/Assets/Firebase/
+/Assets/Firebase.meta
+/Assets/ExternalDependencyManager/
+/Assets/ExternalDependencyManager.meta
+/Assets/Editor Default Resources/
+/Assets/Editor Default Resources.meta
+/Assets/GeneratedLocalRepo/
+/Assets/GeneratedLocalRepo.meta
+/Assets/Plugins/iOS/Firebase/
+/Assets/Plugins/iOS/Firebase.meta
+/Assets/Plugins/tvOS/
+/Assets/Plugins/tvOS.meta
+/Assets/Plugins/Android/
+/Assets/Plugins/Android.meta
+/Assets/StreamingAssets/
+/Assets/StreamingAssets.meta
+/ProjectSettings/AndroidResolverDependencies.xml
+/ProjectSettings/GvhProjectSettings.xml
+# attiva CATENA_FIREBASE solo dove c'e' l'SDK
+/Assets/csc.rsp
+/Assets/csc.rsp.meta
+firebase-debug.log
+.firebase/

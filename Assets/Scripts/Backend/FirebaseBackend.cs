@@ -1,5 +1,4 @@
-// Attivo solo dopo aver importato l'SDK Firebase e aggiunto CATENA_FIREBASE
-// in Project Settings > Player > Scripting Define Symbols.
+// Attivo solo dopo aver importato l'SDK Firebase e definito CATENA_FIREBASE in Assets/csc.rsp (vedi README).
 #if CATENA_FIREBASE
 using System;
 using System.Collections.Generic;
@@ -16,6 +15,8 @@ namespace Catena4.Backend
     {
         public const string RulesKey = "rules_json";   // chiave in Remote Config
         public const string ScoresCollection = "scores"; // un documento per giocatore: scores/{uid}
+
+        const int ReplyMs = 8000;   // senza rete Firestore non risponde e non da' errore: oltre questo tempo si rinuncia
 
         FirebaseAuth _auth;
         FirebaseFirestore _db;
@@ -59,13 +60,15 @@ namespace Catena4.Backend
                 { "name", DisplayName },
                 { "updatedAt", FieldValue.ServerTimestamp },
             };
-            await _db.Collection(ScoresCollection).Document(UserId).SetAsync(data);
+            await InTime(_db.Collection(ScoresCollection).Document(UserId).SetAsync(data));
         }
 
         public async Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel)
         {
-            QuerySnapshot snap = await _db.Collection(ScoresCollection)
+            Task<QuerySnapshot> query = _db.Collection(ScoresCollection)
                 .OrderByDescending(byLevel ? "levels" : "score").Limit(count).GetSnapshotAsync();
+            await InTime(query);
+            QuerySnapshot snap = query.Result;
             var list = new List<ScoreEntry>();
             foreach (DocumentSnapshot doc in snap.Documents)
             {
@@ -79,6 +82,12 @@ namespace Catena4.Backend
                 });
             }
             return list;
+        }
+
+        static async Task InTime(Task task)
+        {
+            if (await Task.WhenAny(task, Task.Delay(ReplyMs)) != task) throw new TimeoutException("Firestore non risponde");
+            await task;
         }
 
         public void LogEvent(string name, Dictionary<string, object> parameters)
