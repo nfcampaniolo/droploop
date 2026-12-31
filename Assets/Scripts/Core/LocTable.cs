@@ -379,7 +379,7 @@ namespace Catena4.Core
             new[] { "Challenge {0}", "Sfida {0}", "Desafía a {0}", "Desafiar {0}", "{0}に挑戦" },
             new[] { "Rematch", "Rivincita", "Revancha", "Revanche", "もう一局" },
             new[] { "If you leave now you lose this game.", "Se esci ora perdi questa partita.", "Si sales ahora pierdes esta partida.", "Se sair agora, você perde esta partida.", "今やめると、この対局は負けになります。" },
-            new[] { "Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems.", "Dieci grandi menti: ognuna sbaglia meno della precedente. Cominci sempre tu, senza orologio né eventi. Battine una per aprire la successiva e guadagnare gemme.", "Diez grandes mentes: cada una falla menos que la anterior. Siempre empiezas tú, sin reloj ni eventos. Vence a una para abrir la siguiente y ganar gemas.", "Dez grandes mentes: cada uma erra menos que a anterior. Você sempre começa, sem relógio nem eventos. Vença uma para abrir a próxima e ganhar gemas.", "10人の偉人が相手です。進むほどミスが減ります。先手はいつも自分、時計もイベントもなし。勝つと次の名人が登場し、ジェムがもらえます。" },
+            new[] { "Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems. At the end waits the Unknown Master, who never errs.", "Dieci grandi menti: ognuna sbaglia meno della precedente. Cominci sempre tu, senza orologio né eventi. Battine una per aprire la successiva e guadagnare gemme. In fondo aspetta il Maestro Ignoto, che non sbaglia mai.", "Diez grandes mentes: cada una falla menos que la anterior. Siempre empiezas tú, sin reloj ni eventos. Vence a una para abrir la siguiente y ganar gemas. Al final espera el Maestro Desconocido, que nunca falla.", "Dez grandes mentes: cada uma erra menos que a anterior. Você sempre começa, sem relógio nem eventos. Vença uma para abrir a próxima e ganhar gemas. No fim espera o Mestre Desconhecido, que nunca erra.", "10人の偉人が相手です。進むほどミスが減ります。先手はいつも自分、時計もイベントもなし。勝つと次の名人が登場し、ジェムがもらえます。最後に待つのは、決してミスをしない「無名の名人」です。" },
             new[] { "Julius Caesar", "Giulio Cesare", "Julio César", "Júlio César", "カエサル" },
             new[] { "Cleopatra", "Cleopatra", "Cleopatra", "Cleópatra", "クレオパトラ" },
             new[] { "Socrates", "Socrate", "Sócrates", "Sócrates", "ソクラテス" },
@@ -425,6 +425,11 @@ namespace Catena4.Core
             new[] { "One never notices what has been done; one can only see what remains to be done.", "Non si vede mai ciò che è stato fatto, solo ciò che resta da fare.", "Nunca vemos lo que ya está hecho, solo lo que queda por hacer.", "Nunca vemos o que já foi feito, só o que falta fazer.", "終えたことより、まだやるべきことが目に入る。" },
             new[] { "We must have perseverance and, above all, confidence in ourselves.", "Ci vuole perseveranza e, soprattutto, fiducia in se stessi.", "Hay que tener perseverancia y, sobre todo, confianza en uno mismo.", "É preciso ter perseverança e, acima de tudo, confiança em si.", "必要なのは忍耐、そして何より自分への信頼。" },
             new[] { "The way of progress is neither swift nor easy.", "La via del progresso non è né rapida né facile.", "El camino del progreso no es rápido ni fácil.", "O caminho do progresso não é rápido nem fácil.", "進歩への道は、速くも易しくもない。" },
+            new[] { "The Unknown Master", "Il Maestro Ignoto", "El Maestro Desconocido", "O Mestre Desconhecido", "無名の名人" },
+            new[] { "Memento mori.", "Memento mori.", "Memento mori.", "Memento mori.", "メメント・モリ。" },
+            new[] { "Sooner or later, everyone plays me.", "Prima o poi, tutti giocano con me.", "Tarde o temprano, todos juegan conmigo.", "Mais cedo ou mais tarde, todos jogam comigo.", "いつかは誰もが私と対局する。" },
+            new[] { "I am in no hurry.", "Io non ho fretta.", "No tengo prisa.", "Não tenho pressa.", "急ぐことはない。" },
+            new[] { "No one escapes the last move.", "Nessuno sfugge all'ultima mossa.", "Nadie escapa a la última jugada.", "Ninguém escapa da última jogada.", "最後の一手からは誰も逃れられない。" },
         };
     }
 }

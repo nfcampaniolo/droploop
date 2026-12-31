@@ -156,7 +156,7 @@ namespace Catena4.Game
                 var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Master = m, ConfirmExit = true, OnlyBest = true, RiscattoSource = "mas", AiSeed = _seeds.Next() }, ct);
                 if (o.Abandoned) { job.Stop(); _app.Masters(); return; }
 
-                bool won = o.Result == MatchResult.Win, first = won && !_app.Prog.Beaten.Contains(m.Id); int gems = won ? _app.Prog.MasterBeaten(m) : 0;
+                bool won = o.Result == MatchResult.Win, first = won && !_app.Prog.MastersWon.Contains(m.Id); int gems = won ? _app.Prog.MasterBeaten(m) : 0;
                 _app.Commit(); _app.Log("master_end", "id", m.Id, "won", won ? 1 : 0);
                 if (first) { _app.Confetti(); _app.Sfx.Brilliant(); }
                 bool last = index == Masters.All.Length - 1, open = !last && Masters.Open(_app.Prog, index + 1);

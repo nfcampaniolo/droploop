@@ -424,7 +424,7 @@ namespace Catena4.Game
             Label(c, Masters.BeatenCount(Prog) + " / " + Masters.All.Length, 36, UiKit.Muted, 730f, 24f, 300f, 88f, TextAnchor.MiddleRight);
             for (int i = 0; i < Masters.All.Length; i++)
             {
-                var m = Masters.All[i]; int index = i; bool open = Masters.Open(Prog, i), beaten = Prog.Beaten.Contains(m.Id);
+                var m = Masters.All[i]; int index = i; bool open = Masters.Open(Prog, i), beaten = Prog.MastersWon.Contains(m.Id);
                 var row = UiKit.At(UiKit.MakePanel(c, "Master" + i, UiKit.Bg), X, top + i * rowH, W, rowH);
                 UiKit.At(UiKit.MakeIcon(row.transform, MasterView.Portrait(m.Id), open ? Color.white : UiKit.Alpha(Color.white, 0.32f)), 0f, 20f, 160f, 160f);
                 Label(row.transform, T(m.Name), 44, open ? UiKit.Fg : UiKit.Muted, 200f, 38f, 520f, 66f, TextAnchor.MiddleLeft, true);
@@ -666,7 +666,7 @@ namespace Catena4.Game
             head(T("Tools"));
             text(T("For dropLoop, one of each per game. You get them with gems, in the shop.\nUndo: takes back your last move.\nGravity: the board flips after your move and the reply."));
             head(T("Masters"));
-            text(T("Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems."));
+            text(T("Ten great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems. At the end waits the Unknown Master, who never errs."));
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));

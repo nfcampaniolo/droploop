@@ -30,6 +30,7 @@ namespace Catena4.Core
         public double Deeper;         // probabilita' di guardare una mossa piu' avanti di Depth: rende la crescita continua
         public long NodeBudget;       // nodi massimi per mossa (tetto di tempo, indipendente dal telefono)
         public int ExactEmpties = 28; // l'avversario usa il solutore perfetto solo quando restano al massimo queste caselle (0 = mai)
+        public bool Perfect;          // l'avversario gioca sempre la mossa esatta (Maestro Ignoto): senza eventi, comincia il giocatore
         public int TotalSeconds;      // orologio di partenza
         public double Increment;      // secondi recuperati a ogni mossa
         public EventRules Events;     // null = nessun evento

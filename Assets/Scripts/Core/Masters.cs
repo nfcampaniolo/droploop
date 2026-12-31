@@ -9,13 +9,14 @@ namespace Catena4.Core
         public double Error;            // probabilita' che non giochi la sua mossa migliore
         public int Depth;               // mosse che guarda avanti
         public int ExactEmpties;        // da quante caselle libere in giu' vede tutto fino in fondo (0 = mai)
+        public bool Perfect;            // non sbaglia mai: sempre la mossa esatta, dalla prima (PerfectBook, poi il solutore)
         public int Gems;                // premio della prima vittoria
         public string[] Quotes;         // chiavi di Loc
         public int ErrorPercent { get { return (int)Math.Round(Error * 100); } }
     }
 
     /// <summary>
-    /// Le sfide ai Maestri: dieci avversari in fila, ognuno sbaglia meno del precedente. Si apre il successivo battendo quello prima.
+    /// Le sfide ai Maestri: dieci personaggi storici in fila, ognuno sbaglia meno del precedente, e in fondo il Maestro Ignoto (la Morte), che gioca perfetto. Si apre il successivo battendo quello prima.
     /// Comincia sempre il giocatore; niente orologio, eventi o strumenti.
     /// </summary>
     public static class Masters
@@ -26,25 +27,26 @@ namespace Catena4.Core
         /// <summary>Dal piu' debole al piu' forte. Gli Id sono nei salvataggi e nei nomi delle immagini (Resources/Masters).</summary>
         public static readonly Master[] All =
         {
-            M("caesar", "Julius Caesar", 0.45, 1, 0, 30, "Veni, vidi, vici.", "The die is cast.", "Men gladly believe what they wish to be true.", "In war, great events turn on small causes."),
-            M("cleopatra", "Cleopatra", 0.36, 1, 0, 40, "I will not be led in triumph.", "Your prey is cities, kingdoms and continents.", "Give me my robe, put on my crown."),
-            M("socrates", "Socrates", 0.28, 2, 0, 60, "I know that I know nothing.", "The unexamined life is not worth living.", "No one does wrong willingly."),
-            M("hypatia", "Hypatia", 0.22, 2, 0, 80, "Reserve your right to think.", "Even to think wrongly is better than not to think at all.", "Life is an unfoldment: the further we travel, the more truth we understand."),
-            M("archimedes", "Archimedes", 0.17, 3, 0, 100, "Eureka!", "Give me a place to stand and I will move the Earth.", "Do not disturb my circles!"),
-            M("leonardo", "Leonardo", 0.13, 4, 8, 130, "Wisdom is the daughter of experience.", "Every obstacle yields to stern resolve.", "Iron rusts from disuse; inaction saps the vigour of the mind.", "Practice without theory is a ship without rudder or compass."),
-            M("galileo", "Galileo", 0.09, 5, 12, 160, "And yet it moves.", "The book of nature is written in the language of mathematics.", "Sensory experience and necessary demonstrations."),
-            M("ada", "Ada Lovelace", 0.06, 6, 16, 200, "That brain of mine is something more than merely mortal.", "Imagination is the discovering faculty.", "The Analytical Engine weaves algebraical patterns.", "The more I study, the more insatiable I feel."),
-            M("newton", "Newton", 0.03, 8, 22, 250, "If I have seen further, it is by standing on the shoulders of giants.", "I feign no hypotheses.", "To every action there is always an equal and opposite reaction.", "Truth is ever to be found in simplicity."),
-            M("curie", "Marie Curie", 0.01, 10, 28, 350, "Nothing in life is to be feared, it is only to be understood.", "One never notices what has been done; one can only see what remains to be done.", "We must have perseverance and, above all, confidence in ourselves.", "The way of progress is neither swift nor easy."),
+            M("galileo", "Galileo", 0.45, 1, 0, 30, "And yet it moves.", "The book of nature is written in the language of mathematics.", "Sensory experience and necessary demonstrations."),
+            M("cleopatra", "Cleopatra", 0.38, 1, 0, 40, "I will not be led in triumph.", "Your prey is cities, kingdoms and continents.", "Give me my robe, put on my crown."),
+            M("socrates", "Socrates", 0.31, 2, 0, 60, "I know that I know nothing.", "The unexamined life is not worth living.", "No one does wrong willingly."),
+            M("hypatia", "Hypatia", 0.25, 2, 0, 80, "Reserve your right to think.", "Even to think wrongly is better than not to think at all.", "Life is an unfoldment: the further we travel, the more truth we understand."),
+            M("archimedes", "Archimedes", 0.20, 3, 0, 100, "Eureka!", "Give me a place to stand and I will move the Earth.", "Do not disturb my circles!"),
+            M("leonardo", "Leonardo", 0.15, 4, 8, 130, "Wisdom is the daughter of experience.", "Every obstacle yields to stern resolve.", "Iron rusts from disuse; inaction saps the vigour of the mind.", "Practice without theory is a ship without rudder or compass."),
+            M("caesar", "Julius Caesar", 0.11, 5, 12, 160, "Veni, vidi, vici.", "The die is cast.", "Men gladly believe what they wish to be true.", "In war, great events turn on small causes."),
+            M("ada", "Ada Lovelace", 0.07, 6, 16, 200, "That brain of mine is something more than merely mortal.", "Imagination is the discovering faculty.", "The Analytical Engine weaves algebraical patterns.", "The more I study, the more insatiable I feel."),
+            M("newton", "Newton", 0.04, 8, 22, 250, "If I have seen further, it is by standing on the shoulders of giants.", "I feign no hypotheses.", "To every action there is always an equal and opposite reaction.", "Truth is ever to be found in simplicity."),
+            M("curie", "Marie Curie", 0.02, 10, 28, 350, "Nothing in life is to be feared, it is only to be understood.", "One never notices what has been done; one can only see what remains to be done.", "We must have perseverance and, above all, confidence in ourselves.", "The way of progress is neither swift nor easy."),
+            new Master { Id = "unknown", Name = "The Unknown Master", Perfect = true, Depth = 10, ExactEmpties = 42, Gems = 500, Quotes = new[] { "Memento mori.", "Sooner or later, everyone plays me.", "I am in no hurry.", "No one escapes the last move." } },
         };
 
         /// <summary>Quanti ne puo' sfidare: i battuti e il primo ancora da battere.</summary>
-        public static bool Open(PlayerProgress p, int index) { return index == 0 || p.Beaten.Contains(All[index - 1].Id) || p.Beaten.Contains(All[index].Id); }
-        public static int BeatenCount(PlayerProgress p) { int n = 0; foreach (var m in All) if (p.Beaten.Contains(m.Id)) n++; return n; }
+        public static bool Open(PlayerProgress p, int index) { if (p.MastersWon.Contains(All[index].Id)) return true; for (int i = 0; i < index; i++) if (!p.MastersWon.Contains(All[i].Id)) return false; return true; }
+        public static int BeatenCount(PlayerProgress p) { int n = 0; foreach (var m in All) if (p.MastersWon.Contains(m.Id)) n++; return n; }
 
         public static LevelPlan Plan(Master m)
         {
-            return new LevelPlan { Level = 0, HumanFirst = true, Blunder = m.Error, Depth = m.Depth, NodeBudget = 400000L, ExactEmpties = m.ExactEmpties, TotalSeconds = 0, Increment = 0, Events = null };
+            return new LevelPlan { Level = 0, HumanFirst = true, Blunder = m.Error, Perfect = m.Perfect, Depth = m.Depth, NodeBudget = 400000L, ExactEmpties = m.ExactEmpties, TotalSeconds = 0, Increment = 0, Events = null };
         }
     }
 

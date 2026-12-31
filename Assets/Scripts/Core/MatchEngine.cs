@@ -216,6 +216,7 @@ namespace Catena4.Core
         /// <summary>Mossa dell'avversario (calcolo pesante: chiamala su un thread di lavoro con un Analyzer tuo).</summary>
         public static int ChooseAiMove(Analyzer an, Position p, LevelPlan plan, Random rnd)
         {
+            if (plan.Perfect) return an.PerfectMove(p.S, Piece.Ai);
             int depth = plan.Deeper > 0.0 && rnd.NextDouble() < plan.Deeper ? plan.Depth + 1 : plan.Depth;
             return an.AiMove(p, plan.Blunder, depth, plan.NodeBudget, plan.ExactEmpties, rnd);
         }

@@ -6,6 +6,17 @@ using Catena4.Core;
 
 namespace Catena4.Tests
 {
+    static class Helper
+    {
+        /// <summary>Una mossa sensata del giocatore, guardando `depth` mosse avanti.</summary>
+        public static int AiMoveFor(this Analyzer an, MatchEngine m, int depth)
+        {
+            int d; var sc = new SearchAi().Scores(m.S, Piece.Hum, m.Ply, m.Pending, depth, 50000L, out d); int at = -1;
+            foreach (int c in new[] { 3, 2, 4, 1, 5, 0, 6 }) if (sc[c] != Solver.Illegal && (at < 0 || sc[c] > sc[at])) at = c;
+            return at;
+        }
+    }
+
     public class ExactSearchTests
     {
         /// <summary>Minimax lento che conosce gli eventi: esito e mosse alla fine (0 patta, altrimenti ±(100 - mosse)).</summary>
@@ -120,7 +131,40 @@ namespace Catena4.Tests
     public class OpeningBookTests
     {
         const string File_ = "Assets/Resources/opening_book.bytes";
-        [TearDown] public void Close() { OpeningBook.Unload(); }
+        [TearDown] public void Close() { OpeningBook.Unload(); PerfectBook.Unload(); }
+
+        /// <summary>Il Maestro Ignoto non sbaglia mai: ogni sua mossa vale quanto la migliore, controllata col libro delle aperture e col solutore.</summary>
+        [Test]
+        public void TheUnknownMasterNeverErrs()
+        {
+            const string file = "Assets/Resources/perfect_book.bytes";
+            if (!File.Exists(file)) Assert.Ignore("libro non disponibile");
+            Assert.IsTrue(PerfectBook.Load(File.ReadAllBytes(file))); Assert.IsTrue(OpeningBook.Load(File.ReadAllBytes(File_)));
+            var an = new Analyzer(); var plan = Masters.Plan(Masters.All[10]); var rnd = new Random(7); var clock = System.Diagnostics.Stopwatch.StartNew(); int games = 0, checkedMoves = 0; double slow = 0;
+            for (; games < 40 && clock.Elapsed.TotalSeconds < 25; games++)
+            {
+                var m = new MatchEngine(plan, games);
+                while (!m.Over)
+                {
+                    var legal = m.S.Legal();
+                    if (m.Turn == Piece.Hum)
+                    {
+                        // meta' a caso, meta' ragionate: cosi' le partite arrivano anche al finale
+                        int h = legal[rnd.Next(legal.Count)]; if (games % 2 == 0) h = an.AiMoveFor(m, 6);
+                        m.Play(h, SpecialKind.None); continue;
+                    }
+                    double t0 = clock.Elapsed.TotalMilliseconds; int col = MatchEngine.ChooseAiMove(an, m.Snapshot(), plan, rnd); slow = Math.Max(slow, clock.Elapsed.TotalMilliseconds - t0);
+                    if (m.S.Empties() <= 26 || m.Ply <= 3)
+                    {
+                        var sc = an.ExactScores(m.Snapshot(), Piece.Ai, long.MaxValue); int best = int.MinValue; foreach (int v in sc) if (v != Solver.Illegal) best = Math.Max(best, v);
+                        Assert.AreEqual(best, sc[col]); checkedMoves++;
+                    }
+                    m.Play(col, SpecialKind.None);
+                }
+            }
+            Console.WriteLine("    partite " + games + ", mosse controllate " + checkedMoves + ", la piu' lenta " + slow.ToString("0") + " ms");
+            Assert.Greater(checkedMoves, 50);
+        }
 
         [Test]
         public void TheBookMatchesTheSolver()

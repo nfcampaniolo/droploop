@@ -1,4 +1,4 @@
-"""Disegna i ritratti dei Maestri: dieci volti piatti, ciascuno a bocca chiusa e aperta (mentre parla). Uso: python3 Assets/Art/make_masters.py  (servono Google Chrome e Pillow)."""
+"""Disegna i ritratti dei Maestri: undici volti piatti, ciascuno a bocca chiusa e aperta (mentre parla). Uso: python3 Assets/Art/make_masters.py  (servono Google Chrome e Pillow)."""
 import os, subprocess, tempfile
 from PIL import Image
 ART = os.path.dirname(os.path.abspath(__file__)); RES = os.path.join(ART, '..', 'Resources', 'Masters')
@@ -108,8 +108,22 @@ def curie(t):
     s += p('M62 86C60 56 78 44 100 44S140 56 138 86C134 70 122 60 108 58C98 64 84 60 76 66C68 70 65 78 62 86Z', '#A5937F')
     return ('#4F8F86', s + line('M72 62Q82 50 96 49', '#C4B5A3', 2.4) + line('M110 50Q122 54 129 64', '#C4B5A3', 2.4))
 
+def unknown(t):
+    # la Morte: cappuccio nero, teschio in ombra, la falce alle spalle
+    s = line('M158 196L146 34', '#6B4A33', 6) + p('M150 36C120 10 84 10 56 34C88 26 122 34 148 52Z', '#B9C0CC') + line('M150 36C120 10 84 10 56 34', '#E3E7EE', 2)
+    s += p('M14 200C18 160 42 142 58 132C46 84 62 36 100 28C138 36 154 84 142 132C158 142 182 160 186 200Z', '#14161F')
+    s += p('M100 28C138 36 154 84 142 132C158 142 182 160 186 200H128C140 150 138 70 100 28Z', '#0B0C12')
+    s += p('M100 48C70 54 62 90 68 124C76 148 90 156 100 158C110 156 124 148 132 124C138 90 130 54 100 48Z', '#05060A')
+    j = 9 if t else 0                                                                     # la mandibola scende
+    s += p(f'M82 {118 + j}Q84 {140 + j} 100 {142 + j}T118 {118 + j}Z', '#BDB7A6') + ''.join(line(f'M{x} {121 + j}V{127 + j}', '#5A564C', 1.8) for x in (90, 95, 100, 105, 110))
+    s += p('M100 60C80 60 72 74 73 92C74 104 82 106 84 112L86 119H114L116 112C118 106 126 104 127 92C128 74 120 60 100 60Z', '#DAD4C3')
+    s += p('M100 60C120 60 128 74 127 92C126 104 118 106 116 112L114 119H104C112 100 114 76 100 60Z', '#BDB7A6')
+    s += both(oval(88, 91, 8, 8.5, '#0B0C12')) + both(dot(88.5, 91.5, 2.2, '#CF4429')) + p('M100 99L95.5 107H104.5Z', '#0B0C12')
+    s += ''.join(line(f'M{x} 113V119', '#5A564C', 1.8) for x in (90, 95, 100, 105, 110))
+    return ('#4A4E63', s + line('M62 128C56 88 70 50 100 42C130 50 144 88 138 128', '#2A2E3E', 4))
+
 ALL = [('caesar', caesar), ('cleopatra', cleopatra), ('socrates', socrates), ('hypatia', hypatia), ('archimedes', archimedes),
-       ('leonardo', leonardo), ('galileo', galileo), ('ada', ada), ('newton', newton), ('curie', curie)]
+       ('leonardo', leonardo), ('galileo', galileo), ('ada', ada), ('newton', newton), ('curie', curie), ('unknown', unknown)]
 
 def main():
     os.makedirs(RES, exist_ok=True)
@@ -118,7 +132,7 @@ def main():
         for talk in (0, 1):
             bg, body = draw(bool(talk))
             cells += f'<svg x="{i % 5 * SIZE}" y="{(i // 5 * 2 + talk) * SIZE}" width="{SIZE}" height="{SIZE}" viewBox="0 0 200 200"><clipPath id="c"><circle cx="100" cy="100" r="99.5"/></clipPath><g clip-path="url(#c)"><rect width="200" height="200" fill="{bg}"/>{body}</g></svg>'
-    w, h = 5 * SIZE, 4 * SIZE
+    w, h = 5 * SIZE, 6 * SIZE
     with tempfile.TemporaryDirectory() as d:
         page = os.path.join(d, 'p.html'); sheet = os.path.join(d, 's.png')
         open(page, 'w').write(f'<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" style="display:block">{cells}</svg>')

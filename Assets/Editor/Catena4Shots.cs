@@ -240,9 +240,9 @@ namespace Catena4.EditorTools
             // Maestri: elenco, una partita intera, la frase, la scheda
             Catena4.Core.Loc.Lang = "it"; app.Home(); yield return Wait(0.4f); Shot("40_home"); Tap("Masters"); yield return Wait(0.5f); Shot("40_maestri");
             if (Find("Master0") == null || Find("Master1") != null) { _bad++; Note("Maestri non in ordine"); }
-            for (int i = 0; i < 9; i++) app.Prog.Beaten.Add(Catena4.Core.Masters.All[i].Id);
+            for (int i = 0; i < 10; i++) app.Prog.MastersWon.Add(Catena4.Core.Masters.All[i].Id);
             bool said = false; int games = 0;
-            for (int who = 9; who >= 0 && games < 3; who -= 4, games++)
+            for (int who = 10; who >= 0 && games < 3; who -= 4, games++)
             {
                 app.Masters(); yield return Wait(0.3f); Tap("Master" + who); yield return Wait(0.8f); if (games == 0) Shot("41_inizio");
                 double stop = EditorApplication.timeSinceStartup + 90; var dice = new System.Random(who);
@@ -256,10 +256,10 @@ namespace Catena4.EditorTools
                 if (Find("again") == null) { _bad++; Note("partita col Maestro non finita"); }
                 yield return Wait(1f); Shot("43_fine_" + who);
             }
-            Note("Maestro ha parlato: " + said); app.Prog.Beaten.Clear();
-            // vittoria: Cesare sbaglia sempre, dall'altra parte si gioca bene; devono arrivare le gemme e aprirsi Cleopatra
+            Note("Maestro ha parlato: " + said); app.Prog.MastersWon.Clear();
+            // vittoria: Galileo sbaglia sempre, dall'altra parte si gioca bene; devono arrivare le gemme e aprirsi Cleopatra
             var mind = new Catena4.Core.Analyzer(); int had = app.Prog.Gems;
-            for (int round = 0; round < 3 && app.Prog.Beaten.Count == 0; round++)
+            for (int round = 0; round < 3 && app.Prog.MastersWon.Count == 0; round++)
             {
                 app.Masters(); yield return Wait(0.3f); Tap("Master0"); yield return Wait(0.5f);
                 var e = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine; e.Plan.Blunder = 1.0;
@@ -275,7 +275,7 @@ namespace Catena4.EditorTools
                 }
             }
             yield return Wait(1.2f); Shot("45_vittoria");
-            if (app.Prog.Beaten.Count != 1 || Find("next") == null || app.Prog.Gems < had + 30) { _bad++; Note("vittoria sul Maestro non premiata"); }
+            if (app.Prog.MastersWon.Count != 1 || Find("next") == null || app.Prog.Gems < had + 30) { _bad++; Note("vittoria sul Maestro non premiata"); }
             else { Tap("next"); yield return Wait(0.6f); Shot("45_successivo"); }
             // ogni frase in ogni lingua deve stare nel fumetto
             app.Home(); yield return Wait(0.3f);

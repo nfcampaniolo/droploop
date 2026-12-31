@@ -77,6 +77,25 @@ namespace Catena4.Core
             finally { ExactMaxEmpties = keep; }
         }
 
+        /// <summary>
+        /// La mossa migliore in assoluto, senza eventi: la vittoria piu' rapida o la sconfitta piu' lontana. Nell'apertura viene dal PerfectBook,
+        /// poi dal solutore fino in fondo. A parita' preferisce il centro.
+        /// </summary>
+        public int PerfectMove(State s, int mover)
+        {
+            ulong pos, mask, neu; s.Bits(mover, out pos, out mask, out neu);
+            int col = neu == 0UL ? PerfectBook.Move(pos, mask) : -1; if (col >= 0) return col;
+            int best = 0, E = s.Empties(); ulong poss = Solver.PossibleMask(mask), wins = Solver.WinCells(pos, mask) & poss;
+            foreach (int c in new[] { 3, 2, 4, 1, 5, 0, 6 })
+            {
+                ulong m = poss & Solver.ColMask(c); if (m == 0UL) continue;
+                if ((wins & m) != 0UL) return c;
+                int v = -Exact.Solve((pos ^ mask) & ~neu, mask | m, neu, -21, col < 0 ? 21 : -best);      // interessa solo se batte la migliore
+                if (col < 0 || v > best) { best = v; col = c; }
+            }
+            return col;
+        }
+
         // ---- voto delle mosse -------------------------------------------------------------
 
         /// <summary>
