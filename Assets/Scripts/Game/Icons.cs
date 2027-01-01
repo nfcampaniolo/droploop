@@ -129,6 +129,15 @@ namespace Catena4.Game
                 float dx = x - 0.5f, hy = y - 0.71f, sx = dx / 0.37f, sy = (y - 0.08f) / 0.34f;
                 return dx * dx + hy * hy < 0.036f || (y > 0.08f && sx * sx + sy * sy < 1f);
             })); } }
+        /// <summary>Due persone: la sfida con un amico.</summary>
+        public static Sprite Friends { get { return Get("friends", () => Fill((x, y) =>
+            {
+                float ax = x - 0.34f, ay = y - 0.66f, bx = ax / 0.3f, by = (y - 0.12f) / 0.3f;
+                bool near = ax * ax + ay * ay < 0.0256f || (y > 0.12f && bx * bx + by * by < 1f);
+                float cx = x - 0.69f, cy = y - 0.72f, dx = cx / 0.27f, dy = (y - 0.2f) / 0.28f, gx = ax / 0.36f, gy = (y - 0.1f) / 0.37f;
+                bool far = cx * cx + cy * cy < 0.0196f || (y > 0.2f && dx * dx + dy * dy < 1f);
+                return near || (far && ax * ax + ay * ay > 0.042f && gx * gx + gy * gy > 1f);
+            })); } }
         /// <summary>Bersaglio: i Problemi (trova la mossa).</summary>
         public static Sprite Target { get { return Get("target", () => Fill((x, y) =>
             {

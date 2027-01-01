@@ -25,6 +25,7 @@ namespace Catena4.Game
         public Lane ReviewLane { get { return _reviewLane ?? (_reviewLane = new Lane(Reviewer.TableLog)); } }
         public readonly MatchScreen Match;
         public readonly Flows Flows;
+        public readonly FriendFlow Friends;
 
         readonly RectTransform _screens, _overlay;
         readonly Pages _pages;
@@ -46,7 +47,7 @@ namespace Catena4.Game
             _overlay = UiKit.NewRect("Overlay", root); UiKit.Place(_overlay, 0, 0, 1, 1);
             Match = new MatchScreen(this, _screens);
             _pages = new Pages(this);
-            Flows = new Flows(this);
+            Flows = new Flows(this); Friends = new FriendFlow(this);
         }
 
         // ---- navigazione ----
@@ -92,7 +93,8 @@ namespace Catena4.Game
         bool AtHome { get { return _page != null && _kind == "Home" && _back == null && _overlay.childCount == 0; } }
         /// <summary>league 0: la pagina del prossimo problema.</summary>
         public void PuzzleList(int league) { _pages.PuzzleList(NewPage(Home, "PuzzleList"), league); }
-        public void Riscatti() { _pages.Riscatti(NewPage(Home, "Riscatti")); }
+        public void Riscatti() { _pages.Riscatti(NewPage(() => PuzzleList(0), "Riscatti")); }
+        public void Friend() { _pages.Friend(NewPage(Home, "Friend")); }
         public void Masters() { _pages.MastersPage(NewPage(Home, "Masters")); }
         public void Profile() { _pages.Profile(NewPage(Home, "Profile")); }
         /// <summary>mine: si apre intorno alla posizione del giocatore invece che dal primo.</summary>

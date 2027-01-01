@@ -28,6 +28,7 @@ namespace Catena4.Core
         public int MaxEvents;         // eventi di sistema per partita
         public int MinPly = 6;        // niente eventi nelle prime mosse
         public int CutoffEmpties = 14; // niente eventi quando restano poche caselle: il finale resta esatto
+        public bool Gravity = true, Intruder = true, Turbo = true;     // quali possono capitare
     }
 
     public static class EventScheduler
@@ -48,9 +49,10 @@ namespace Catena4.Core
             if (s.Empties() - LeadPlies < rules.CutoffEmpties) return null;
             if (rnd.NextDouble() >= rules.ChancePerPly) return null;
 
-            bool neutralFree = s.NeutralCount() == 0;
+            bool neutralFree = rules.Intruder && s.NeutralCount() == 0;
             foreach (var e in pending) if (e.Kind == EventKind.Intruder) neutralFree = false;
-            double wG = 0.40, wI = neutralFree ? 0.35 : 0.0, wT = 0.25;
+            double wG = rules.Gravity ? 0.40 : 0.0, wI = neutralFree ? 0.35 : 0.0, wT = rules.Turbo ? 0.25 : 0.0;
+            if (wG + wI + wT <= 0.0) return null;
             double x = rnd.NextDouble() * (wG + wI + wT);
             var ev = new GameEvent { Source = EventSource.System, AnnouncedAtPly = ply, AtPly = ply + LeadPlies };
             if (x < wG) ev.Kind = EventKind.Gravity;

@@ -26,7 +26,8 @@ Aperto e compilato con Unity 6000.3.31f1: test verdi nell'editor, build Android 
 - **Stemmi**: 12 obiettivi a lungo termine con premio in gemme (`Core/Badges.cs`).
 - Esito: vittoria = livello superato; patta = si rigioca il livello, senza punti; sconfitta o tempo scaduto = fine della serie: si riparte dal livello 1 con 0 punti. Niente energia ne' attese.
 - Restano solo due record, livello massimo e punteggio massimo: sono i due dati della classifica. Senza Firebase la classifica mostra solo i propri.
-- Riscatti: si rigiocano fino alla fine (un problema dall'inizio, una partita dalla posizione dell'errore). Ogni 3 risolti +5 gemme, ogni 4 uno scudo.
+- Gioca con un amico (solo online): si crea una sfida e si passa il codice. Gravita' e Intruso a scelta, partita singola o al meglio di 3 o 5, 1 minuto a testa e +10 s a mossa, rivincita. Chi abbandona o resta offline 30 secondi perde.
+- Riscatti, dentro i Problemi: si rigiocano fino alla fine (un problema dall'inizio, una partita dalla posizione dell'errore). Ogni 3 risolti +5 gemme, ogni 4 uno scudo.
 - Punti: 40 / 20 / 10 / 0 / -25 per voto di mossa (mai sotto zero in totale), base 100 x livello, 1 punto per secondo avanzato, tutto moltiplicato per la serie (1 + 0,25 x vittorie di fila, massimo 3).
 - **Catena**: ogni Migliore/Brillante allunga la catena, Buona la tiene, Imprecisione/Svista la spezzano. I punti positivi di una mossa valgono +10% per anello (massimo +100%). La Svista non e' mai moltiplicata.
 
@@ -75,12 +76,12 @@ Il gioco e' in inglese; in Impostazioni si sceglie italiano, spagnolo, portoghes
 Progetto `droploop-ggg`, app Android `com.ggg.droploop`: Auth anonima e Google (facoltativo), Firestore `scores/{uid}` per la classifica (pubblica) e `users/{uid}` per i dati del giocatore (privati), Analytics.
 SDK e configurazione **non sono nel repo** (290 MB e file del progetto, vedi `.gitignore`): senza, il gioco compila lo stesso e resta offline. Per attivarlo su un computer nuovo:
 
-1. Firebase Unity SDK 14.3.0: importa i pacchetti Auth, Firestore, Analytics e RemoteConfig.
+1. Firebase Unity SDK 14.3.0: importa i pacchetti Auth, Firestore, Database, Analytics e RemoteConfig.
 2. Metti `google-services.json` (console Firebase > Impostazioni progetto) in `Assets/`.
 3. Crea `Assets/csc.rsp` con la riga `-define:CATENA_FIREBASE` (non usare Player Settings: finirebbe nel repo e senza SDK non compilerebbe).
 4. **DropLooP > Build Android** scarica da solo le librerie Android.
 
-Regole della classifica: `cd firebase && firebase deploy --only firestore:rules --project droploop-ggg`.
+Regole della classifica: `cd firebase && firebase deploy --only firestore:rules --project droploop-ggg`. Regole delle sfide con un amico (Realtime Database): lo stesso con `--only database`.
 Senza rete il gioco funziona per intero, tranne classifica e account; si ricollega e sincronizza da solo quando la rete torna.
 Accesso con Google: il provider va attivato in Authentication e `google-services.json` riscaricato dopo; ogni firma dell'app (debug, Google Play) deve avere la sua impronta SHA-1 nel progetto Firebase.
 Remote Config non e' collegato al bilanciamento: per ora i numeri stanno nel codice.

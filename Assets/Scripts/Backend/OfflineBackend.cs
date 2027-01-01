@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Catena4.Core;
 
 namespace Catena4.Backend
 {
@@ -27,6 +28,10 @@ namespace Catena4.Backend
         public Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after) { return Task.FromResult(new List<ScoreEntry>()); }
         public Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel) { return Task.FromResult(new List<ScoreEntry>()); }
         public Task<int> RankAsync(int bestScore, int bestLevels, bool byLevel) { return Task.FromResult(0); }
+
+        public Task<Room> CreateRoomAsync(RoomRules rules, string nick) { throw new RoomException(RoomError.Network); }
+        public Task<Room> JoinRoomAsync(string code, string nick) { throw new RoomException(RoomError.Network); }
+        public Task DropRoomAsync(string code) { return Task.CompletedTask; }
 
         public void LogEvent(string name, Dictionary<string, object> parameters) { }
     }

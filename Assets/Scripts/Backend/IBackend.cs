@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Catena4.Core;
 
 namespace Catena4.Backend
 {
@@ -64,6 +65,11 @@ namespace Catena4.Backend
         Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel);
         /// <summary>La posizione di chi ha questi record (da 1); 0 se non si sa.</summary>
         Task<int> RankAsync(int bestScore, int bestLevels, bool byLevel);
+        // ---- sfide con un amico (RoomException se non si puo') ----
+        Task<Room> CreateRoomAsync(RoomRules rules, string nick);
+        Task<Room> JoinRoomAsync(string code, string nick);
+        /// <summary>Cancella una stanza rimasta da una sfida interrotta. Non da' errori.</summary>
+        Task DropRoomAsync(string code);
         void LogEvent(string name, Dictionary<string, object> parameters);
     }
 }

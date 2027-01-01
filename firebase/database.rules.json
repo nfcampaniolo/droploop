@@ -1,0 +1,82 @@
+{
+  // «Gioca con un amico»: rooms/{codice}. Chi crea la stanza e' h, chi entra con il codice e' g. Ogni telefono scrive solo la propria parte;
+  // le mosse e le chiusure si scrivono una volta sola, quindi fa fede l'ordine in cui arrivano al server. Nessuno puo' elencare le stanze.
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        // la legge chi ci gioca, oppure chi ha il codice finche' c'e' un posto libero
+        ".read": "auth != null && (!data.exists() || !data.child('guest').exists() || data.child('host/uid').val() === auth.uid || data.child('guest/uid').val() === auth.uid)",
+        // si crea se il codice e' libero (o abbandonato da un giorno); la cancella chi ci gioca
+        ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('at').val() < now - 86400000) && newData.child('host/uid').val() === auth.uid && !newData.child('guest').exists() && !newData.child('games').exists() && !newData.child('left').exists()) || (!newData.exists() && (data.child('host/uid').val() === auth.uid || data.child('guest/uid').val() === auth.uid)))",
+        ".validate": "$code.matches(/^[2-9A-HJ-NP-Z]{6}$/) && newData.hasChildren(['v', 'at', 'seed', 'host', 'rules'])",
+        "v": { ".validate": "newData.isNumber()" },
+        "at": { ".validate": "newData.val() === now" },
+        "seed": { ".validate": "newData.isNumber()" },
+        "rules": {
+          ".validate": "newData.hasChildren(['g', 'i', 'n'])",
+          "g": { ".validate": "newData.isBoolean()" },
+          "i": { ".validate": "newData.isBoolean()" },
+          "n": { ".validate": "newData.val() === 1 || newData.val() === 3 || newData.val() === 5" },
+          "$other": { ".validate": false }
+        },
+        "host": {
+          "uid": { ".validate": "newData.val() === auth.uid" },
+          "name": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16" },
+          "$other": { ".validate": false }
+        },
+        "guest": {
+          ".write": "auth != null && data.parent().exists() && !data.exists() && newData.child('uid').val() === auth.uid && data.parent().child('host/uid').val() !== auth.uid && !data.parent().child('left').exists()",
+          ".validate": "newData.hasChildren(['uid', 'name'])",
+          "uid": { ".validate": "newData.val() === auth.uid" },
+          "name": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16" },
+          "$other": { ".validate": false }
+        },
+        // true: collegato; un numero: l'ora in cui ha perso il collegamento (la scrive il server)
+        "on": {
+          "$side": {
+            ".write": "auth != null && data.parent().parent().child('host').exists() && (($side === 'h' && data.parent().parent().child('host/uid').val() === auth.uid) || ($side === 'g' && data.parent().parent().child('guest/uid').val() === auth.uid))",
+            ".validate": "($side === 'h' || $side === 'g') && (newData.val() === true || newData.val() === now)"
+          }
+        },
+        // fino a quale partita e' pronto
+        "ready": {
+          "$side": {
+            ".write": "auth != null && data.parent().parent().child('host').exists() && (($side === 'h' && data.parent().parent().child('host/uid').val() === auth.uid) || ($side === 'g' && data.parent().parent().child('guest/uid').val() === auth.uid))",
+            ".validate": "($side === 'h' || $side === 'g') && newData.isNumber()"
+          }
+        },
+        // chi ha abbandonato: lo dice chi esce, oppure l'altro se il server lo vede scollegato da 25 secondi
+        "left": {
+          ".write": "auth != null && !data.exists() && ((data.parent().child('host/uid').val() === auth.uid && (newData.val() === 'h' || (newData.val() === 'g' && data.parent().child('on/g').isNumber() && data.parent().child('on/g').val() < now - 25000))) || (data.parent().child('guest/uid').val() === auth.uid && (newData.val() === 'g' || (newData.val() === 'h' && data.parent().child('on/h').isNumber() && data.parent().child('on/h').val() < now - 25000))))",
+          ".validate": "newData.val() === 'h' || newData.val() === 'g'"
+        },
+        "games": {
+          "$n": {
+            "moves": {
+              "$k": {
+                ".write": "auth != null && !data.exists() && newData.exists() && !data.parent().parent().child('end').exists() && !root.child('rooms').child($code).child('left').exists() && ((newData.child('s').val() === 'h' && root.child('rooms').child($code).child('host/uid').val() === auth.uid) || (newData.child('s').val() === 'g' && root.child('rooms').child($code).child('guest/uid').val() === auth.uid))",
+                ".validate": "$k.matches(/^m[0-9]{2}$/) && newData.hasChildren(['s', 'c', 'l'])",
+                "s": { ".validate": "newData.val() === 'h' || newData.val() === 'g'" },
+                "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6" },
+                "l": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600000" },
+                "$other": { ".validate": false }
+              }
+            },
+            // tempo scaduto: s ha perso, alla mossa p che non e' mai arrivata
+            "end": {
+              ".write": "auth != null && !data.exists() && newData.exists() && newData.child('p').isString() && !data.parent().child('moves').child(newData.child('p').val()).exists() && (root.child('rooms').child($code).child('host/uid').val() === auth.uid || root.child('rooms').child($code).child('guest/uid').val() === auth.uid)",
+              ".validate": "newData.hasChildren(['s', 'p'])",
+              "s": { ".validate": "newData.val() === 'h' || newData.val() === 'g'" },
+              "p": { ".validate": "newData.val().matches(/^m[0-9]{2}$/)" },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

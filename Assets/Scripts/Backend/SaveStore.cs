@@ -32,6 +32,8 @@ namespace Catena4.Backend
         public int cloudRev;        // revisione dell'ultimo documento scritto o adottato; -1: account appena cambiato, da confrontare
         public string device;       // codice casuale di questa installazione: distingue i telefoni dello stesso account
         public string scoreSent;    // ultimi record arrivati in classifica
+        public string lastRoom;     // codice dell'ultima sfida con un amico non chiusa
+        public bool friendNoGravity, friendNoIntruder; public int friendGames = 1;    // ultime scelte per la sfida con un amico
         public bool scoreReset;     // si e' scelto di sostituire i progressi dell'account: la sua riga in classifica va rifatta
         // interfaccia
         public string runRecord;    // MatchRecord (JSON) della partita migliore della serie in corso

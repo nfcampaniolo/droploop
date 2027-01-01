@@ -10,7 +10,7 @@ using static Catena4.Core.Loc;
 namespace Catena4.Game
 {
     /// <summary>Le schermate fuori dalla partita. Ogni apertura le ricostruisce dai dati salvati: niente stato da tenere allineato.</summary>
-    public sealed class Pages
+    public sealed partial class Pages
     {
         const float W = 980f, X = 50f, RowH = 168f;
         readonly App _app;
@@ -108,9 +108,9 @@ namespace Catena4.Game
             UiKit.Tappable(rank, () => { _app.Sfx.Tap(); _app.Ranking(true); });
 
             y += h + gap;
-            Tile(c, "Puzzles", T("Puzzles"), Icons.Target, null, 0, y, () => _app.PuzzleList(0));
+            Tile(c, "Puzzles", T("Puzzles"), Icons.Target, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 0, y, () => _app.PuzzleList(0));
             Tile(c, "Masters", T("Masters"), Icons.Crown, null, 1, y, _app.Masters);
-            Tile(c, "Riscatti", T("Redemption"), Icons.Again, data.riscatti.Count > 0 ? data.riscatti.Count.ToString() : null, 2, y, _app.Riscatti);
+            Tile(c, "Friend", T("Friend"), Icons.Friends, null, 2, y, _app.Friend);
             bool done = Prog.DailyDone(today);
             Tile(c, "Daily", T("Today"), done ? Icons.Check : Icons.Calendar, done ? null : "", 3, y, () => _app.Run(done ? (Func<CancellationToken, Task>)DailyDoneAsync : _app.Flows.DailyAsync));
 
@@ -396,11 +396,16 @@ namespace Catena4.Game
         void Switch(Transform c, string name, string title, bool on, ref float y, Action flip)
         {
             var row = MenuRow(c, name, title, "", UiKit.Muted, y, () => { flip(); _app.Commit(); _app.Settings(); });
+            SwitchMark(row, on);
+            y += RowH;
+        }
+
+        static void SwitchMark(Transform row, bool on)
+        {
             UnityEngine.Object.Destroy(row.Find("Chevron").gameObject);
             var track = UiKit.At(UiKit.MakePill(row, "Track", on ? UiKit.Me : UiKit.Neutral), 862f, 50f, 118f, 68f);
             UiKit.FitPill(track, 68f);
             UiKit.At(UiKit.MakeIcon(track.transform, UiKit.Circle, UiKit.OnFill), on ? 56f : 6f, 6f, 56f, 56f);
-            y += RowH;
         }
 
         // ================================================================ Missioni
@@ -450,7 +455,7 @@ namespace Catena4.Game
             if (league < 1) league = reached;
             int total = 0, done = 0;
             for (int i = 0; i < puzzles.Length; i++) if (PuzzlePath.League(puzzles[i]) == league) { total++; if (stars[i] > 0) done++; }
-            const float cell = 98f, rowH = 114f, top = 590f;
+            const float cell = 98f, rowH = 114f, shift = 130f, top = 590f + shift;      // shift: la riga del Riscatto
             float height = top + (total + 9) / 10 * rowH + 80f;
             var c = Column(UiKit.MakeScroll(page, height), height);
             Header(c, T("Puzzles"));
@@ -458,11 +463,21 @@ namespace Catena4.Game
             if (next >= 0)
                 Btn(c, "Next", T("Puzzle {0}", next + 1), true, X, 150f, W, 116f, () => _app.Run(ct => _app.Flows.PuzzleAsync(next, -1, ct)));
 
+            // i propri errori sono problemi anche loro
+            int mistakes = _app.Save.Data.riscatti.Count;
+            var red = UiKit.At(UiKit.MakePanel(c, "Riscatti", UiKit.Bg), X, 282f, W, 120f);
+            UiKit.At(UiKit.MakeIcon(red.transform, Icons.Again, UiKit.Me), 4f, 34f, 52f, 52f);
+            Label(red.transform, T("Redemption"), 42, UiKit.Fg, 84f, 0f, 560f, 118f, TextAnchor.MiddleLeft, true);
+            if (mistakes > 0) Label(red.transform, mistakes.ToString(), 40, UiKit.Opp, 640f, 0f, 270f, 118f, TextAnchor.MiddleRight, true);
+            UiKit.At(UiKit.MakeIcon(red.transform, Icons.Next, UiKit.Muted), W - 40f, 40f, 40f, 40f);
+            UiKit.At(UiKit.MakePanel(red.transform, "Rule", UiKit.Line), 0f, 118f, W, 2f);
+            UiKit.Tappable(red, () => { _app.Sfx.Tap(); _app.Riscatti(); });
+
             const float tabW = W / PuzzlePath.Leagues;
             for (int l = 1; l <= PuzzlePath.Leagues; l++)
             {
                 int ll = l; bool closed = l > reached;
-                var tab = UiKit.At(UiKit.MakePanel(c, "League" + l, UiKit.Bg), X + (l - 1) * tabW, 296f, tabW, 146f);
+                var tab = UiKit.At(UiKit.MakePanel(c, "League" + l, UiKit.Bg), X + (l - 1) * tabW, 296f + shift, tabW, 146f);
                 var medal = UiKit.At(UiKit.MakeIcon(tab.transform, UiKit.Circle, UiKit.Alpha(PathView.ColorOf(l), closed ? 0.4f : 1f)), tabW / 2f - 42f, 6f, 84f, 84f);
                 if (closed) PathView.Lock(medal.transform, new Vector2(42f, 42f), 40f, UiKit.OnFill);
                 else UiKit.Place(UiKit.MakeIcon(medal.transform, l < reached || next < 0 ? Icons.Check : Icons.Star, UiKit.OnFill).rectTransform, 0.24f, 0.24f, 0.76f, 0.76f);
@@ -471,9 +486,9 @@ namespace Catena4.Game
                 UiKit.Tappable(tab, () => { _app.Sfx.Tap(); _app.PuzzleList(ll); });
             }
             var color = PathView.ColorOf(league);
-            Label(c, PuzzlePath.LeagueName(league), 52, color, X, 470f, 600f, 72f, TextAnchor.MiddleLeft, true);
-            Label(c, done + " / " + total, 38, UiKit.Muted, 700f, 470f, 330f, 72f, TextAnchor.MiddleRight);
-            Bar(c, X, 554f, W, done / (float)total, color);
+            Label(c, PuzzlePath.LeagueName(league), 52, color, X, 470f + shift, 600f, 72f, TextAnchor.MiddleLeft, true);
+            Label(c, done + " / " + total, 38, UiKit.Muted, 700f, 470f + shift, 330f, 72f, TextAnchor.MiddleRight);
+            Bar(c, X, 554f + shift, W, done / (float)total, color);
 
             int k = 0;
             for (int i = 0; i < puzzles.Length; i++)
@@ -500,7 +515,7 @@ namespace Catena4.Game
         public void Riscatti(RectTransform page)
         {
             var c = Column(page, 1000f); var d = _app.Save.Data;
-            Header(c, T("Redemption"));
+            Header(c, T("Redemption"), () => _app.PuzzleList(0));
             Label(c, T("Play your mistakes again, to the end."), 34, UiKit.Muted, X, 150f, W, 60f);
             string[] names = { T("To do"), T("Redeemed") };
             string[] values = { d.riscatti.Count.ToString(), d.risDone.ToString() };
@@ -768,6 +783,8 @@ namespace Catena4.Game
             text(T("For dropLoop, one of each per game. You get them with gems, in the shop.\nUndo: takes back your last move.\nGravity: the board flips after your move and the reply."));
             head(T("Masters"));
             text(T("Twelve great minds, each making fewer mistakes than the one before. You always start; no clock, no events. Beat one to open the next and earn gems. At the end waits the Unknown Master, who never errs."));
+            head(T("Play with a friend"));
+            text(T("Online, with a code. Same clock as dropLoop; you choose Gravity, Intruder and how many games. Whoever leaves, or stays offline for 30 seconds, loses the challenge. No gems or records at stake."));
             head(T("Redemption"));
             text(T("Your mistakes come back as puzzles. Every 3 solved earns 5 gems, every 4 a shield."));
             head(T("Today"));

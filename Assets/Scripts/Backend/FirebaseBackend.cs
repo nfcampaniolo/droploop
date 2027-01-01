@@ -250,6 +250,11 @@ namespace Catena4.Backend
             catch (FirestoreException e) { if (e.ErrorCode == FirestoreError.Unavailable) _silent = true; throw; }
         }
 
+        public Task<Room> CreateRoomAsync(Catena4.Core.RoomRules rules, string nick) { Need(); return FirebaseRoom.CreateAsync(rules, UserId, nick); }
+        public Task<Room> JoinRoomAsync(string code, string nick) { Need(); return FirebaseRoom.JoinAsync(code, UserId, nick); }
+        public Task DropRoomAsync(string code) { return Ready ? FirebaseRoom.DropAsync(code) : Task.CompletedTask; }
+        void Need() { if (!Online) throw new RoomException(RoomError.Network); }
+
         public void LogEvent(string name, Dictionary<string, object> parameters)
         {
             if (_auth == null) return;

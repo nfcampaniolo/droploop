@@ -115,6 +115,10 @@ namespace Catena4.EditorTools
             public Task<List<ScoreEntry>> TopScoresAsync(int count, bool byLevel, object after) { return Task.FromResult(new List<ScoreEntry>()); }
             public Task<List<ScoreEntry>> AroundMeAsync(int above, bool byLevel) { return Task.FromResult(new List<ScoreEntry>()); }
             public Task<int> RankAsync(int a, int b, bool c) { return Task.FromResult(0); }
+            public Func<RoomRules, Room> OnCreate; public Func<string, Room> OnJoin;
+            public Task<Room> CreateRoomAsync(RoomRules rules, string nick) { return Task.FromResult(OnCreate(rules)); }
+            public Task<Room> JoinRoomAsync(string code, string nick) { return Task.FromResult(OnJoin(code)); }
+            public Task DropRoomAsync(string code) { return Task.CompletedTask; }
             public void LogEvent(string name, Dictionary<string, object> parameters) { }
         }
 

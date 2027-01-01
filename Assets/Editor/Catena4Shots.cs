@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using Catena4.Backend;
 using Catena4.Game;
 
 namespace Catena4.EditorTools
@@ -19,7 +20,7 @@ namespace Catena4.EditorTools
     [InitializeOnLoad]
     public static class Catena4Shots
     {
-        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/", Short = "catena4.shots.account", Errors = "catena4.shots.errors";
+        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/", Short = "catena4.shots.account", Errors = "catena4.shots.errors", Friend = "catena4.shots.friend";
         static IEnumerator _run; static RenderTexture _rt; static Camera _cam; static int _bad;
 
         static Catena4Shots()
@@ -35,7 +36,7 @@ namespace Catena4.EditorTools
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void FakeServer()
         {
-            if (SessionState.GetBool(Key, false) && SessionState.GetBool(Short, false)) Catena4Bootstrap.TestBackend = () => _phone = new CloudCheck.Phone(new CloudCheck.Server()) { In = false };
+            if (SessionState.GetBool(Key, false) && (SessionState.GetBool(Short, false) || SessionState.GetBool(Friend, false))) Catena4Bootstrap.TestBackend = () => _phone = new CloudCheck.Phone(new CloudCheck.Server()) { In = false };
         }
 
         /// <summary>Solo account, scelta dei progressi e rete che va e viene, con un server finto (circa un minuto).</summary>
@@ -43,6 +44,9 @@ namespace Catena4.EditorTools
 
         /// <summary>Solo Problemi e Riscatti giocati male: un errore non chiude, si fallisce solo perdendo.</summary>
         public static void RunErrors() { SessionState.SetBool(Errors, true); Run(); }
+
+        /// <summary>Solo la sfida con un amico finto (FakeFriend): crea, entra, serie, rivincita, tempo, abbandono, rete.</summary>
+        public static void RunFriend() { SessionState.SetBool(Friend, true); Run(); }
 
         public static void Run()
         {
@@ -59,7 +63,7 @@ namespace Catena4.EditorTools
         static void Tick()
         {
             if (!EditorApplication.isPlaying) return;
-            if (_run == null) _run = SessionState.GetBool(Short, false) ? AccountScript() : SessionState.GetBool(Errors, false) ? ErrorsScript() : Script();
+            if (_run == null) _run = SessionState.GetBool(Short, false) ? AccountScript() : SessionState.GetBool(Errors, false) ? ErrorsScript() : SessionState.GetBool(Friend, false) ? FriendScript() : Script();
             try { if (Step(_run)) return; } catch (Exception e) { _bad++; Note(e.ToString()); }
             EditorApplication.update -= Tick;
             PlayerPrefs.DeleteKey(Save); PlayerPrefs.Save();
@@ -175,6 +179,95 @@ namespace Catena4.EditorTools
             }
         }
 
+        static FakeFriend _friend;
+        static MatchConfig Live(App app) { return (MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match); }
+        static bool Said(string text) { return UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Any(t => t.text == text); }
+        static bool OnBoard(App app) { return Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null); }
+
+        /// <summary>Gioca (bene) contro l'amico finto finche' compare uno dei pulsanti, al massimo `moves` mosse.</summary>
+        static IEnumerator Versus(App app, int moves, string shot, params string[] stop)
+        {
+            var mind = new Catena4.Core.Analyzer(); int n = 0; double end = EditorApplication.timeSinceStartup + 90;
+            while (!stop.Any(s => Find(s) != null) && EditorApplication.timeSinceStartup < end)
+            {
+                _friend.Tick();
+                if (OnBoard(app))
+                {
+                    if (n == moves) yield break;
+                    var e = Live(app).Engine; if (!_friend.Same(e)) { _bad++; Note("le due tavole sono diverse alla mossa " + e.Ply); yield break; }
+                    if (n == 2 && shot != null) Shot(shot);
+                    var sc = mind.Scores(e.Snapshot(), Catena4.Core.Piece.Hum, 5, 20000L);
+                    Tap("Column" + Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderByDescending(c => sc[c]).First()); n++;
+                }
+                yield return Wait(0.1f);
+            }
+            if (EditorApplication.timeSinceStartup >= end) { _bad++; Note("partita con l'amico non finita"); }
+        }
+
+        static IEnumerator Ticks(Func<bool> f, float max) { yield return Until(() => { _friend.Tick(); return f(); }, max); }
+
+        static IEnumerator FriendScript()
+        {
+            yield return Stage();
+            var app = UnityEngine.Object.FindFirstObjectByType<Catena4Bootstrap>().App; app.EndTutorial(); app.Save.Data.nick = "Marco"; Catena4.Core.Loc.Lang = "it"; int gems = app.Prog.Gems;
+            app.Save.AddRiscatto(Catena4.Core.State.FromMoves(app.Puzzles[0].m), "inf"); app.Home(); yield return Wait(0.5f); Shot("60_home");
+            Tap("Puzzles"); yield return Wait(0.4f); Shot("60_problemi"); Tap("Riscatti"); yield return Wait(0.4f); Shot("60_riscatti"); app.Back(); yield return Wait(0.3f); Check("Indietro dai Riscatti: Problemi", Find("Riscatti") != null && Find("P0") != null);
+
+            // crea: al meglio di 3, solo Gravita'
+            app.Home(); yield return Wait(0.3f); Tap("Friend"); yield return Wait(0.4f); Shot("61_amico"); Tap("Intruder"); yield return Wait(0.2f); Tap("Games3"); yield return Wait(0.3f); Shot("61_scelte");
+            Catena4.Core.RoomRules asked = null; _phone.OnCreate = r => { asked = r; _friend = new FakeFriend(r, true, 4); return _friend.App; };
+            Tap("Create"); yield return Wait(0.5f); Shot("62_codice"); Check("scelte nella stanza", asked != null && asked.Gravity && !asked.Intruder && asked.Games == 3 && app.Save.Data.lastRoom == "ABC234");
+            _friend.Enter(); yield return Versus(app, 99, "63_partita", "next", "again"); yield return Wait(0.6f); _friend.Tick(); Shot("64_tra_due_partite");
+            Check("prima partita: " + Live(app).Engine.Result + " qui, " + _friend.Engine.Result + " dall'amico", Live(app).Engine.Result == Catena4.Core.MatchResult.Win && _friend.Engine.Result == Catena4.Core.MatchResult.Loss && Find("next") != null);
+            _friend.WantsNext = false; Tap("next"); yield return Wait(0.3f);
+            for (int i = 0; i < 5 && Find("next") != null; i++) yield return Wait(0.2f);
+            _friend.WantsNext = true; yield return Ticks(() => OnBoard(app), 10f); _friend.WantsNext = false; yield return Versus(app, 99, null, "next", "again"); yield return Wait(0.6f); Shot("65_fine_sfida"); Check("nessun avviso prima della richiesta", !Said("Giulia vuole la rivincita")); Check("2 a 0: la sfida e' finita", Find("again") != null && _friend.Game == 1);
+            _friend.WantsNext = true; yield return Ticks(() => GameObject.Find("again") != null && Said("Giulia vuole la rivincita"), 5f); yield return Wait(0.3f); Shot("66_vuole_la_rivincita"); Check("l'avviso della rivincita", Said("Giulia vuole la rivincita"));
+            Tap("again"); yield return Ticks(() => OnBoard(app), 10f); yield return Versus(app, 2, null, "next", "again"); Check("rivincita cominciata", _friend.Game == 2 && OnBoard(app));
+
+            // l'amico perde il collegamento e non torna
+            Room.AwaySeconds = 2.5; _friend.S.Put("on/g", 123L); yield return Wait(0.7f); Shot("67_amico_offline"); Check("si aspetta prima di dare la vittoria", Find("back") == null);
+            yield return Until(() => Find("back") != null, 10f); yield return Wait(0.5f); Shot("68_abbandono"); Check("abbandono: vinta, niente rivincita", Find("again") == null && Equals(_friend.S.Get("left"), "g"));
+            Tap("back"); yield return Wait(0.5f); Check("stanza cancellata", _friend.S.Data == null && Find("Create") != null && app.Save.Data.lastRoom == ""); Room.AwaySeconds = 30;
+
+            // entra con un codice
+            _phone.OnJoin = c => { throw new RoomException(RoomError.NotFound); };
+            Tap("Join"); yield return Wait(0.5f); Shot("70_inserisci"); UnityEngine.Object.FindFirstObjectByType<InputField>().text = "abc"; Tap("join"); yield return Wait(0.3f); Shot("70_corto"); Check("codice corto: non passa", Find("join") != null);
+            UnityEngine.Object.FindFirstObjectByType<InputField>().text = "abc 234"; Tap("join"); yield return Wait(0.5f); Shot("70_non_esiste"); Check("codice inesistente: si riprova", Find("join") != null);
+            string typed = null; _phone.OnJoin = c => { typed = c; _friend = new FakeFriend(new Catena4.Core.RoomRules { Gravity = true, Intruder = true, Games = 1 }, false, 9); return _friend.App; };
+            Tap("join"); yield return Versus(app, 2, null, "again"); Check("entrato con il codice", typed == "ABC234" && OnBoard(app));
+
+            // all'amico finisce il tempo: si aspetta un po', poi vale
+            _friend.Left = -6.5; yield return Versus(app, 1, null, "again"); _friend.Plays = false; Tap("Column" + Enumerable.Range(0, 7).First(c => Find("Column" + c) != null));
+            yield return Ticks(() => Find("again") != null, 20f); yield return Wait(0.6f); Shot("71_tempo_amico"); Check("tempo dell'amico: vinta", Equals(_friend.S.Get("games/g0/end/s"), "h"));
+            // rivincita, e il tempo finisce qui
+            _friend.Plays = true; Tap("again"); yield return Ticks(() => OnBoard(app), 10f); yield return Versus(app, 1, null, "again");
+            typeof(MatchScreen).GetField("_left", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(app.Match, 0.4); yield return Ticks(() => Find("again") != null, 6f); yield return Wait(0.6f); Shot("72_tempo_mio");
+            Check("il mio tempo: persa", Equals(_friend.S.Get("games/g1/end/s"), "g"));
+            // rivincita, e si abbandona
+            Tap("again"); yield return Ticks(() => OnBoard(app), 10f); yield return Versus(app, 1, null, "again"); app.Back(); yield return Wait(0.4f); Shot("73_conferma"); Tap("leave"); yield return Until(() => Find("Create") != null, 3f); yield return Wait(0.3f);
+            Check("abbandono mio: lo sa anche l'amico", Equals(_friend.S.Get("left"), "g") && Find("Create") != null && _friend.Me.Cut(2) == RoomCut.FoeLeft);
+
+            // senza rete: a partita in corso, poi dalla pagina
+            _phone.OnCreate = r => { _friend = new FakeFriend(r, true, 4); return _friend.App; };
+            Tap("Create"); yield return Wait(0.3f); _friend.Enter(); yield return Versus(app, 1, null, "again"); Room.LostSeconds = 2; _friend.App.Net(false); yield return Wait(0.6f); Shot("74_io_offline");
+            yield return Until(() => Find("back") != null, 10f); yield return Wait(0.5f); Shot("75_collegamento_perso"); Check("collegamento perso: persa", Find("back") != null); Tap("back"); Room.LostSeconds = 60; yield return Wait(0.4f);
+            // si esce mentre si aspetta: la stanza sparisce
+            Tap("Create"); yield return Wait(0.3f); app.Back(); yield return Wait(0.3f); Check("sfida annullata: niente stanza", _friend.S.Data == null);
+            app.Friend(); _phone.Net = false; _phone.OnCreate = r => { Check("offline non si crea", false); return null; }; yield return Wait(0.3f); Tap("Create"); yield return Wait(0.5f); Shot("76_offline"); _phone.Net = true; yield return Wait(2.5f);
+            Check("gemme intatte", app.Prog.Gems == gems);
+
+            foreach (string lang in new[] { "en", "es", "pt", "ja" })
+            {
+                app.Save.Data.lang = Catena4.Core.Loc.Lang = lang; app.Home(); yield return Wait(0.3f); Shot("80_home_" + lang); app.Friend(); yield return Wait(0.3f); Shot("81_amico_" + lang); app.Rules(); yield return Wait(0.3f); Shot("82_regole_" + lang);
+                app.PuzzleList(0); yield return Wait(0.3f); Shot("83_problemi_" + lang); app.Friend(); yield return Wait(0.2f);
+                _phone.OnCreate = r => { _friend = new FakeFriend(new Catena4.Core.RoomRules { Games = 3 }, true, 4); return _friend.App; };
+                Tap("Create"); yield return Wait(0.4f); Shot("84_codice_" + lang); _friend.Enter(); yield return Versus(app, 1, null, "again");
+                _friend.S.Put("games/g0/end", new Dictionary<string, object> { { "s", "g" }, { "p", "m30" } }); yield return Until(() => Find("next") != null, 5f); yield return Wait(0.4f); Shot("85_tempo_" + lang); _friend.S.Put("left", "g");
+                yield return Until(() => Find("back") != null, 5f); yield return Wait(0.4f); Shot("86_abbandono_" + lang); Tap("back"); yield return Wait(0.3f);
+            }
+        }
+
         static IEnumerator ErrorsScript()
         {
             yield return Stage();
@@ -227,7 +320,8 @@ namespace Catena4.EditorTools
             yield return Wait(1f); Shot("01_home");
             foreach (string page in new[] { "Puzzles", "Riscatti", "Profile", "Missions", "Shop", "Badges", "Settings", "Rules" })
             {
-                if (page == "Missions" || page == "Shop" || page == "Badges") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
+                if (page == "Riscatti") app.PuzzleList(0);
+                else if (page == "Missions" || page == "Shop" || page == "Badges") app.Profile(); else if (page == "Rules") app.Settings(); else app.Home();
                 yield return Wait(0.3f); Tap(page); yield return Wait(0.4f); Shot("02_" + page.ToLowerInvariant());
                 if (page == "Puzzles" && (Find("P0") == null || Find("P1") != null)) { _bad++; Note("problemi non in ordine"); }
             }

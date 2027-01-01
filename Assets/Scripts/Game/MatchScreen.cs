@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using Catena4.Backend;
 using Catena4.Core;
 using static Catena4.Core.Loc;
 
@@ -21,6 +22,7 @@ namespace Catena4.Game
         public bool Tools;              // Infinity: Annulla e Gravita' comprate nel negozio
         public bool OnlyBest;           // dropLoop: durante la partita si mostra il voto solo delle mosse migliori; il resto si scopre nella revisione
         public Master Master;           // sfida a un Maestro: ritratto e frasi sopra la tavola
+        public Room Room; public int Game;   // sfida con un amico: le mosse dell'avversario arrivano dalla stanza
         public bool Review;             // Problemi e Riscatti: le mosse gia' fatte si possono rivedere anche durante
     }
 
@@ -31,6 +33,7 @@ namespace Catena4.Game
         public double SecondsLeft;
         public int NewRiscatti;
         public bool Abandoned;
+        public RoomCut Cut;             // sfida con un amico: chiusa per tempo, abbandono o collegamento perso
     }
 
     /// <summary>
@@ -39,7 +42,8 @@ namespace Catena4.Game
     /// </summary>
     public sealed class MatchScreen
     {
-        const int Timeout = -2, Abandon = -3, Undone = -4, Reviewed = -5, None = -1;
+        const int Timeout = -2, Abandon = -3, Undone = -4, Reviewed = -5, Closed = -6, None = -1;
+        const double LateSeconds = 10.0;      // quanto si aspetta oltre lo zero dell'amico (rete lenta) prima di chiedere la vittoria per tempo
         const float ContentHeight = 1290f, YouX = 710f, YouW = 90f, FoeX = 830f, FoeW = 200f;
 
         public readonly RectTransform Root;
@@ -62,7 +66,9 @@ namespace Catena4.Game
         readonly RectTransform _masterBox;
         MasterView _master;
         MatchConfig _cfg;
-        double _left;
+        double _left, _foeLeft;
+        readonly System.Diagnostics.Stopwatch _wall = new System.Diagnostics.Stopwatch();      // con un amico il tempo scorre anche se l'app va in secondo piano
+        RoomCut _cut;
         int _chosen = None, _lastTick, _stripCount;
         bool _waiting, _abandon, _confirming, _playing;
         int _turnShown;                 // chi indica la linea del turno; 0 = nessuno
@@ -128,7 +134,7 @@ namespace Catena4.Game
         /// <summary>Prepara la schermata; score < 0 lo nasconde.</summary>
         public void Setup(string title, string goal, string scoreLabel, int score, double seconds)
         {
-            _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = score < 0 ? "" : App.Num(score);
+            _title.text = title; _goal.text = goal; _scoreLabel.text = scoreLabel; _score.text = score < 0 ? "" : App.Num(score); _score.color = UiKit.Fg;
             _you.text = T("You"); _foe.text = T("Opponent"); Board.Relabel();
             App.Clear(_banners); App.Clear(_badge); App.Clear(_strip); App.Clear(_masterBox); _master = null; _stripCount = 0;
             SetChain(0, false); ShowTurn(0);
@@ -169,9 +175,21 @@ namespace Catena4.Game
         void ShowClock(double speed)
         {
             double t = Math.Max(0.0, _left);
-            _clock.text = t < 10.0 ? (Math.Floor(t * 10.0) / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
-                                   : (int)t / 60 + ":" + ((int)t % 60).ToString("00");
+            _clock.text = ClockText(t);
             _clock.color = t < 10.0 ? UiKit.Red : speed > 1.0 ? UiKit.Bonus : UiKit.Fg;
+        }
+
+        static string ClockText(double t)
+        {
+            return t < 10.0 ? (Math.Floor(t * 10.0) / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                                   : (int)t / 60 + ":" + ((int)t % 60).ToString("00");
+        }
+
+        /// <summary>L'orologio dell'amico, in alto a destra al posto del punteggio. Tra una sua mossa e l'altra e' una stima.</summary>
+        void ShowFoeClock(bool running)
+        {
+            double t = Math.Max(0.0, _foeLeft);
+            _score.text = ClockText(t); _score.color = t < 10.0 ? UiKit.Red : running ? UiKit.Fg : UiKit.Muted;
         }
 
         void SetChain(int chain, bool pop)
@@ -284,13 +302,13 @@ namespace Catena4.Game
         public async void OnBack()
         {
             if (_confirming) return;
-            if (!_playing || !_cfg.ConfirmExit || _stripCount == 0) { ExitRequested(); return; }
+            if (!_playing || !_cfg.ConfirmExit || _stripCount == 0 && _cfg.Room == null) { ExitRequested(); return; }
             _confirming = true;
             try
             {
                 // l'orologio continua a scorrere: la conferma non e' una pausa
                 string r = await _app.NewSheet().Title(T("Leave the game?"), UiKit.Fg)
-                    .Text(_cfg.Master != null ? T("If you leave now you lose this game.") : T("If you leave now you lose: back to level 1."))
+                    .Text(_cfg.Room != null ? T("If you leave now you lose the challenge.") : _cfg.Master != null ? T("If you leave now you lose this game.") : T("If you leave now you lose: back to level 1."))
                     .Button("stay", T("Keep playing"), true).Button("leave", T("Leave"), false)
                     .ShowUntilAsync(() => !_playing, _ct);
                 if (r == "leave") _abandon = true;
@@ -304,7 +322,7 @@ namespace Catena4.Game
         async Task<int> WaitHumanAsync(CancellationToken ct)
         {
             var e = _cfg.Engine;
-            _chosen = None; _waiting = true; _lastTick = 6;
+            _chosen = None; _waiting = true; _lastTick = 6; _wall.Restart();
             _undoAsked = _armed = _reviewAsked = false; RefreshTools();
             Board.SetInteractable(e.S, true);
             try
@@ -315,9 +333,10 @@ namespace Catena4.Game
                     if (_undoAsked) return Undone;
                     if (_reviewAsked) return Reviewed;
                     if (_chosen >= 0 && e.S.H[_chosen] < 6) return _chosen;
+                    if (RoomClosed()) return Closed;
                     await Anim.Frame(ct);
                     if (_cfg.Seconds <= 0) continue;
-                    _left -= Anim.Dt * e.ClockSpeed;
+                    _left -= Passed() * e.ClockSpeed;
                     ShowClock(e.ClockSpeed);
                     if (_left <= 0.0) { _left = 0.0; return Timeout; }
                     int s = (int)Math.Ceiling(_left);
@@ -325,6 +344,41 @@ namespace Catena4.Game
                 }
             }
             finally { _waiting = false; Board.SetInteractable(e.S, false); RefreshTools(); }
+        }
+
+        double Passed()
+        {
+            if (_cfg.Room == null) return Anim.Dt;
+            double t = _wall.Elapsed.TotalSeconds; _wall.Restart(); return t;
+        }
+
+        /// <summary>La sfida si e' chiusa da fuori? Intanto si avvisa se manca il collegamento, mio o dell'amico.</summary>
+        bool RoomClosed()
+        {
+            var room = _cfg.Room; if (room == null) return false;
+            room.Watch(); _cut = room.Cut(_cfg.Game);
+            _scoreLabel.text = !room.Connected ? T("You are offline…") : !room.FoeHere ? T("Opponent offline…") : "";
+            return _cut != RoomCut.None;
+        }
+
+        /// <summary>Aspetta la mossa dell'amico. Se il suo tempo finisce e non arriva niente, si chiede al server la vittoria per tempo.</summary>
+        async Task<int> WaitFoeAsync(CancellationToken ct)
+        {
+            var e = _cfg.Engine; var room = _cfg.Room; int col; double left;
+            _wall.Restart();
+            while (true)
+            {
+                if (_abandon) return Abandon;
+                if (room.FoeMove(_cfg.Game, e.Ply, out col, out left))
+                {
+                    if (col > 6 || e.S.H[col] >= 6) { _cut = RoomCut.Lost; return Closed; }       // non e' la stessa partita
+                    _foeLeft = left; ShowFoeClock(false); return col;
+                }
+                if (RoomClosed()) return Closed;
+                await Anim.Frame(ct);
+                _foeLeft -= Passed(); ShowFoeClock(true);
+                if (_foeLeft < -LateSeconds) room.ClaimTime(_cfg.Game, e.Ply);
+            }
         }
 
         Task<int> StartAi(int ply)
@@ -336,13 +390,14 @@ namespace Catena4.Game
 
         public async Task<MatchOutcome> PlayAsync(MatchConfig cfg, CancellationToken ct)
         {
-            _cfg = cfg; _ct = ct; _abandon = false; _left = cfg.Seconds; _playing = true;
+            _cfg = cfg; _ct = ct; _abandon = false; _left = _foeLeft = cfg.Seconds; _playing = true; _cut = RoomCut.None;
             var e = cfg.Engine; var o = new MatchOutcome();
             Board.SetState(e.S, Skin.From(_app.Save.Data.prog));
             Task<int> ai = null;
             try
             {
                 if (cfg.Master != null) { _master = new MasterView(_masterBox, cfg.Master, new System.Random(cfg.AiSeed)); _foe.text = T(cfg.Master.Name); }
+                if (cfg.Room != null) { if (cfg.Room.FoeName != "") _foe.text = cfg.Room.FoeName; ShowFoeClock(false); }
                 _armed = _undoAsked = false; RefreshTools();
                 RefreshEvents(); ShowClock(e.ClockSpeed);
                 while (true)
@@ -351,7 +406,8 @@ namespace Catena4.Game
                     {
                         ShowTurn(Piece.Hum);
                         int col = await WaitHumanAsync(ct);
-                        if (col == Timeout) { o.Result = MatchResult.Timeout; break; }
+                        if (col == Timeout) { o.Result = MatchResult.Timeout; if (cfg.Room != null) { cfg.Room.TimeUp(cfg.Game, e.Ply); o.Cut = RoomCut.MeTime; } break; }
+                        if (col == Closed) { CloseRoom(o); break; }
                         if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
 
                         if (col == Undone) { ApplyUndo(o); continue; }
@@ -365,9 +421,10 @@ namespace Catena4.Game
                         if (special != SpecialKind.None && e.Over) { _app.Prog.ReturnTool(ToolKind.Gravity); _app.Save.Save(); }   // partita finita prima del ribaltamento
                         if (cfg.Record != null) cfg.Record.Add(col, special);
                         _left += cfg.Increment;
+                        if (cfg.Room != null) cfg.Room.Move(cfg.Game, e.Ply - 1, col, _left);
                         ShowClock(e.ClockSpeed); App.Clear(_badge);
                         var rate = _app.RateLane.Run(an => an.Rate(before, col, special, Progression.RateDepth, Progression.RateNodeBudget));
-                        ai = e.Over ? null : StartAi(e.Ply);
+                        ai = e.Over || cfg.Room != null ? null : StartAi(e.Ply);
 
                         await AnimateAsync(rep, 0, 1, () => rate.Status == TaskStatus.RanToCompletion && rate.Result.Cls == MoveClass.Brillante, ct);
                         var j = await Anim.Await(rate, ct);
@@ -381,11 +438,21 @@ namespace Catena4.Game
                     else
                     {
                         ShowTurn(Piece.Ai);
-                        if (ai == null) ai = StartAi(e.Ply);
-                        float from = Time.unscaledTime;
-                        int col = await Anim.Await(ai, ct);
-                        ai = null;
-                        await Anim.Wait(0.6f - (Time.unscaledTime - from), ct);
+                        int col;
+                        if (cfg.Room != null)
+                        {
+                            col = await WaitFoeAsync(ct);
+                            if (col == Abandon) { o.Result = MatchResult.Loss; o.Abandoned = true; break; }
+                            if (col == Closed) { CloseRoom(o); break; }
+                        }
+                        else
+                        {
+                            if (ai == null) ai = StartAi(e.Ply);
+                            float from = Time.unscaledTime;
+                            col = await Anim.Await(ai, ct);
+                            ai = null;
+                            await Anim.Wait(0.6f - (Time.unscaledTime - from), ct);
+                        }
                         var was = e.Snapshot();
                         var rep = e.Play(col, SpecialKind.None);
                         if (cfg.Record != null) cfg.Record.Add(col, SpecialKind.None);
@@ -403,6 +470,12 @@ namespace Catena4.Game
                 return o;
             }
             finally { _playing = false; _waiting = false; ShowTurn(0); }
+        }
+
+        void CloseRoom(MatchOutcome o)
+        {
+            o.Cut = _cut; bool won = _cut == RoomCut.FoeLeft || _cut == RoomCut.FoeTime;
+            o.Result = won ? MatchResult.Win : _cut == RoomCut.MeTime ? MatchResult.Timeout : MatchResult.Loss;
         }
 
         async Task AnimateAsync(MoveReport rep, int from, int to, Func<bool> slow, CancellationToken ct)
