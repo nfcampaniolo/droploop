@@ -479,7 +479,7 @@ namespace Catena4.EditorTools
             for (int round = 0; round < 3 && app.Prog.MastersBeaten.Count == 0; round++)
             {
                 app.Masters(); yield return Wait(0.3f); Tap("Master0"); yield return Wait(0.5f);
-                var e = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine; e.Plan.Blunder = 1.0;
+                var e = ((MatchConfig)typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app.Match)).Engine; e.Plan.Blunder = e.Plan.Miss = 1.0;
                 double stop = EditorApplication.timeSinceStartup + 60;
                 while (Find("again") == null && EditorApplication.timeSinceStartup < stop)
                 {

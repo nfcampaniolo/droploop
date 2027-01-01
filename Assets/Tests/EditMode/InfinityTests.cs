@@ -385,6 +385,39 @@ namespace Catena4.Tests
             Console.WriteLine("    mosse IA " + moves + ", media " + (total / moves).ToString("F0") + " ms, massima " + worst.ToString("F0") + " ms (mono, non ottimizzato come un telefono)");
         }
 
+        /// <summary>Dal livello 3 e con i Maestri un quattro gia' pronto viene parato quasi sempre; nei primi due livelli no.</summary>
+        [Test]
+        public void OpponentBlocksAReadyFour()
+        {
+            Assert.AreEqual(1.0, Progression.Plan(2).Miss); Assert.AreEqual(0.0, Progression.Plan(150).Miss, 1e-9);
+            for (int l = 3; l < 150; l++) Assert.IsTrue(Progression.Plan(l).Miss <= 0.1 && Progression.Plan(l + 1).Miss <= Progression.Plan(l).Miss);
+            var an = new Analyzer(16); var plans = new System.Collections.Generic.List<LevelPlan> { Progression.Plan(1), Progression.Plan(3), Progression.Plan(5), Progression.Plan(12) };
+            for (int i = 0; i < 12; i += 5) { Assert.IsTrue(Masters.Plan(Masters.All[i]).Miss <= 0.1); plans.Add(Masters.Plan(Masters.All[i])); plans[plans.Count - 1].ExactEmpties = 0; }
+            foreach (var plan in plans)
+            {
+                var rnd = new Random(7); int seen = 0, missed = 0;
+                for (int g = 0; g < 4000 && seen < 300; g++)
+                {
+                    var m = new MatchEngine(plan, g);
+                    while (!m.Over)
+                    {
+                        var p = m.Snapshot(); int d; int col;
+                        if (m.Turn == Piece.Ai && Analyzer.Threatened(p))
+                        {
+                            var reply = new SearchAi().Scores(p.S, Piece.Ai, p.Ply, p.Events, 2, long.MaxValue, out d);
+                            col = MatchEngine.ChooseAiMove(an, p, plan, rnd); Assert.IsTrue(p.S.H[col] < 6);
+                            bool can = false; foreach (int v in reply) if (v != Solver.Illegal && v > -SearchAi.WinThreshold) can = true;
+                            if (can) { seen++; if (reply[col] <= -SearchAi.WinThreshold) missed++; }
+                        }
+                        else do col = rnd.Next(7); while (m.S.H[col] >= 6);
+                        m.Play(col, SpecialKind.None);
+                    }
+                }
+                Assert.GreaterOrEqual(seen, 300); double share = missed / (double)seen;
+                if (plan.Level == 1) Assert.Greater(share, 0.5); else Assert.Less(share, 0.14, "livello " + plan.Level + " errori " + plan.Blunder);
+            }
+        }
+
         static int BestCol(Analyzer an, MatchEngine m)
         {
             var sc = an.Scores(m.Snapshot(), Piece.Hum, 4, 1000); Assert.IsTrue(an.LastWasExact);

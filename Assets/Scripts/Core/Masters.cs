@@ -49,7 +49,7 @@ namespace Catena4.Core
 
         public static LevelPlan Plan(Master m)
         {
-            return new LevelPlan { Level = 0, HumanFirst = true, Blunder = m.Error, Perfect = m.Perfect, Depth = m.Depth, NodeBudget = 400000L, ExactEmpties = m.ExactEmpties, TotalSeconds = 0, Increment = 0, Events = null };
+            return new LevelPlan { Level = 0, HumanFirst = true, Blunder = m.Error, Miss = Progression.MissOf(m.Error), Perfect = m.Perfect, Depth = m.Depth, NodeBudget = 400000L, ExactEmpties = m.ExactEmpties, TotalSeconds = 0, Increment = 0, Events = null };
         }
     }
 

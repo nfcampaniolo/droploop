@@ -77,6 +77,34 @@ namespace Catena4.Core
             finally { ExactMaxEmpties = keep; }
         }
 
+        /// <summary>Il giocatore ha un quattro pronto: se toccasse a lui chiuderebbe subito.</summary>
+        public static bool Threatened(Position p)
+        {
+            var s = p.S.Clone();
+            for (int c = 0; c < 7; c++)
+            {
+                if (s.H[c] >= 6) continue;
+                int r = s.Drop(c, Piece.Hum); bool win = s.IsWin(c, r, Piece.Hum); s.Undrop(c);
+                if (win) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Come AiMove, ma solo tra le mosse che non lasciano chiudere subito il giocatore (se ce ne sono). Conta anche gli eventi in arrivo.</summary>
+        public int Parry(Position p, double blunder, int maxDepth, long nodeBudget, int exactEmpties, Random rnd)
+        {
+            int d; var reply = _ai.Scores(p.S, Piece.Ai, p.Ply, p.Events, 2, long.MaxValue, out d);
+            int keep = ExactMaxEmpties; ExactMaxEmpties = Math.Min(keep, exactEmpties);
+            try
+            {
+                var sc = Scores(p, Piece.Ai, maxDepth, nodeBudget); bool any = false;
+                for (int c = 0; c < 7; c++) if (reply[c] != Solver.Illegal && reply[c] > -SearchAi.WinThreshold) any = true;
+                if (any) for (int c = 0; c < 7; c++) if (reply[c] <= -SearchAi.WinThreshold) sc[c] = Solver.Illegal;
+                return Judge.AiPick(sc, blunder, rnd);
+            }
+            finally { ExactMaxEmpties = keep; }
+        }
+
         /// <summary>
         /// La mossa migliore in assoluto, senza eventi: la vittoria piu' rapida o la sconfitta piu' lontana. Nell'apertura viene dal PerfectBook,
         /// poi dal solutore fino in fondo. A parita' preferisce il centro.

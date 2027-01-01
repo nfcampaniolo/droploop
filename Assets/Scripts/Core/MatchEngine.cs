@@ -218,6 +218,7 @@ namespace Catena4.Core
         {
             if (plan.Perfect) return an.PerfectMove(p.S, Piece.Ai);
             int depth = plan.Deeper > 0.0 && rnd.NextDouble() < plan.Deeper ? plan.Depth + 1 : plan.Depth;
+            if (plan.Miss < 1.0 && Analyzer.Threatened(p) && rnd.NextDouble() >= plan.Miss) return an.Parry(p, plan.Blunder, depth, plan.NodeBudget, plan.ExactEmpties, rnd);
             return an.AiMove(p, plan.Blunder, depth, plan.NodeBudget, plan.ExactEmpties, rnd);
         }
     }
