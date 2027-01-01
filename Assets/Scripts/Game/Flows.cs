@@ -291,13 +291,7 @@ namespace Catena4.Game
             if (wrong < 0) return null;
             var move = engine.History.FindAll(m => m.Mover == Piece.Hum)[wrong];
             if (move.Review == null) move.Review = await Anim.Await(_app.RateLane.Run(an => Reviewer.Analyze(an, move)), ct);
-            return move.Review == null || move.Review.J.Estimated ? o.GoodCols == null ? null : GoodText(o.GoodCols) : move.Review.Why();
-        }
-
-        static string GoodText(List<int> cols)
-        {
-            var names = new List<string>(); foreach (int c in cols) names.Add((c + 1).ToString());
-            return T(cols.Count == 1 ? "The right move was column {0}." : "The right moves were columns {0}.", string.Join(", ", names.ToArray()));
+            return move.Review == null || move.Review.J.Estimated ? null : move.Review.Why();
         }
 
         /// <summary>Promemoria: si propone una volta sola, dopo il primo problema risolto. Il permesso di sistema si chiede solo a chi dice si'.</summary>
@@ -324,7 +318,7 @@ namespace Catena4.Game
             return false;
         }
 
-        /// <summary>Ogni errore si rigioca fino alla fine, ma qui una mossa che peggiora l'esito chiude il tentativo: serve a rifare bene proprio quella.</summary>
+        /// <summary>Ogni errore si rigioca fino alla fine. Come nei Problemi, una mossa sbagliata non chiude: si fallisce solo perdendo.</summary>
         public async Task RiscattiAsync(CancellationToken ct)
         {
             await _app.EnsureNickAsync(ct);
@@ -340,9 +334,9 @@ namespace Catena4.Game
                 if (puzzle != null && State.FromMoves(puzzle.m).GridString() != r.g) puzzle = null;      // salvato da un elenco di problemi precedente
                 bool win = puzzle != null ? puzzle.k == "w" : await CanWinAsync(engine.Snapshot(), ct);
                 _app.Match.Setup(T("Redemption"), puzzle != null ? GoalOf(puzzle) : win ? T("Win from here") : T("Hold the draw"), "", -1, 0);
-                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, StopOnError = true, Review = true, AiSeed = _seeds.Next() }, ct);
+                var o = await _app.Match.PlayAsync(new MatchConfig { Engine = engine, Review = true, AiSeed = _seeds.Next() }, ct);
 
-                bool solved = o.Result == MatchResult.Win || (!win && o.Result == MatchResult.Draw), shield = false; int gems = 0;
+                bool solved = o.Result == MatchResult.Win || o.Result == MatchResult.Draw, shield = false; int gems = 0;
                 if (solved)
                 {
                     gems = _app.Save.CompleteRiscatto(index, out shield);
@@ -351,11 +345,14 @@ namespace Catena4.Game
                 }
                 else _app.Sfx.Lose();
                 _app.Commit();
-                string why = solved ? null : await WhyAsync(engine, o, ct), choice;
+                bool missed = win && o.Result == MatchResult.Draw;             // la vittoria c'era: passa lo stesso, ma si dice dov'era l'errore
+                string why = solved && !missed ? null : await WhyAsync(engine, o, ct), choice;
                 while (true)
                 {
                     var s = _app.NewSheet();
-                    if (solved) s.Title(T("Solved"), UiKit.Me).Text(T("This mistake is off your list.") + (gems > 0 ? " " + T("+{0} gems.", gems) : ""));
+                    if (solved) s.Title(missed ? T("Draw") : T("Solved"), UiKit.Me);
+                    if (solved && why != null) s.Text(why, UiKit.Fg, 34);
+                    if (solved) s.Text(T("This mistake is off your list.") + (gems > 0 ? " " + T("+{0} gems.", gems) : ""));
                     else
                     {
                         s.Title(T("Not yet"), UiKit.Red);

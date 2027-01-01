@@ -14,7 +14,6 @@ namespace Catena4.Game
         public MatchEngine Engine;
         public string Title, Goal;
         public double Seconds, Increment;   // Seconds 0 = senza orologio (Problemi e Riscatti: la difficolta' e' solo la posizione)
-        public bool StopOnError;        // Riscatti: Imprecisione o Svista chiudono la partita
         public string RiscattoSource;   // "inf" | "puz"; null = non salvare gli errori
         public MatchRecord Record;      // da riempire (Infinity)
         public bool ConfirmExit;        // Infinity: uscire a partita iniziata la perde
@@ -31,7 +30,6 @@ namespace Catena4.Game
         public readonly List<MoveClass> Moves = new List<MoveClass>();
         public double SecondsLeft;
         public int NewRiscatti;
-        public List<int> GoodCols;      // colonne giuste, dopo un errore che chiude la partita
         public bool Abandoned;
     }
 
@@ -378,12 +376,6 @@ namespace Catena4.Game
                         if (error && !j.Estimated && Analyzer.IsPlainEndgame(before) && special == SpecialKind.None && cfg.RiscattoSource != null
                             && _app.Save.AddRiscatto(before.S, cfg.RiscattoSource)) o.NewRiscatti++;
 
-                        if (error && cfg.StopOnError)
-                        {
-                            await ShowGoodAsync(before, o, ct);
-                            o.Result = MatchResult.Fail;
-                            break;
-                        }
                         await AnimateAsync(rep, 1, rep.Steps.Count, null, ct);
                     }
                     else
@@ -407,22 +399,10 @@ namespace Catena4.Game
                 o.SecondsLeft = _left;
                 _playing = false;
                 App.Clear(_banners); ShowTurn(0);
-                await Anim.Wait(o.Result == MatchResult.Fail ? 1.1f : 0.6f, ct);
+                await Anim.Wait(0.6f, ct);
                 return o;
             }
             finally { _playing = false; _waiting = false; ShowTurn(0); }
-        }
-
-        /// <summary>Evidenzia le colonne che conservavano l'esito migliore.</summary>
-        async Task ShowGoodAsync(Position pos, MatchOutcome o, CancellationToken ct)
-        {
-            var sc = await Anim.Await(_app.RateLane.Run(an => an.Scores(pos, Piece.Hum, Progression.RateDepth, Progression.RateNodeBudget)), ct);
-            int best = int.MinValue;
-            for (int c = 0; c < 7; c++) if (sc[c] != Solver.Illegal) best = Math.Max(best, sc[c]);
-            o.GoodCols = new List<int>();
-            for (int c = 0; c < 7; c++)
-                if (sc[c] != Solver.Illegal && Judge.Sgn(sc[c]) == Judge.Sgn(best)) o.GoodCols.Add(c);
-            Board.ShowGoodColumns(o.GoodCols);
         }
 
         async Task AnimateAsync(MoveReport rep, int from, int to, Func<bool> slow, CancellationToken ct)

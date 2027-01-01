@@ -176,8 +176,6 @@ namespace Catena4.Core
             new[] { "Another puzzle", "Un altro problema", "Otro problema", "Outro problema", "別の問題" },
             new[] { "Next puzzle", "Prossimo problema", "Siguiente problema", "Próximo problema", "次の問題" },
             new[] { "All puzzles", "Elenco dei problemi", "Todos los problemas", "Todos os problemas", "問題一覧" },
-            new[] { "The right move was column {0}.", "La mossa giusta era in colonna {0}.", "La jugada correcta era la columna {0}.", "A jogada certa era a coluna {0}.", "正解は{0}列目でした。" },
-            new[] { "The right moves were columns {0}.", "Le mosse giuste erano nelle colonne {0}.", "Las jugadas correctas eran las columnas {0}.", "As jogadas certas eram as colunas {0}.", "正解は{0}列目でした。" },
             new[] { "A shield saved your streak", "Uno scudo ha salvato la tua serie", "Un escudo ha salvado tu racha", "Um escudo salvou sua sequência", "シールドが連続記録を守りました" },
             new[] { "Want a reminder?", "Vuoi un promemoria?", "¿Quieres un recordatorio?", "Quer um lembrete?", "リマインダーを使いますか？" },
             new[] { "At most one a day, at {0}:00, and only if today's puzzle is still waiting. You can change the time in settings.", "Al massimo uno al giorno, alle {0}:00, solo se non hai ancora fatto il problema del giorno. L'ora si cambia nelle impostazioni.", "Como mucho uno al día, a las {0}:00, y solo si aún no has hecho el problema del día. La hora se cambia en los ajustes.", "No máximo um por dia, às {0}:00, e só se você ainda não fez o problema do dia. O horário pode ser mudado nos ajustes.", "1日1回まで、{0}:00に、今日の問題がまだのときだけお知らせします。時刻は設定で変えられます。" },

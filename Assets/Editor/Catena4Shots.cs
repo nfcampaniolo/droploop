@@ -19,7 +19,7 @@ namespace Catena4.EditorTools
     [InitializeOnLoad]
     public static class Catena4Shots
     {
-        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/", Short = "catena4.shots.account";
+        const string Key = "catena4.shots", Save = "catena4.save2", Out = "Builds/shots/", Short = "catena4.shots.account", Errors = "catena4.shots.errors";
         static IEnumerator _run; static RenderTexture _rt; static Camera _cam; static int _bad;
 
         static Catena4Shots()
@@ -41,6 +41,9 @@ namespace Catena4.EditorTools
         /// <summary>Solo account, scelta dei progressi e rete che va e viene, con un server finto (circa un minuto).</summary>
         public static void RunAccount() { SessionState.SetBool(Short, true); Run(); }
 
+        /// <summary>Solo Problemi e Riscatti giocati male: un errore non chiude, si fallisce solo perdendo.</summary>
+        public static void RunErrors() { SessionState.SetBool(Errors, true); Run(); }
+
         public static void Run()
         {
             if (PlayerPrefs.HasKey(Save)) { Debug.LogError("C'e' un salvataggio nell'editor: mi fermo."); EditorApplication.Exit(3); return; }
@@ -56,7 +59,7 @@ namespace Catena4.EditorTools
         static void Tick()
         {
             if (!EditorApplication.isPlaying) return;
-            if (_run == null) _run = SessionState.GetBool(Short, false) ? AccountScript() : Script();
+            if (_run == null) _run = SessionState.GetBool(Short, false) ? AccountScript() : SessionState.GetBool(Errors, false) ? ErrorsScript() : Script();
             try { if (Step(_run)) return; } catch (Exception e) { _bad++; Note(e.ToString()); }
             EditorApplication.update -= Tick;
             PlayerPrefs.DeleteKey(Save); PlayerPrefs.Save();
@@ -170,6 +173,37 @@ namespace Catena4.EditorTools
                 app.Save.Data.nick = "Bruno"; app.Save.Best = 300; app.Commit(); _phone.In = true; other["rev"] = ++rev; _phone.S.Doc = other; _phone.Net = true; yield return Wait(1f); Shot("45_scelta_" + lang);
                 Tap("keep_account"); yield return Wait(0.5f);
             }
+        }
+
+        static IEnumerator ErrorsScript()
+        {
+            yield return Stage();
+            var app = UnityEngine.Object.FindFirstObjectByType<Catena4Bootstrap>().App; app.EndTutorial(); app.Save.Data.nick = "Marco";
+            int pi = Array.FindIndex(app.Puzzles, q => q.k == "w" && q.n == 4); var start = Catena4.Core.State.FromMoves(app.Puzzles[pi].m);
+            app.Run(ct => app.Flows.PuzzleAsync(pi, -1, ct)); yield return Wait(0.5f);
+            yield return PlayOut(app, "50_problema", true); Check("problema perso: finisce nei Riscatti", app.Save.Data.riscatti.Count == 1 && app.Save.Stars(pi) == 0);
+            app.Save.Data.riscatti.Clear(); app.Save.AddRiscatto(start, "inf");
+            app.Run(app.Flows.RiscattiAsync); yield return Wait(0.5f);
+            yield return PlayOut(app, "51_riscatto", true); Check("riscatto perso: resta in elenco", app.Save.Data.riscatti.Count == 1);
+            Tap("retry"); yield return Wait(0.6f);
+            yield return PlayOut(app, "52_riscatto_giusto", false); Check("riscatto vinto: esce dall'elenco", app.Save.Data.riscatti.Count == 0);
+        }
+
+        /// <summary>Gioca fino alla scheda finale la mossa migliore, oppure (badly) una che perde, ma il piu' tardi possibile: la partita deve andare avanti dopo il primo errore e chiudersi con la sconfitta.</summary>
+        static IEnumerator PlayOut(App app, string shot, bool badly)
+        {
+            var field = typeof(MatchScreen).GetField("_cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var engine = ((MatchConfig)field.GetValue(app.Match)).Engine; var judge = new Catena4.Core.Analyzer(); int mine = 0;
+            while (mine < 25)
+            {
+                yield return Until(() => Enumerable.Range(0, 7).Any(c => Find("Column" + c) != null) || Find("back") != null, 20f);
+                if (Find("back") != null) break;
+                if (mine == 1) Shot(shot + "_dopo_la_prima");
+                var sc = judge.Scores(engine.Snapshot(), Catena4.Core.Piece.Hum, Catena4.Core.Progression.RateDepth, Catena4.Core.Progression.RateNodeBudget);
+                Tap("Column" + Enumerable.Range(0, 7).Where(c => sc[c] != Catena4.Core.Solver.Illegal).OrderBy(c => !badly ? -sc[c] : sc[c] < 0 ? -sc[c] - 100000 : sc[c]).First()); mine++; yield return Wait(0.1f);
+            }
+            yield return Wait(1f); Shot(shot + "_fine");
+            Check(shot + ": " + mine + " mosse, " + engine.Result, engine.Over && mine > 1 && engine.Result == (badly ? Catena4.Core.MatchResult.Loss : Catena4.Core.MatchResult.Win));
         }
 
         static IEnumerator Stage()
